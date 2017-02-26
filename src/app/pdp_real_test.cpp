@@ -263,8 +263,14 @@ int main (int argc, char** argv) {
 
   cv::Mat depth_image_int = cv::imread(argv[1], CV_LOAD_IMAGE_UNCHANGED);
   cv::Mat depth_image_int2 = cv::imread(argv[2], CV_LOAD_IMAGE_UNCHANGED);
-  cv::imshow("loaded depth image 1", depth_image_int*10);
-  cv::imshow("loaded depth image 2", depth_image_int2*10);
+  //  cv::imshow("loaded depth image 1", depth_image_int*10);
+  //cv::imshow("loaded depth image 2", depth_image_int2*10);
+
+  cv::Mat ref_depth_image, curr_depth_image;
+  resize(depth_image_int, ref_depth_image, cv::Size(320,240));
+  resize(depth_image_int2, curr_depth_image, cv::Size(320,240));
+  cv::imshow("scaled loaded depth image", ref_depth_image*10);
+  cv::imshow("scaled loaded depth image 2", curr_depth_image*10);
   cv::waitKey(0);
   
   //THIS IS ONLY FOR 3D VISUALIZATION
@@ -277,20 +283,20 @@ int main (int argc, char** argv) {
   std::list<Cloud*> clouds;
   clouds.push_back(ref_cloud_ptr);
   clouds.push_back(curr_cloud_ptr);
-  
+
   
   
   Eigen::Matrix3f camera_matrix;
   camera_matrix <<
-    525, 0, 319.5, 
-    0, 525, 239.5, 
+    225, 0, 159.5, 
+    0, 225, 119.5, 
     0, 0, 1;
 
-  int cols=640;
-  int rows=480; 
+  int cols=320;
+  int rows=240; 
 
   QApplication app(argc, argv);
-  PDPAlignerViewer viewer(rows, cols, camera_matrix, depth_image_int, depth_image_int2, ref_cloud_ptr, curr_cloud_ptr);
+  PDPAlignerViewer viewer(rows, cols, camera_matrix, ref_depth_image, curr_depth_image, ref_cloud_ptr, curr_cloud_ptr);
 
       for(std::list<Cloud*>::iterator it = clouds.begin(); it != clouds.end(); ++it) {
     viewer.addCloud(*it);
