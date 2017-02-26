@@ -26,6 +26,7 @@ endif ()
 find_package(catkin REQUIRED COMPONENTS
   srrg_core
   srrg_core_viewers
+  srrg_core_map_gui
   srrg_gl_helpers
 )
 
@@ -78,6 +79,13 @@ if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
 else()
   message("using Qt 4")
   find_package(Qt4 REQUIRED)
+endif()
+
+#bdc from ds: specific includes: qt, switch to modern era
+if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
+  include_directories(${Qt5Xml_INCLUDE_DIRS} ${Qt5OpenGL_INCLUDE_DIRS} ${Qt5Widgets_INCLUDE_DIRS})
+else()
+  include_directories(${QT_INCLUDES})
 endif()
 
 
