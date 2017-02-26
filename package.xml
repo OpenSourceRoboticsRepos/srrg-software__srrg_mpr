@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package>
+  <name>srrg_projective_icp</name>
+  <version>0.0.0</version>
+  <description>The srrg_projective_icp package</description>
+  <maintainer email="bart@todo.todo">bart</maintainer>
+  <maintainer email="igor@todo.todo">igor</maintainer>
+  <license>TODO</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>srrg_core</build_depend>
+  <build_depend>srrg_core_viewers</build_depend>
+  <build_depend>srrg_gl_helpers</build_depend>
+  <run_depend>srrg_core</run_depend>
+  <run_depend>srrg_core_viewers</run_depend>
+  <run_depend>srrg_gl_helpers</run_depend>
+</package>

@@ -1,0 +1,2 @@
+add_subdirectory(srrg_projective_icp)
+add_subdirectory(app)
