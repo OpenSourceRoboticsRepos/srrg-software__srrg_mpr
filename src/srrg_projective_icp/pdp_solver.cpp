@@ -32,10 +32,10 @@ namespace srrg_projective_icp {
     _reference_color_image=&reference_color_image;
     _reference_depth_image_normals=&reference_depth_image_normals;
 
-    std::cerr<<"loaded: \n"<<
+    /*std::cerr<<"loaded: \n"<<
       "color image\t <"<<_reference_color_image->rows<<","<<_reference_color_image->cols<<">\n"<<
       "depth image\t <"<<_reference_depth_image->rows<<","<<_reference_depth_image->cols<<">\n"<<
-      "depth image normals\t <"<<_reference_depth_image_normals->rows<<","<<_reference_depth_image_normals->cols<<">\n";
+      "depth image normals\t <"<<_reference_depth_image_normals->rows<<","<<_reference_depth_image_normals->cols<<">\n";*/
 
 
     if(!_stuff_done) {
@@ -336,8 +336,8 @@ namespace srrg_projective_icp {
     //    cerr << "\n num_inliers: " << _num_inliers;
     cerr << endl;
 
-    cerr << "H:\n" << _H << endl;
-    cerr << "b: " << _b.transpose() << endl;   
+    /*    cerr << "H:\n" << _H << endl;
+	  cerr << "b: " << _b.transpose() << endl;   */
     //compute a solution
     Vector6f dx = _H.ldlt().solve(-_b);
     _camera.setWorldToCameraPose(v2tEuler(dx)*_camera.worldToCameraPose());

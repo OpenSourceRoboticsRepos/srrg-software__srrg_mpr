@@ -78,7 +78,7 @@ public:
   }
 
   void align(){
-    std::cerr << "align!" << std::endl;
+
     _motion.setIdentity();
     //t_start_solve=getTime();
     _solver.init(_cam,
