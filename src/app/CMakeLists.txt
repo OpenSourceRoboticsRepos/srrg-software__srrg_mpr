@@ -10,6 +10,7 @@ target_link_libraries(pdp_real_test
   p3p
   #srrg_core_viewers_library
   srrg_core_map_viewers_library
+  srrg_nicp_library
   ${OpenCV_LIBS}
   ${OPENGL_gl_LIBRARY} 
   ${OPENGL_glu_LIBRARY}

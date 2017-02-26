@@ -8,11 +8,14 @@
 #include <qapplication.h>
 //#include <qglviewer.h>
 #include <srrg_core_map_viewers/cloud_viewer.h>
-
+#include <srrg_nicp/pinhole_projector.h>
+#include <srrg_core_map/cloud.h>
 #include "opencv2/imgproc/imgproc.hpp"
 
 using namespace std;
 using namespace srrg_projective_icp;
+using namespace srrg_nicp;
+using namespace srrg_core_map;
 
 // construct a solver
 PDPSolver solver;
@@ -26,7 +29,9 @@ public:
 		   const int cols,
 		   const Eigen::Matrix3f& camera_matrix,
 		   const cv::Mat& depth_image_int,
-		   const cv::Mat& moving_image_int){
+		   const cv::Mat& moving_image_int,
+		   Cloud* ref_cloud_ptr,
+		   Cloud* curr_cloud_ptr){
     _motion.setIdentity();
     _dt = 0.005;
     _dr = 0.005;
@@ -36,6 +41,8 @@ public:
     _cam = Camera(_rows, _cols, _camera_matrix);
     _depth_image_int = depth_image_int;
     _moving_image_int = moving_image_int;
+    _ref_cloud_ptr = ref_cloud_ptr;
+    _curr_cloud_ptr = curr_cloud_ptr;
     cv::namedWindow("pdp_solver_test");
     computeData();
   }
@@ -90,6 +97,12 @@ public:
   void updateCamera(){
     _cam.setWorldToCameraPose(_motion*_cam.worldToCameraPose());
 
+    Eigen::Isometry3f& reference_transform = _clouds[_ref_cloud_ptr];
+    Eigen::Isometry3f& current_transform = _clouds[_curr_cloud_ptr];
+    current_transform = _cam.worldToCameraPose();
+    updateGL();
+
+    
     RGBImage shown_image(_rows,_cols);
     shown_image=cv::Vec3b(255,255,255);
     
@@ -208,7 +221,9 @@ public:
   Vector3fVector _world_points_normals;
   FloatImage _reference_depth_image, _reference_color_image;
   Float3Image _reference_depth_image_normals;
-  Vector4fVector _reference_image_points;  
+  Vector4fVector _reference_image_points;
+  Cloud* _ref_cloud_ptr;
+  Cloud* _curr_cloud_ptr;
 };
 
 
@@ -227,9 +242,21 @@ int main (int argc, char** argv) {
 
   cv::Mat depth_image_int = cv::imread(argv[1], CV_LOAD_IMAGE_UNCHANGED);
   cv::imshow("loaded depth image", depth_image_int*10);
-  cv::waitKey();
+  cv::waitKey(0);
   
- 
+  //THIS IS ONLY FOR 3D VISUALIZATION
+  PinholeProjector* projector_ptr = new PinholeProjector();
+  Cloud* ref_cloud_ptr = new Cloud();
+  Cloud* curr_cloud_ptr = new Cloud();
+  projector_ptr -> unproject(*ref_cloud_ptr, depth_image_int);
+  projector_ptr -> unproject(*curr_cloud_ptr, depth_image_int);
+
+  std::list<Cloud*> clouds;
+  clouds.push_back(ref_cloud_ptr);
+  clouds.push_back(curr_cloud_ptr);
+  
+  
+  
   Eigen::Matrix3f camera_matrix;
   camera_matrix <<
     525, 0, 319.5, 
@@ -240,7 +267,12 @@ int main (int argc, char** argv) {
   int rows=480; 
 
   QApplication app(argc, argv);
-  PDPAlignerViewer viewer(rows, cols, camera_matrix, depth_image_int, depth_image_int);
+  PDPAlignerViewer viewer(rows, cols, camera_matrix, depth_image_int, depth_image_int, ref_cloud_ptr, curr_cloud_ptr);
+
+      for(std::list<Cloud*>::iterator it = clouds.begin(); it != clouds.end(); ++it) {
+    viewer.addCloud(*it);
+  }
+  
   viewer.show();
   app.exec();
 
