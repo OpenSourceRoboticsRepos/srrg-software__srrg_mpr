@@ -99,7 +99,7 @@ public:
 
     Eigen::Isometry3f& reference_transform = _clouds[_ref_cloud_ptr];
     Eigen::Isometry3f& current_transform = _clouds[_curr_cloud_ptr];
-    current_transform = _cam.worldToCameraPose();
+    reference_transform = _cam.worldToCameraPose().inverse();
     updateGL();
 
     
@@ -192,8 +192,11 @@ public:
   }
   
   void computeData(){
-    getSurfaceFromImage(_world_points,
-			_world_points_normals,
+    //reference depth_img
+    Vector4fVector ref_world_points;
+    Vector3fVector ref_world_points_normals;
+    getSurfaceFromImage(ref_world_points,
+			ref_world_points_normals,
 			_reference_depth_image_normals,
 			_reference_depth_image,
 			_reference_color_image,
@@ -201,6 +204,21 @@ public:
 			_cols,
 			_camera_matrix,
 			_depth_image_int);
+
+    //current depth_img
+    FloatImage current_depth_image, current_color_image;
+    Float3Image current_depth_image_normals;
+    getSurfaceFromImage(_world_points,
+			_world_points_normals,
+			current_depth_image_normals,
+			current_depth_image,
+			current_color_image,
+			_rows,
+			_cols,
+			_camera_matrix,
+			_moving_image_int);
+
+    
 
     _cam.updateImageDirections();
     // the bottom line projects all points of the image in the current frame
@@ -229,19 +247,24 @@ public:
 
 
   const char* banner[]={
-    " pdp_real_solver test.png",
+    " pdp_real_solver test.png test2.png",
     " move the observer with [i,j,k,l]",
-    " spacebar to trigger one optimization round",
+    " x key to trigger one optimization round",
     " ESC to quit",
     0
   };
 
 
 int main (int argc, char** argv) {
-  printBanner(banner);
+  if (argc < 2 || !strcmp(argv[1], "-h")) {
+    printBanner(banner);
+    return 0;
+  }
 
   cv::Mat depth_image_int = cv::imread(argv[1], CV_LOAD_IMAGE_UNCHANGED);
-  cv::imshow("loaded depth image", depth_image_int*10);
+  cv::Mat depth_image_int2 = cv::imread(argv[2], CV_LOAD_IMAGE_UNCHANGED);
+  cv::imshow("loaded depth image 1", depth_image_int*10);
+  cv::imshow("loaded depth image 2", depth_image_int2*10);
   cv::waitKey(0);
   
   //THIS IS ONLY FOR 3D VISUALIZATION
@@ -249,7 +272,7 @@ int main (int argc, char** argv) {
   Cloud* ref_cloud_ptr = new Cloud();
   Cloud* curr_cloud_ptr = new Cloud();
   projector_ptr -> unproject(*ref_cloud_ptr, depth_image_int);
-  projector_ptr -> unproject(*curr_cloud_ptr, depth_image_int);
+  projector_ptr -> unproject(*curr_cloud_ptr, depth_image_int2);
 
   std::list<Cloud*> clouds;
   clouds.push_back(ref_cloud_ptr);
@@ -267,7 +290,7 @@ int main (int argc, char** argv) {
   int rows=480; 
 
   QApplication app(argc, argv);
-  PDPAlignerViewer viewer(rows, cols, camera_matrix, depth_image_int, depth_image_int, ref_cloud_ptr, curr_cloud_ptr);
+  PDPAlignerViewer viewer(rows, cols, camera_matrix, depth_image_int, depth_image_int2, ref_cloud_ptr, curr_cloud_ptr);
 
       for(std::list<Cloud*>::iterator it = clouds.begin(); it != clouds.end(); ++it) {
     viewer.addCloud(*it);
