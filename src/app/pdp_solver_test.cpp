@@ -1,120 +1,113 @@
-#include <assert.h>
-#include "../srrg_projective_icp/pdp_defs.h"
-#include "../srrg_projective_icp/p3p_camera.h"
 #include "../srrg_projective_icp/pdp_solver.h"
+#include "../srrg_projective_icp/p3p_camera.h"
+#include "../srrg_projective_icp/pdp_defs.h"
 #include "../srrg_projective_icp/points_utils.h"
 #include "../srrg_projective_icp/utils.h"
+#include <assert.h>
 
 #include "opencv2/imgproc/imgproc.hpp"
 
 using namespace std;
 using namespace srrg_projective_icp;
 
-
-const char* banner[]={
-  "pdp_solver_finder_test",
-  " demonstrates a simple p3p least squares solver",
-  " move the observer with [i,j,k,l]",
-  " spacebar to trigger one optimization round",
-  " ESC to quit",
-  0
-};
+const char *banner[] = {"pdp_solver_finder_test",
+                        " demonstrates a simple p3p least squares solver",
+                        " move the observer with [i,j,k,l]",
+                        " spacebar to trigger one optimization round",
+                        " ESC to quit",
+                        0};
 
 // construct a solver
 PDPSolver solver;
 
-void makeCoolSurface(Vector4fVector& world_points,
-                     Vector3fVector& world_points_normals,
-                     Float3Image& depth_image_normals,
-                     FloatImage& depth_image,
-                     FloatImage& color_image,
-                     int rows,
-                     int cols,
-                     const Eigen::Matrix3f& camera_matrix) {
+void makeCoolSurface(Vector4fVector &world_points,
+                     Vector3fVector &world_points_normals,
+                     Float3Image &depth_image_normals, FloatImage &depth_image,
+                     FloatImage &color_image, int rows, int cols,
+                     const Eigen::Matrix3f &camera_matrix) {
   cv::Mat mapping_image;
 
-  Eigen::Matrix3f inverse_camera_matrix=camera_matrix.inverse();
-  float alpha=0.1;
-  float scale=1;
-  float offset=5;
-  depth_image.create(rows,cols);
-  world_points.resize(rows*cols);
-  world_points_normals.resize(rows*cols);
+  Eigen::Matrix3f inverse_camera_matrix = camera_matrix.inverse();
+  float alpha = 0.1;
+  float scale = 1;
+  float offset = 5;
+  depth_image.create(rows, cols);
+  world_points.resize(rows * cols);
+  world_points_normals.resize(rows * cols);
   depth_image_normals.create(rows, cols);
   color_image.create(rows, cols);
 
-  float color_ratio = 255/(offset+2*scale);
+  float color_ratio = 255 / (offset + 2 * scale);
   mapping_image.create(rows, cols, CV_32S);
-  int k=0;
-  for (int r=0; r<rows; r++)
-    for (int c=0; c<cols; c++) {
+  int k = 0;
+  for (int r = 0; r < rows; r++)
+    for (int c = 0; c < cols; c++) {
       float d = 10.f;
       float sample = rand() / float(RAND_MAX);
-      if(true/*sample < 0.99*/)
-	d = offset+scale*sin(r*alpha) + scale*cos(c*alpha);
+      if (true /*sample < 0.99*/)
+        d = offset + scale * sin(r * alpha) + scale * cos(c * alpha);
       //                d = offset+scale*sin(r*alpha)*cos(c*alpha);
-      float color = d*color_ratio;
-      color_image.at<float>(r,c)=color;
-      depth_image.at<float>(r,c)=d;
-      mapping_image.at<int>(r,c)=k;
-      world_points[k].head(3) =inverse_camera_matrix*Eigen::Vector3f(c*d,r*d,d);
-      world_points[k](3) = color; //color
+      float color = d * color_ratio;
+      color_image.at<float>(r, c) = color;
+      depth_image.at<float>(r, c) = d;
+      mapping_image.at<int>(r, c) = k;
+      world_points[k].head(3) =
+          inverse_camera_matrix * Eigen::Vector3f(c * d, r * d, d);
+      world_points[k](3) = color; // color
       k++;
     }
 
   cv::Mat grad_x, grad_y;
   /// Gradient X
-  cv::Sobel( depth_image, grad_x, CV_32F, 1, 0, 3, 1, 0, cv::BORDER_DEFAULT );
+  cv::Sobel(depth_image, grad_x, CV_32F, 1, 0, 3, 1, 0, cv::BORDER_DEFAULT);
   /// Gradient Y
-  cv::Sobel( depth_image, grad_y, CV_32F, 0, 1, 3, 1, 0, cv::BORDER_DEFAULT );
+  cv::Sobel(depth_image, grad_y, CV_32F, 0, 1, 3, 1, 0, cv::BORDER_DEFAULT);
   cv::imshow("abs_grad_y", grad_y);
   cv::imshow("abs_grad_x", grad_x);
   cv::imshow("depth_scaled", depth_image);
   cv::imshow("color_scaled", color_image);
 
   k = 0;
-  for(int x = 0; x < rows; ++x) {
+  for (int x = 0; x < rows; ++x) {
     for (int y = 0; y < cols; ++y) {
       if (x == 0 || y == 0 || x > rows - 2 || y > cols - 2) {
-	cv::Vec3f empty(0, 0, 0);
-	depth_image_normals.at<cv::Vec3f>(x, y) = empty;
-	world_points_normals[k] = Eigen::Vector3f(0, 0, 0);
+        cv::Vec3f empty(0, 0, 0);
+        depth_image_normals.at<cv::Vec3f>(x, y) = empty;
+        world_points_normals[k] = Eigen::Vector3f(0, 0, 0);
       } else {
-	Eigen::Vector3f diff_x =
-	  world_points[mapping_image.at<int>(x + 1, y)].head(3) - world_points[mapping_image.at<int>(x - 1, y)].head(3);
-	Eigen::Vector3f diff_y =
-	  world_points[mapping_image.at<int>(x, y + 1)].head(3) - world_points[mapping_image.at<int>(x, y - 1)].head(3);
+        Eigen::Vector3f diff_x =
+            world_points[mapping_image.at<int>(x + 1, y)].head(3) -
+            world_points[mapping_image.at<int>(x - 1, y)].head(3);
+        Eigen::Vector3f diff_y =
+            world_points[mapping_image.at<int>(x, y + 1)].head(3) -
+            world_points[mapping_image.at<int>(x, y - 1)].head(3);
 
-	Eigen::Vector3f normale = diff_x.cross(diff_y).normalized();
+        Eigen::Vector3f normale = diff_x.cross(diff_y).normalized();
 
-	cv::Vec3f n(normale.x(), normale.y(), normale.z());
-	depth_image_normals.at<cv::Vec3f>(x, y) = n;
-	world_points_normals[k] = normale;
-
+        cv::Vec3f n(normale.x(), normale.y(), normale.z());
+        depth_image_normals.at<cv::Vec3f>(x, y) = n;
+        world_points_normals[k] = normale;
       }
       k++;
     }
   }
 }
 
-
-int main (int argc, char** argv) {
+int main(int argc, char **argv) {
   printBanner(banner);
   Eigen::Matrix3f camera_matrix;
-  camera_matrix <<
-    150, 0, 120,
-    0, 150, 160,
-    0, 0, 1;
+  camera_matrix << 150, 0, 120, 0, 150, 160, 0, 0, 1;
 
-  int rows=340;
-  int cols=480;
+  int rows = 340;
+  int cols = 480;
 
   Vector4fVector world_points;
   Vector3fVector world_points_normals;
   FloatImage reference_depth_image, reference_color_image;
   Float3Image reference_depth_image_normals;
-  makeCoolSurface(world_points, world_points_normals, reference_depth_image_normals, reference_depth_image,
-		  reference_color_image,rows,cols,camera_matrix);
+  makeCoolSurface(world_points, world_points_normals,
+                  reference_depth_image_normals, reference_depth_image,
+                  reference_color_image, rows, cols, camera_matrix);
 
   cerr << "Generated Model with " << world_points.size() << " points" << endl;
 
@@ -123,59 +116,65 @@ int main (int argc, char** argv) {
   cam.updateImageDirections();
   Vector4fVector reference_image_points;
 
-
   // the bottom line projects all points of the image in the current frame
   cam.projectPoints(reference_image_points, world_points, true);
 
-
   cv::namedWindow("pdp_solver_test");
 
-  char key=0;
-  const char ESC_key=27;
+  char key = 0;
+  const char ESC_key = 27;
 
   solver.setKernelThreshold(10000);
   bool init_done = false;
-  while (key!=ESC_key) {
+  while (key != ESC_key) {
     // project the points on the image plane
-    RGBImage shown_image(rows,cols);
-    shown_image=cv::Vec3b(255,255,255);
+    RGBImage shown_image(rows, cols);
+    shown_image = cv::Vec3b(255, 255, 255);
 
     Vector4fVector current_image_points;
-    const bool keep_indices=true;
-    double t_start_projection=getTime();
+    const bool keep_indices = true;
+    double t_start_projection = getTime();
     cam.projectPoints(current_image_points, world_points, keep_indices);
-    double t_end_projection=getTime();
+    double t_end_projection = getTime();
 
-    drawPoints(shown_image,reference_image_points,3);
-    drawPoints(shown_image,current_image_points,3);
+    drawPoints(shown_image, reference_image_points, 3);
+    drawPoints(shown_image, current_image_points, 3);
 
     cv::imshow("pdp_solver_test", shown_image);
-    Eigen::Isometry3f motion=Eigen::Isometry3f::Identity();
-    float dr=0.005;
-    float dt=0.1;
-    key=cv::waitKey(0);
-    double t_start_solve=0;
-    double t_end_solve=0;
-    switch(key) {
-    case 'i': motion.translation()=Eigen::Vector3f(0,0,-dt); break;
-    case 'k': motion.translation()=Eigen::Vector3f(0,0,dt); break;
-    case 'j': motion.linear()=Ry(dr); break;
-    case 'l': motion.linear()=Ry(-dr); break;
+    Eigen::Isometry3f motion = Eigen::Isometry3f::Identity();
+    float dr = 0.005;
+    float dt = 0.1;
+    key = cv::waitKey(0);
+    double t_start_solve = 0;
+    double t_end_solve = 0;
+    switch (key) {
+    case 'i':
+      motion.translation() = Eigen::Vector3f(0, 0, -dt);
+      break;
+    case 'k':
+      motion.translation() = Eigen::Vector3f(0, 0, dt);
+      break;
+    case 'j':
+      motion.linear() = Ry(dr);
+      break;
+    case 'l':
+      motion.linear() = Ry(-dr);
+      break;
     case ' ': {
       motion.setIdentity();
-      t_start_solve=getTime();
-      solver.init(cam, world_points, world_points_normals, reference_image_points, reference_depth_image,
-		  reference_color_image,
-		  reference_depth_image_normals);
+      t_start_solve = getTime();
+      solver.init(cam, world_points, world_points_normals,
+                  reference_image_points, reference_depth_image,
+                  reference_color_image, reference_depth_image_normals);
       solver.oneRound(false);
-      cam=solver.camera();
-      t_end_solve=getTime();
+      cam = solver.camera();
+      t_end_solve = getTime();
     }
-    default: ;
+    default:;
     }
-    cam.setWorldToCameraPose(motion*cam.worldToCameraPose());
-    cerr << "projection took: " << (t_end_projection-t_start_projection) << " ms" << endl;
-    cerr << "solve took: " << (t_end_solve-t_start_solve) << " ms" << endl;
+    cam.setWorldToCameraPose(motion * cam.worldToCameraPose());
+    cerr << "projection took: " << (t_end_projection - t_start_projection)
+         << " ms" << endl;
+    cerr << "solve took: " << (t_end_solve - t_start_solve) << " ms" << endl;
   }
-
 }
