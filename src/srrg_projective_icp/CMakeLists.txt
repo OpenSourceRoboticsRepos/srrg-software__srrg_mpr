@@ -6,4 +6,6 @@ add_library(p3p SHARED
   utils.h  utils.cpp
   )
 
-target_link_libraries(p3p ${OpenCV_LIBS})
+target_link_libraries(p3p
+                      ${catkin_LIBRARIES}
+                      ${OpenCV_LIBS})
