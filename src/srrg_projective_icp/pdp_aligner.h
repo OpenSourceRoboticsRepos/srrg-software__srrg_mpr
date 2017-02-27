@@ -6,11 +6,13 @@
 #include "srrg_projective_icp/pdp_defs.h"
 #include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/points_utils.h"
+#include "srrg_projective_icp/timer.h"
 
 namespace srrg_projective_icp {
 
 class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
   using Cloud = srrg_core_map::Cloud;
+  using Timer = time_utils::Timer;
 
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -65,7 +67,26 @@ public:
       updateCamera();
       return;
     }
+    if (e->key() == Qt::Key_C) {
+      scaleCamera(_camera_matrix, _rows, _cols, 0.5f);
+      updateCamera();
+      computeData();
+      return;
+    }
+    if (e->key() == Qt::Key_V) {
+      scaleCamera(_camera_matrix, _rows, _cols, 2.0f);
+      updateCamera();
+      computeData();
+      return;
+    }
     CloudViewer::keyPressEvent(e);
+  }
+
+  static void scaleCamera(Eigen::Matrix3f &camera_matrix, int &rows, int &cols,
+                          const float &scale_factor) {
+    camera_matrix.block<2, 3>(0, 0) *= scale_factor;
+    rows *= scale_factor;
+    cols *= scale_factor;
   }
 
   void align() {
@@ -74,17 +95,20 @@ public:
     _solver.init(_cam, _world_points, _world_points_normals,
                  _reference_image_points, _reference_depth_image,
                  _reference_color_image, _reference_depth_image_normals);
+
+    Timer timer;
     _solver.oneRound(false);
+    fprintf(stderr, "solver took %lu ms\n", timer.measure(Timer::Units::Milli));
     _cam = _solver.camera();
     // t_end_solve=getTime();
     updateCamera();
   }
 
   void updateCamera() {
+    _cam = Camera(_rows, _cols, _camera_matrix, _cam.worldToCameraPose());
     _cam.setWorldToCameraPose(_motion * _cam.worldToCameraPose());
 
     Eigen::Isometry3f &reference_transform = _clouds[_ref_cloud_ptr];
-    Eigen::Isometry3f &current_transform = _clouds[_curr_cloud_ptr];
     reference_transform = _cam.worldToCameraPose().inverse();
     updateGL();
 
@@ -129,8 +153,7 @@ public:
         float d = (float)depth_int / (float)1000;
         //    std::cerr << " " << d;
         depth_image.at<float>(r, c) = d;
-        float color =
-            /*255 - d*color_ratio;//*/ (float)gray_image.at<uchar>(r, c);
+        float color = (float)gray_image.at<uchar>(r, c);
         color_image.at<float>(r, c) = round(color);
         mapping_image.at<int>(r, c) = k;
 

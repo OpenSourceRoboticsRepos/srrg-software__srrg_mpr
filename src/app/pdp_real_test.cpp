@@ -18,14 +18,6 @@ using namespace srrg_projective_icp;
 using namespace srrg_nicp;
 using namespace srrg_core_map;
 
-void scaleCamera(Eigen::Matrix3f &camera_matrix, int &rows, int &cols,
-                 const float &scale_factor) {
-
-  camera_matrix.block<2, 3>(0, 0) *= scale_factor;
-  rows *= scale_factor;
-  cols *= scale_factor;
-}
-
 const char *banner[] = {
     " pdp_real_solver depth1.pgm color1.png depth2.pgm color2.png",
     " move the observer with [i,j,k,l]",
@@ -75,7 +67,7 @@ int main(int argc, char **argv) {
   int rows = 240;
 
   float scale_factor = 1;
-  scaleCamera(camera_matrix, rows, cols, scale_factor);
+  PDPAlignerViewer::scaleCamera(camera_matrix, rows, cols, scale_factor);
 
   // THIS IS ONLY FOR 3D VISUALIZATION
   PinholeProjector *projector_ptr = new PinholeProjector();
