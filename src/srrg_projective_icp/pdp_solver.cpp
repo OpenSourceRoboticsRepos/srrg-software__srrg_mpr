@@ -335,9 +335,9 @@ namespace srrg_projective_icp {
     cerr << " chi_inliers: \t\t\t\t\t" << _chi_inliers;
     //    cerr << "\n num_inliers: " << _num_inliers;
     cerr << endl;
-
-    /*    cerr << "H:\n" << _H << endl;
-	  cerr << "b: " << _b.transpose() << endl;   */
+    
+    cerr << "H:\n" << _H << endl;
+    cerr << "b: " << _b.transpose() << endl;   
     //compute a solution
     Vector6f dx = _H.ldlt().solve(-_b);
     _camera.setWorldToCameraPose(v2tEuler(dx)*_camera.worldToCameraPose());

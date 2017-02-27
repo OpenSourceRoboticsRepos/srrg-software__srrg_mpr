@@ -8,6 +8,7 @@
 #include <qapplication.h>
 //#include <qglviewer.h>
 #include <srrg_core_map_viewers/cloud_viewer.h>
+#include <srrg_core_map/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 #include <srrg_core_map/cloud.h>
 #include "opencv2/imgproc/imgproc.hpp"
@@ -29,7 +30,9 @@ public:
 		   const int cols,
 		   const Eigen::Matrix3f& camera_matrix,
 		   const cv::Mat& depth_image_int,
+		   const cv::Mat& ref_gray_image,
 		   const cv::Mat& moving_image_int,
+		   const cv::Mat& moving_gray_image,
 		   Cloud* ref_cloud_ptr,
 		   Cloud* curr_cloud_ptr){
     _motion.setIdentity();
@@ -40,7 +43,9 @@ public:
     _cols = cols;
     _cam = Camera(_rows, _cols, _camera_matrix);
     _depth_image_int = depth_image_int;
+    _ref_gray_image = ref_gray_image;
     _moving_image_int = moving_image_int;
+    _moving_gray_image = moving_gray_image;
     _ref_cloud_ptr = ref_cloud_ptr;
     _curr_cloud_ptr = curr_cloud_ptr;
     cv::namedWindow("pdp_solver_test");
@@ -82,12 +87,12 @@ public:
     _motion.setIdentity();
     //t_start_solve=getTime();
     _solver.init(_cam,
-		_world_points,
-		_world_points_normals,
-		_reference_image_points,
-		_reference_depth_image,
-		_reference_color_image,
-		_reference_depth_image_normals);
+		 _world_points,
+		 _world_points_normals,
+		 _reference_image_points,
+		 _reference_depth_image,
+		 _reference_color_image,
+		 _reference_depth_image_normals);
     _solver.oneRound(false);
     _cam=_solver.camera();
     //t_end_solve=getTime();
@@ -125,7 +130,8 @@ public:
 			   int rows,
 			   int cols,
 			   const Eigen::Matrix3f& camera_matrix,
-			   const cv::Mat& depth_image_int) {
+			   const cv::Mat& depth_image_int,
+			   const cv::Mat& gray_image) {
     cv::Mat mapping_image;
 
     Eigen::Matrix3f inverse_camera_matrix=camera_matrix.inverse();
@@ -146,7 +152,7 @@ public:
 	float d = (float)depth_int/(float)1000;
 	//    std::cerr << " " << d;
 	depth_image.at<float>(r,c)=d;
-	float color = 255 - d*color_ratio;
+	float color = /*255 - d*color_ratio;//*/(float)gray_image.at<uchar>(r,c);
 	color_image.at<float>(r,c)=round(color);
 	mapping_image.at<int>(r,c)=k;
 
@@ -203,7 +209,8 @@ public:
 			_rows,
 			_cols,
 			_camera_matrix,
-			_depth_image_int);
+			_depth_image_int,
+			_ref_gray_image);
 
     //current depth_img
     FloatImage current_depth_image, current_color_image;
@@ -216,7 +223,8 @@ public:
 			_rows,
 			_cols,
 			_camera_matrix,
-			_moving_image_int);
+			_moving_image_int,
+			_moving_gray_image);
 
     
 
@@ -235,6 +243,7 @@ public:
   Camera _cam;
   PDPSolver _solver;
   cv::Mat _depth_image_int, _moving_image_int;
+  cv::Mat _ref_gray_image, _moving_gray_image;
   Vector4fVector _world_points;
   Vector3fVector _world_points_normals;
   FloatImage _reference_depth_image, _reference_color_image;
@@ -246,13 +255,23 @@ public:
 
 
 
-  const char* banner[]={
-    " pdp_real_solver test.png test2.png",
-    " move the observer with [i,j,k,l]",
-    " x key to trigger one optimization round",
-    " ESC to quit",
-    0
-  };
+void scaleCamera(Eigen::Matrix3f& camera_matrix,
+		 int& rows,
+		 int& cols,
+		 const float& scale_factor){
+
+  camera_matrix.block<2,3>(0,0)*= scale_factor;
+  rows*=scale_factor;
+  cols*=scale_factor; 
+}
+
+const char* banner[]={
+  " pdp_real_solver depth1.pgm color1.png depth2.pgm color2.png",
+  " move the observer with [i,j,k,l]",
+  " x key to trigger one optimization round",
+  " ESC to quit",
+  0
+};
 
 
 int main (int argc, char** argv) {
@@ -261,50 +280,81 @@ int main (int argc, char** argv) {
     return 0;
   }
 
-  cv::Mat depth_image_int = cv::imread(argv[1], CV_LOAD_IMAGE_UNCHANGED);
-  cv::Mat depth_image_int2 = cv::imread(argv[2], CV_LOAD_IMAGE_UNCHANGED);
-  //  cv::imshow("loaded depth image 1", depth_image_int*10);
-  //cv::imshow("loaded depth image 2", depth_image_int2*10);
+  cv::Mat ref_depth_image = cv::imread(argv[1], CV_LOAD_IMAGE_UNCHANGED);
+  cv::Mat ref_color_image = cv::imread(argv[2], 1);
+  cv::Mat curr_depth_image = cv::imread(argv[3], CV_LOAD_IMAGE_UNCHANGED);
+  cv::Mat curr_color_image = cv::imread(argv[4], 1);
 
-  cv::Mat ref_depth_image, curr_depth_image;
-  resize(depth_image_int, ref_depth_image, cv::Size(320,240));
-  resize(depth_image_int2, curr_depth_image, cv::Size(320,240));
-  cv::imshow("scaled loaded depth image", ref_depth_image*10);
-  cv::imshow("scaled loaded depth image 2", curr_depth_image*10);
+  cv::Mat ref_gray_image, curr_gray_image;
+  cv::cvtColor(ref_color_image, ref_gray_image, CV_BGR2GRAY);
+  cv::cvtColor(curr_color_image, curr_gray_image, CV_BGR2GRAY);
+
+  cv::blur(ref_gray_image,ref_gray_image,cv::Size(3,3));
+  cv::blur(curr_gray_image,curr_gray_image,cv::Size(3,3));
+  cv::blur(ref_gray_image,ref_gray_image,cv::Size(3,3));
+  cv::blur(curr_gray_image,curr_gray_image,cv::Size(3,3));
+  cv::blur(ref_gray_image,ref_gray_image,cv::Size(3,3));
+  cv::blur(curr_gray_image,curr_gray_image,cv::Size(3,3));
+  cv::blur(ref_gray_image,ref_gray_image,cv::Size(3,3));
+  cv::blur(curr_gray_image,curr_gray_image,cv::Size(3,3));
+
+  
+  cv::imshow("scaled loaded reference depth image", ref_depth_image*10);
+  cv::imshow("loaded reference color image", ref_color_image);
+  cv::imshow("loaded reference gray image", ref_gray_image);
+  cv::imshow("scaled loaded current depth image", curr_depth_image*10);
+  cv::imshow("loaded current color image", curr_color_image);
+  cv::imshow("loaded current gray image", curr_gray_image);
   cv::waitKey(0);
+
+
+  Eigen::Matrix3f camera_matrix;
+  camera_matrix <<
+    285.171, 0, 160,
+    0, 285.171, 120,
+    0, 0, 1;
+  
+  int cols=320;
+  int rows=240; 
+
+  float scale_factor = 1;
+  scaleCamera(camera_matrix, rows, cols, scale_factor);
   
   //THIS IS ONLY FOR 3D VISUALIZATION
   PinholeProjector* projector_ptr = new PinholeProjector();
+  PinholeCameraInfo* base_camera_info = new PinholeCameraInfo("camera",
+							      "camera_frame",
+							      camera_matrix);
+ 
+  projector_ptr->setCameraInfo(base_camera_info);
+  projector_ptr->setImageSize(rows, cols);
+  
+  
   Cloud* ref_cloud_ptr = new Cloud();
   Cloud* curr_cloud_ptr = new Cloud();
-  projector_ptr -> unproject(*ref_cloud_ptr, depth_image_int);
-  projector_ptr -> unproject(*curr_cloud_ptr, depth_image_int2);
+  projector_ptr -> unproject(*ref_cloud_ptr, ref_depth_image, ref_color_image);
+  projector_ptr -> unproject(*curr_cloud_ptr, curr_depth_image, curr_color_image);
 
   std::list<Cloud*> clouds;
   clouds.push_back(ref_cloud_ptr);
   clouds.push_back(curr_cloud_ptr);
 
   
+
   
-  Eigen::Matrix3f camera_matrix;
-  camera_matrix <<
-    225, 0, 159.5, 
-    0, 225, 119.5, 
-    0, 0, 1;
-
-  int cols=320;
-  int rows=240; 
-
   QApplication app(argc, argv);
-  PDPAlignerViewer viewer(rows, cols, camera_matrix, ref_depth_image, curr_depth_image, ref_cloud_ptr, curr_cloud_ptr);
+  PDPAlignerViewer viewer(rows, cols, camera_matrix, \
+			  ref_depth_image, ref_gray_image,
+			  curr_depth_image, curr_gray_image,
+			  ref_cloud_ptr, curr_cloud_ptr);
 
-      for(std::list<Cloud*>::iterator it = clouds.begin(); it != clouds.end(); ++it) {
+  for(std::list<Cloud*>::iterator it = clouds.begin(); it != clouds.end(); ++it) {
     viewer.addCloud(*it);
   }
   
   viewer.show();
   app.exec();
-
+  
   return 0;
   
 }
