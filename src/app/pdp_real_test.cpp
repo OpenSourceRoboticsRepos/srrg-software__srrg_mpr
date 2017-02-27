@@ -64,7 +64,12 @@ int main(int argc, char **argv) {
   cv::waitKey(0);
 
   Eigen::Matrix3f camera_matrix;
-  camera_matrix << 285.171, 0, 160, 0, 285.171, 120, 0, 0, 1;
+  // clang-format off
+  camera_matrix <<
+    285.171, 0, 160,
+    0, 285.171, 120,
+    0, 0, 1;
+  // clang-format on
 
   int cols = 320;
   int rows = 240;
