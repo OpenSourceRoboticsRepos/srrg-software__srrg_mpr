@@ -1,9 +1,10 @@
 #include "srrg_projective_icp/p3p_camera.h"
+#include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_defs.h"
+#include "srrg_projective_icp/pdp_projector.h"
 #include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/points_utils.h"
 #include "srrg_projective_icp/utils.h"
-#include "srrg_projective_icp/pdp_aligner.h"
 #include <assert.h>
 
 #include "opencv2/imgproc/imgproc.hpp"
@@ -66,36 +67,18 @@ int main(int argc, char **argv) {
   int cols = 320;
   int rows = 240;
 
-  float scale_factor = 1;
-  PDPAlignerViewer::scaleCamera(camera_matrix, rows, cols, scale_factor);
-
   // THIS IS ONLY FOR 3D VISUALIZATION
-  PinholeProjector *projector_ptr = new PinholeProjector();
+  PDPProjector *projector_ptr = new PDPProjector();
   PinholeCameraInfo *base_camera_info =
       new PinholeCameraInfo("camera", "camera_frame", camera_matrix);
 
   projector_ptr->setCameraInfo(base_camera_info);
   projector_ptr->setImageSize(rows, cols);
 
-  Cloud *ref_cloud_ptr = new Cloud();
-  Cloud *curr_cloud_ptr = new Cloud();
-  projector_ptr->unproject(*ref_cloud_ptr, ref_depth_image, ref_color_image);
-  projector_ptr->unproject(*curr_cloud_ptr, curr_depth_image, curr_color_image);
-
-  std::list<Cloud *> clouds;
-  clouds.push_back(ref_cloud_ptr);
-  clouds.push_back(curr_cloud_ptr);
-
   QApplication app(argc, argv);
-  PDPAlignerViewer viewer(rows, cols, camera_matrix, ref_depth_image,
-                          ref_gray_image, curr_depth_image, curr_gray_image,
-                          ref_cloud_ptr, curr_cloud_ptr);
-
-  for (std::list<Cloud *>::iterator it = clouds.begin(); it != clouds.end();
-       ++it) {
-    viewer.addCloud(*it);
-  }
-
+  PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
+                          ref_color_image, curr_color_image, ref_gray_image,
+                          curr_gray_image);
   viewer.show();
   app.exec();
 
