@@ -31,7 +31,7 @@ namespace srrg_projective_icp {
         if(c<0||c>=cols)
           continue;
         float depth = point.z();
-        cv::Scalar scaled_color = color * depth;
+        cv::Scalar scaled_color(color * depth);
         cv::circle(img, cv::Point(c,r), radius, color);
       }
     }
