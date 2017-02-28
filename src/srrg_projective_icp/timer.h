@@ -30,28 +30,28 @@ using std::chrono::duration_cast;
  * @brief      A small utility time measurement class
  */
 class Timer {
-public:
+ public:
   enum class Units { Micro, Milli };
   void start() { _start = Clock::now(); }
   uint64_t measure(const Units &units = Units::Micro) {
     auto end = Clock::now();
     uint64_t res = 0;
     switch (units) {
-    case Units::Micro:
-      res = duration_cast<MicroSecs>(end - _start).count();
-      break;
-    case Units::Milli:
-      res = duration_cast<MilliSecs>(end - _start).count();
-      break;
+      case Units::Micro:
+        res = duration_cast<MicroSecs>(end - _start).count();
+        break;
+      case Units::Milli:
+        res = duration_cast<MilliSecs>(end - _start).count();
+        break;
     }
     _start = Clock::now();
     return res;
   }
 
-private:
+ private:
   TimePoint _start = Clock::now();
 };
 
-} // namespace time_utils
+}  // namespace time_utils
 
-#endif // SRC_UTILS_TIMER_H_
+#endif  // SRC_UTILS_TIMER_H_
