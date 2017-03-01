@@ -11,7 +11,6 @@ void PDPSolver::updateRef(const PDPProjector& projector, const Cloud& cloud) {
   projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
                     cloud);
   _ref_depth.setTo(0.0f, _ref_depth > 1e8f);
-
   computeCvImages(Target::REF, _ref_indices, cloud);
   cv::imshow("_ref_depth", _ref_depth * 10);
   cv::imshow("ref_gray_image", _ref_gray_image);
@@ -111,10 +110,12 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   float curr_color = _curr_gray_image.at<float>(u, v);
 
   /// normal error
-  auto curr_normal = _curr_cloud->at(idx).normal();
   cv::Vec3f ref_cv_normal = _ref_cv_normals.at<cv::Vec3f>(u, v);
+  cv::Vec3f curr_cv_normal = _curr_cv_normals.at<cv::Vec3f>(u, v);
   Eigen::Vector3f ref_normal =
       Eigen::Vector3f(ref_cv_normal[0], ref_cv_normal[1], ref_cv_normal[2]);
+  Eigen::Vector3f curr_normal =
+      Eigen::Vector3f(curr_cv_normal[0], curr_cv_normal[1], curr_cv_normal[2]);
   Eigen::Vector3f normal_error = curr_normal - ref_normal;
 
   error.head(3) = normal_error;
@@ -123,7 +124,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   if (fabs(depth_error) > 1e8f) {
     depth_error = 0.00f;
   }
-  error(3) =  depth_error;
+  error(3) = depth_error;
   /// color error
   float intensity_error = curr_color - ref_color;
   error(4) = intensity_error;
@@ -176,8 +177,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   float color_sobel_v = _color_sobel_v.at<float>(u, v);
 
   if (cv_normal_sobel_u != cv_normal_sobel_u ||
-      cv_normal_sobel_v != cv_normal_sobel_v ||
-       d_sobel_u != d_sobel_u ||
+      cv_normal_sobel_v != cv_normal_sobel_v || d_sobel_u != d_sobel_u ||
       d_sobel_v != d_sobel_v || color_sobel_u != color_sobel_u ||
       color_sobel_v != color_sobel_v)
     return false;
@@ -188,11 +188,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
 
   /// Normal Part of J_IMG
   // den/du
-  J_img.block<3, 1>(0, 0) =
-    - normal_sobel_u;
+  J_img.block<3, 1>(0, 0) = -normal_sobel_u;
   // den/dv
-  J_img.block<3, 1>(0, 1) =
-    - normal_sobel_v;
+  J_img.block<3, 1>(0, 1) = -normal_sobel_v;
   // den/dd
   // J_img.block<3,1>(0,2) = Eigen::Vector3f::Zero();
   // den/di
@@ -202,9 +200,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
 
   /// Depth Part of J_IMG
   // ded/du
-  J_img(3, 0) = - d_sobel_u;
+  J_img(3, 0) = -d_sobel_u;
   // ded/dv
-  J_img(3, 1) = - d_sobel_v;
+  J_img(3, 1) = -d_sobel_v;
   // ded/dd
   J_img(3, 2) = 1;
   // ded/di
@@ -214,9 +212,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
 
   /// Intensity Part of J_IMG
   // dei/du
-  J_img(4, 0) =  - color_sobel_u;
+  J_img(4, 0) = -color_sobel_u;
   // dei/dv
-  J_img(4, 1) = - color_sobel_v;
+  J_img(4, 1) = -color_sobel_v;
   // dei/dd
   // J_img(4,2) = 0;
   // dei/di
@@ -238,11 +236,9 @@ void PDPSolver::linearize(bool keep_outliers) {
   _chi_outliers = 0;
   Matrix5f omega;
   omega.setIdentity();
-  // omega *= 100; //normal part
-  //        omega.setZero();
-  // omega(3,3)=10000; //depth part
-  // omega(3,3) = 0;
-  omega(4, 4) *= 10;
+  // omega *= 100;  // normal part
+  // omega(3, 3) = 1000;  // depth part
+  // omega(4, 4) = 1000;
 
   for (int r = 0; r < _ref_depth.rows; ++r) {
     for (int c = 0; c < _ref_depth.cols; ++c) {
