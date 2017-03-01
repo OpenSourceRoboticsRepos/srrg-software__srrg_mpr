@@ -16,19 +16,32 @@ target_link_libraries(pdp_real_test
   ${catkin_LIBRARIES}
  )
 
-#bdc from ds: package specific linkage: qt
+add_executable(pdp_TUM_test pdp_TUM_test.cpp)
+target_link_libraries(pdp_TUM_test
+  p3p
+  #srrg_core_viewers_library
+  ${OpenCV_LIBS}
+  ${OPENGL_gl_LIBRARY}
+  ${OPENGL_glu_LIBRARY}
+  ${QGLVIEWER_LIBRARY}
+  ${catkin_LIBRARIES}
+ )
+
 if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
-  target_link_libraries(pdp_real_test
-    Qt5::Widgets
-    Qt5::OpenGL
-    )
+  set(PROJECTIVE_ICP_QT_LIBS
+      Qt5::Core
+      Qt5::Widgets
+      Qt5::OpenGL
+      Qt5::Xml)
 else()
-  target_link_libraries(pdp_real_test
-    ${QT_QTCORE_LIBRARY}
-    ${QT_QTGUI_LIBRARY}
-    ${QT_QTXML_LIBRARY}
-    ${QT_QTOPENGL_LIBRARY}
-  )
+  set(PROJECTIVE_ICP_QT_LIBS
+      ${QT_QTCORE_LIBRARY}
+      ${QT_QTGUI_LIBRARY}
+      ${QT_QTXML_LIBRARY}
+      ${QT_QTOPENGL_LIBRARY})
 endif()
 
+target_link_libraries(pdp_real_test ${PROJECTIVE_ICP_QT_LIBS})
+
+target_link_libraries(pdp_TUM_test ${PROJECTIVE_ICP_QT_LIBS})
 
