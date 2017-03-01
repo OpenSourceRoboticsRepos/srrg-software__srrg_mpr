@@ -20,26 +20,14 @@ void PDPSolver::updateCurrent(const PDPProjector& projector, const Cloud& cloud,
   _world_to_camera_pose = world_to_camera_pose;
   projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
   _camera_matrix = projector.K();
-}
 
-void PDPSolver::init(const Camera& camera_, const Vector4fVector& world_points,
-                     const Vector3fVector& world_points_normals,
-                     const Vector4fVector& reference_image_points,
-                     const FloatImage& reference_depth_image,
-                     const FloatImage& reference_color_image,
-                     const Float3Image& reference_depth_image_normals) {
-  _camera = camera_;
-  _world_points = &world_points;
-  _world_points_normals = &world_points_normals;
-  _reference_image_points = &reference_image_points;
-  _reference_depth_image = &reference_depth_image;
-  _reference_color_image = &reference_color_image;
-  _reference_depth_image_normals = &reference_depth_image_normals;
-
-  if (!_sobels_computed) {
-    computeSobels();
-    _sobels_computed = true;
-  }
+  std::vector<cv::Mat> channels;
+  channels.push_back(cv::Mat::zeros(_ref_depth.size(), _ref_depth.type()));
+  channels.push_back(_ref_depth);
+  channels.push_back(_curr_depth);
+  cv::Mat colored_diff;
+  cv::merge(channels, colored_diff);
+  cv::imshow("color_diff", colored_diff);
 }
 
 void PDPSolver::computeRefSobels() {
@@ -69,48 +57,14 @@ void PDPSolver::computeRefSobels() {
   cv::imshow("_normal_sobel_v", _normal_sobel_v);
 }
 
-void PDPSolver::computeSobels() {
-  // compute sobel on d_image
-  cv::Sobel(*_reference_depth_image, _d_sobel_u, CV_32F, 1, 0, 3, 1, 0,
-            cv::BORDER_DEFAULT);
-  /// Gradient Y
-  cv::Sobel(*_reference_depth_image, _d_sobel_v, CV_32F, 0, 1, 3, 1, 0,
-            cv::BORDER_DEFAULT);
-
-  cv::imshow("_d_sobel_v", _d_sobel_v);
-  cv::imshow("_d_sobel_u", _d_sobel_u);
-
-  // compute sobel on color_image
-  cv::Sobel(*_reference_color_image, _color_sobel_u, CV_32F, 1, 0, 3, 1, 0,
-            cv::BORDER_DEFAULT);
-  /// Gradient Y
-  cv::Sobel(*_reference_color_image, _color_sobel_v, CV_32F, 0, 1, 3, 1, 0,
-            cv::BORDER_DEFAULT);
-
-  cv::imshow("_color_sobel_v", _color_sobel_v);
-  cv::imshow("_color_sobel_u", _color_sobel_u);
-
-  _normal_sobel_u.create((*_reference_depth_image_normals).rows,
-                         (*_reference_depth_image_normals).cols);
-  _normal_sobel_v.create((*_reference_depth_image_normals).rows,
-                         (*_reference_depth_image_normals).cols);
-
-  cv::Sobel(*_reference_depth_image_normals, _normal_sobel_u, CV_32F, 1, 0, 3,
-            1, 0, cv::BORDER_DEFAULT);
-  // Gradient Y
-  cv::Sobel(*_reference_depth_image_normals, _normal_sobel_v, CV_32F, 0, 1, 3,
-            1, 0, cv::BORDER_DEFAULT);
-
-  cv::imshow("_normal_sobel_u", _normal_sobel_u);
-  cv::imshow("_normal_sobel_v", _normal_sobel_v);
-}
-
 bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
                                  int v) {
   int idx = _curr_indices.at<int>(u, v);
-
+  if (idx < 0) {
+    return false;
+  }
   float f_image_uv = 1;  // _f_image.at<float>(u,v);
-  float ref_color = _reference_color_image->at<float>(u, v);
+  float ref_color = _ref_gray_image.at<float>(u, v);
   float curr_color = _curr_cloud->at(idx).rgb().norm();
 
   /// normal error
@@ -232,148 +186,6 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   return true;
 }
 
-bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian,
-                                 const Eigen::Vector4f& world_point,
-                                 const Eigen::Vector3f& world_point_normal) {
-  Eigen::Vector4f predicted_image_point;
-  bool is_good = _camera.projectPoint(predicted_image_point, world_point);
-  if (!is_good) return false;
-
-  if (world_point != world_point || world_point_normal != world_point_normal)
-    return false;
-
-  int v = round(predicted_image_point.x());
-  int u = round(predicted_image_point.y());
-  float f_image_uv = 1;  // _f_image.at<float>(u,v);
-  float d = _reference_depth_image->at<float>(u, v);
-  float color = _reference_color_image->at<float>(u, v);
-
-  if (f_image_uv != f_image_uv || d != d || color != color) return false;
-
-  /// normal error
-  Eigen::Vector3f world_point_wo_color = world_point.head(3);
-  Eigen::Vector3f predicted_point =
-      _camera.worldToCameraPose() * world_point_wo_color;
-  Eigen::Vector3f predicted_normal =
-      _camera.worldToCameraPose().linear() * world_point_normal;
-  cv::Vec3f cv_reference_point_normal =
-      _reference_depth_image_normals->at<cv::Vec3f>(u, v);
-  if (cv_reference_point_normal != cv_reference_point_normal) return false;
-  Eigen::Vector3f normal_error =
-      (predicted_normal - Eigen::Vector3f(cv_reference_point_normal[0],
-                                          cv_reference_point_normal[1],
-                                          cv_reference_point_normal[2]));
-  error.head(3) = f_image_uv * normal_error;
-  /// depth error
-  float depth_error = (predicted_image_point.z() - d);
-  error(3) = f_image_uv * depth_error;
-  /// color error
-  float intensity_error = (world_point(3) - color);
-  error(4) = f_image_uv * intensity_error;
-
-  //    std::cerr << "error: " << error.transpose() << std::endl;
-
-  /// ****** Computing Jone *****
-
-  /// Full (Slower, but more readable) version
-  // Jt (transformation)
-  Matrix7_6f Jt;
-  Jt.setZero();
-  Jt.block<3, 3>(0, 0).setIdentity();
-  Jt.block<3, 3>(0, 3) = skew(-predicted_point);
-  Jt.block<3, 3>(3, 3) = skew(-predicted_normal);
-  // Jt.block<1,3>(6,3) = zeros(3,1);
-
-  //    std::cerr << "Jt:\n" << Jt << std::endl;
-
-  // projection
-  Eigen::Vector3f phom = _camera.cameraMatrix() * predicted_point;
-  float iz = 1. / phom.z();
-  float iz2 = iz * iz;
-
-  /// Jp (projection)
-  Matrix7f Jp;
-  Jp.setIdentity();
-  Jp.block<3, 3>(0, 0) << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0,
-      1;
-
-  /// K (extended camera matrix)
-  Matrix7f K;
-  K.setIdentity();
-  K.block<3, 3>(0, 0) = _camera.cameraMatrix();
-
-  /// J one
-  Matrix7_6f Jone = Jp * K * Jt;
-
-  /// retrieve sobel terms for J_img
-  cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
-                                 cv_normal_sobel_u[2]);
-  cv::Vec3f cv_normal_sobel_v = _normal_sobel_v.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f normal_sobel_v(cv_normal_sobel_v[0], cv_normal_sobel_v[1],
-                                 cv_normal_sobel_v[2]);
-  float f_sobel_u = 0;  // _f_sobel_u.at<float>(u,v);
-  float f_sobel_v = 0;  // _f_sobel_v.at<float>(u,v);
-  float d_sobel_u = _d_sobel_u.at<float>(u, v);
-  float d_sobel_v = _d_sobel_v.at<float>(u, v);
-  float color_sobel_u = _color_sobel_u.at<float>(u, v);
-  float color_sobel_v = _color_sobel_v.at<float>(u, v);
-
-  if (cv_normal_sobel_u != cv_normal_sobel_u ||
-      cv_normal_sobel_v != cv_normal_sobel_v || f_sobel_u != f_sobel_u ||
-      f_sobel_v != f_sobel_v || d_sobel_u != d_sobel_u ||
-      d_sobel_v != d_sobel_v || color_sobel_u != color_sobel_u ||
-      color_sobel_v != color_sobel_v)
-    return false;
-
-  /// J_IMG
-  Matrix5_7f J_img;
-  J_img.setZero();
-
-  /// Normal Part of J_IMG
-  // den/du
-  J_img.block<3, 1>(0, 0) =
-      f_sobel_u * normal_error - f_image_uv * normal_sobel_u;
-  // den/dv
-  J_img.block<3, 1>(0, 1) =
-      f_sobel_v * normal_error - f_image_uv * normal_sobel_v;
-  // den/dd
-  // J_img.block<3,1>(0,2) = Eigen::Vector3f::Zero();
-  // den/di
-  // J_img.block<3,1>(0,3) = Eigen::Vector3f::Zero();
-  // den/dn
-  J_img.block<3, 3>(0, 4) = f_image_uv * Eigen::Matrix3f::Identity();
-
-  /// Depth Part of J_IMG
-  // ded/du
-  J_img(3, 0) = f_sobel_u * depth_error - f_image_uv * d_sobel_u;
-  // ded/dv
-  J_img(3, 1) = f_sobel_v * depth_error - f_image_uv * d_sobel_v;
-  // ded/dd
-  J_img(3, 2) = f_image_uv;
-  // ded/di
-  // J_img(3,2) = 0;
-  // ded/dn
-  // J_img.block<1,3>(3,3) = Eigen::Vector3f::Zero();
-
-  /// Intensity Part of J_IMG
-  // dei/du
-  J_img(4, 0) = f_sobel_u * intensity_error - f_image_uv * color_sobel_u;
-  // dei/dv
-  J_img(4, 1) = f_sobel_v * intensity_error - f_image_uv * color_sobel_v;
-  // dei/dd
-  // J_img(4,2) = 0;
-  // dei/di
-  J_img(4, 2) = f_image_uv;
-  // dei/dn
-  // J_img.block<1,3>(4,3) = Eigen::Vector3f::Zero();
-
-  // std::cerr << "Jimg:\n" << J_img << std::endl;
-
-  jacobian = J_img * Jone;
-  return true;
-}
-
 void PDPSolver::linearize(bool keep_outliers) {
   _H.setZero();
   _b.setZero();
@@ -388,42 +200,29 @@ void PDPSolver::linearize(bool keep_outliers) {
   // omega(3,3) = 0;
   // omega(4,4) = 0;
 
-  for (int i = 0; i < _world_points->size(); ++i) {
-    Vector5f e;
-    e.setZero();
-    Matrix5_6f J;
-    J.setZero();
-    bool inside = errorAndJacobian(e, J, (*_world_points)[i],
-                                   (*_world_points_normals)[i]);
-
-    if (!inside) {
-      continue;
+  for (int r = 0; r < _ref_depth.rows; ++r) {
+    for (int c = 0; c < _ref_depth.cols; ++c) {
+      Vector5f e;
+      e.setZero();
+      Matrix5_6f J;
+      J.setZero();
+      if (!errorAndJacobian(e, J, r, c)) {
+        continue;
+      }
+      float chi = e.dot(e);
+      _chi_inliers += chi;
+      float lambda = 1;
+      _H += J.transpose() * omega * J * lambda;
+      _b += J.transpose() * omega * e * lambda;
     }
-
-    //      std::cerr << "error: "<< e.transpose() << std::endl;
-
-    float chi = e.dot(e);
-    _chi_inliers += chi;
-    float lambda = 1;
-    /*      bool is_inlier=true;
-    if (chi>_kernel_thereshold){
-      lambda=sqrt(_kernel_thereshold/chi);
-      is_inlier=false;
-      _chi_outliers+=chi;
-    } else {
-      _chi_inliers+=chi;
-      _num_inliers++;
-    }
-    if (is_inlier || keep_outliers){*/
-    _H += J.transpose() * omega * J * lambda;
-    _b += J.transpose() * omega * e * lambda;
-    //}
   }
 }
 
 Eigen::Isometry3f PDPSolver::oneRound(bool keep_outliers) {
   using namespace std;
+  fprintf(stderr, "one round\n");
   linearize(keep_outliers);
+  fprintf(stderr, "linearized\n");
   _H += Matrix6f::Identity() * _damping;
 
   cerr << " chi_inliers: \t\t\t\t\t" << _chi_inliers;

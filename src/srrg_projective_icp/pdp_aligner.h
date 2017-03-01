@@ -45,49 +45,21 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     _solver.setKernelThreshold(10000);
     _solver.init(_reference_depth_image, _ref_cv_normals, _ref_gray_image);
 
+    _projector->unproject(*_curr_cloud_ptr, curr_depth_image, curr_color_image);
+
     this->addCloud(_ref_cloud_ptr.get());
     this->addCloud(_curr_cloud_ptr.get());
   }
 
-  Vector4fVector CombinePointsWithGray(const Float3Image &points,
-                                       const cv::Mat &gray) {
-    Vector4fVector res;
-    res.resize(points.rows * points.cols);
-    int k = 0;
-    for (int r = 0; r < points.rows; ++r) {
-      for (int c = 0; c < points.cols; ++c) {
-        const cv::Vec3f &point = points.at<cv::Vec3f>(r, c);
-        float color = static_cast<float>(gray.at<uint8_t>(r, c));
-        res[k++] = Eigen::Vector4f(point[0], point[1], point[2], color);
-      }
-    }
-    return res;
-  }
-
-  Vector3fVector FromCvImage(const FloatImage &normals) {
-    Vector3fVector res;
-    res.resize(normals.rows * normals.cols);
-    int k = 0;
-    for (int r = 0; r < normals.rows; ++r) {
-      for (int c = 0; c < normals.cols; ++c) {
-        const cv::Vec3f &normal = normals.at<cv::Vec3f>(r, c);
-        res[k++] = Eigen::Vector3f(normal[0], normal[1], normal[2]);
-      }
-    }
-    return res;
-  }
-
-  Cloud *ref_cloud() { return _ref_cloud_ptr.get(); }
-  Cloud *curr_cloud() { return _curr_cloud_ptr.get(); }
-
   void align() {
+    fprintf(stderr, "align\n");
     _motion.setIdentity();
     _solver.updateCurrent(*_projector, *_curr_cloud_ptr, _world_to_camera_pose);
-
+    fprintf(stderr, "solver initialized\n");
     Timer timer;
     auto incremental_transform = _solver.oneRound(false);
-    _world_to_camera_pose = incremental_transform * _world_to_camera_pose;
     fprintf(stderr, "solver took %lu ms\n", timer.measure(Timer::Units::Milli));
+    _world_to_camera_pose = incremental_transform * _world_to_camera_pose;
     updateCamera();
   }
 
