@@ -42,6 +42,12 @@ class PDPSolver {
 
   Eigen::Isometry3f oneRound(bool keep_outliers);
 
+  inline FloatImage& ref_depth() { return _ref_depth; }
+  inline FloatImage& curr_depth() { return _curr_depth; }
+
+  inline IntImage& ref_indices() { return _ref_indices; }
+  inline IntImage& curr_indices() { return _curr_indices; }
+
  protected:
   bool errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u, int v);
 
