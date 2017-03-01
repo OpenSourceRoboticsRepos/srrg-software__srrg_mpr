@@ -1,17 +1,57 @@
 #include <Eigen/Cholesky>
 #include <iostream>
+#include <vector>
 
 #include "pdp_solver.h"
 
 namespace srrg_projective_icp {
 
-void PDPSolver::init(const FloatImage& ref_depth,
-                     const Float3Image& ref_cv_normals,
-                     const FloatImage& ref_gray_image) {
-  _ref_depth = ref_depth;
-  _ref_gray_image = ref_gray_image;
-  _ref_cv_normals = ref_cv_normals;
+void PDPSolver::updateRef(const PDPProjector& projector, const Cloud& cloud) {
+  _ref_cloud = &cloud;
+  projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
+                    cloud);
+
+  computeCvImages(Target::REF, _ref_indices, cloud);
+
+  cv::imshow("ref_gray_image", _ref_gray_image);
   computeRefSobels();
+}
+
+void PDPSolver::computeCvImages(Target target, const IntImage& indices,
+                                const Cloud& cloud) {
+  cv::Mat* grey_image = nullptr;
+  cv::Mat* normal_image = nullptr;
+  switch (target) {
+    case Target::CURR:
+      grey_image = &_curr_gray_image;
+      normal_image = &_curr_cv_normals;
+      break;
+    case Target::REF:
+      grey_image = &_ref_gray_image;
+      normal_image = &_ref_cv_normals;
+      break;
+  }
+  int rows = _ref_depth.rows;
+  int cols = _ref_depth.cols;
+  *grey_image = cv::Mat::zeros(_ref_depth.size(), grey_image->type());
+  *normal_image = cv::Mat::zeros(_ref_depth.size(), normal_image->type());
+  for (int r = 0; r < rows; ++r) {
+    for (int c = 0; c < cols; ++c) {
+      int idx = indices.at<int>(r, c);
+      if (idx < 0) {
+        continue;
+      }
+      grey_image->at<float>(r, c) = cloud[idx].rgb().norm();
+      auto normal = cloud[idx].normal();
+      cv::Vec3f& cv_normal = normal_image->at<cv::Vec3f>(r, c);
+      cv_normal = cv::Vec3f(normal.x(), normal.y(), normal.z());
+    }
+  }
+
+  auto blur_size = cv::Size(3, 3);
+  cv::blur(*grey_image, *grey_image, blur_size);
+  cv::blur(*grey_image, *grey_image, blur_size);
+  cv::blur(*grey_image, *grey_image, blur_size);
 }
 
 void PDPSolver::updateCurrent(const PDPProjector& projector, const Cloud& cloud,
@@ -21,10 +61,12 @@ void PDPSolver::updateCurrent(const PDPProjector& projector, const Cloud& cloud,
   projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
   _camera_matrix = projector.K();
 
+  computeCvImages(Target::CURR, _curr_indices, cloud);
+
   std::vector<cv::Mat> channels;
   channels.push_back(cv::Mat::zeros(_ref_depth.size(), _ref_depth.type()));
-  channels.push_back(_ref_depth);
-  channels.push_back(_curr_depth);
+  channels.push_back(0.2f * _ref_depth);
+  channels.push_back(0.2f * _curr_depth);
   cv::Mat colored_diff;
   cv::merge(channels, colored_diff);
   cv::imshow("color_diff", colored_diff);
@@ -65,7 +107,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   }
   float f_image_uv = 1;  // _f_image.at<float>(u,v);
   float ref_color = _ref_gray_image.at<float>(u, v);
-  float curr_color = _curr_cloud->at(idx).rgb().norm();
+  float curr_color = _curr_gray_image.at<float>(u, v);
 
   /// normal error
   auto curr_normal = _curr_cloud->at(idx).normal();
@@ -83,7 +125,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   error(4) = f_image_uv * intensity_error;
 
   auto predicted_point = _world_to_camera_pose * _curr_cloud->at(idx).point();
-  auto predicted_normal = _world_to_camera_pose * curr_normal;
+  auto predicted_normal = _world_to_camera_pose.linear() * curr_normal;
 
   /// ****** Computing Jone *****
 

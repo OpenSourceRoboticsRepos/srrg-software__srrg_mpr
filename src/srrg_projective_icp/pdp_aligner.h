@@ -43,7 +43,7 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     _ref_cv_normals = _projector->normals();
 
     _solver.setKernelThreshold(10000);
-    _solver.init(_reference_depth_image, _ref_cv_normals, _ref_gray_image);
+    _solver.updateRef(*_projector, *_ref_cloud_ptr);
 
     _projector->unproject(*_curr_cloud_ptr, curr_depth_image, curr_color_image);
 
@@ -65,9 +65,7 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
 
   void updateCamera() {
     _world_to_camera_pose = _motion * _world_to_camera_pose;
-
-    Eigen::Isometry3f &reference_transform = _clouds[_ref_cloud_ptr.get()];
-    reference_transform = _world_to_camera_pose.inverse();
+    _clouds[_curr_cloud_ptr.get()] = _world_to_camera_pose;
     updateGL();
   }
 
@@ -100,15 +98,20 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     }
     if (e->key() == Qt::Key_C) {
       float scale = 0.5f;
-      _projector->setImageSize(scale * _rows, scale * _cols);
+      _projector->setImageSize(scale * _projector->imageRows(),
+                               scale * _projector->imageCols());
       _projector->scaleCamera(scale);
+      std::cerr << _projector->K() << std::endl;
+      _solver.updateRef(*_projector, *_ref_cloud_ptr);
       updateCamera();
       return;
     }
     if (e->key() == Qt::Key_V) {
       float scale = 2.0f;
-      _projector->setImageSize(scale * _rows, scale * _cols);
+      _projector->setImageSize(scale * _projector->imageRows(),
+                               scale * _projector->imageCols());
       _projector->scaleCamera(scale);
+      _solver.updateRef(*_projector, *_ref_cloud_ptr);
       updateCamera();
       return;
     }
@@ -116,13 +119,10 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
   }
 
   Eigen::Matrix3f _camera_matrix;
-  int _rows;
-  int _cols;
   float _dt;
   float _dr;
   Camera _cam;
   PDPSolver _solver;
-  cv::Mat _depth_image_int, _moving_image_int;
   cv::Mat _ref_gray_image, _curr_gray_image;
   Vector4fVector _world_points;
   Vector3fVector _world_points_normals;

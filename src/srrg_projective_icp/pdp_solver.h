@@ -11,14 +11,15 @@ namespace srrg_projective_icp {
 class PDPSolver {
   using Cloud = srrg_core_map::Cloud;
 
+  enum class Target { REF, CURR };
+
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
   PDPSolver() {}
 
-  void init(const FloatImage& ref_depth, const Float3Image& ref_cv_normals,
-            const FloatImage& ref_gray_image);
+  void updateRef(const PDPProjector& projector, const Cloud& cloud);
 
   void updateCurrent(const PDPProjector& projector, const Cloud& current,
                      const Eigen::Isometry3f& world_to_camera_pose);
@@ -48,6 +49,9 @@ class PDPSolver {
 
   void computeRefSobels();
 
+  void computeCvImages(Target target, const IntImage& indices,
+                       const Cloud& cloud);
+
   bool _sobels_computed = false;
   float _kernel_thereshold = 1000.0f;  //< threshold for the kernel
   float _damping = 0.0f;               //< damping, to slow the solution
@@ -58,10 +62,15 @@ class PDPSolver {
   FloatImage _ref_depth;
   FloatImage _ref_gray_image;
   Float3Image _ref_cv_normals;
+  IntImage _ref_indices;
 
   FloatImage _curr_depth;
+  FloatImage _curr_gray_image;
+  Float3Image _curr_cv_normals;
   IntImage _curr_indices;
+
   const Cloud* _curr_cloud = nullptr;
+  const Cloud* _ref_cloud = nullptr;
 
   FloatImage _color_sobel_v;
   FloatImage _color_sobel_u;
