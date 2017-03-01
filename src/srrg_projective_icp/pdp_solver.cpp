@@ -17,43 +17,6 @@ void PDPSolver::updateRef(const PDPProjector& projector, const Cloud& cloud) {
   computeRefSobels();
 }
 
-void PDPSolver::computeCvImages(Target target, const IntImage& indices,
-                                const Cloud& cloud) {
-  cv::Mat* grey_image = nullptr;
-  cv::Mat* normal_image = nullptr;
-  switch (target) {
-    case Target::CURR:
-      grey_image = &_curr_gray_image;
-      normal_image = &_curr_cv_normals;
-      break;
-    case Target::REF:
-      grey_image = &_ref_gray_image;
-      normal_image = &_ref_cv_normals;
-      break;
-  }
-  int rows = _ref_depth.rows;
-  int cols = _ref_depth.cols;
-  *grey_image = cv::Mat::zeros(_ref_depth.size(), grey_image->type());
-  *normal_image = cv::Mat::zeros(_ref_depth.size(), normal_image->type());
-  for (int r = 0; r < rows; ++r) {
-    for (int c = 0; c < cols; ++c) {
-      int idx = indices.at<int>(r, c);
-      if (idx < 0) {
-        continue;
-      }
-      grey_image->at<float>(r, c) = cloud[idx].rgb().norm();
-      auto normal = cloud[idx].normal();
-      cv::Vec3f& cv_normal = normal_image->at<cv::Vec3f>(r, c);
-      cv_normal = cv::Vec3f(normal.x(), normal.y(), normal.z());
-    }
-  }
-
-  auto blur_size = cv::Size(3, 3);
-  cv::blur(*grey_image, *grey_image, blur_size);
-  cv::blur(*grey_image, *grey_image, blur_size);
-  cv::blur(*grey_image, *grey_image, blur_size);
-}
-
 void PDPSolver::updateCurrent(const PDPProjector& projector, const Cloud& cloud,
                               const Eigen::Isometry3f& world_to_camera_pose) {
   _curr_cloud = &cloud;
@@ -97,6 +60,43 @@ void PDPSolver::computeRefSobels() {
 
   cv::imshow("_normal_sobel_u", _normal_sobel_u);
   cv::imshow("_normal_sobel_v", _normal_sobel_v);
+}
+
+void PDPSolver::computeCvImages(Target target, const IntImage& indices,
+                                const Cloud& cloud) {
+  cv::Mat* grey_image = nullptr;
+  cv::Mat* normal_image = nullptr;
+  switch (target) {
+    case Target::CURR:
+      grey_image = &_curr_gray_image;
+      normal_image = &_curr_cv_normals;
+      break;
+    case Target::REF:
+      grey_image = &_ref_gray_image;
+      normal_image = &_ref_cv_normals;
+      break;
+  }
+  int rows = _ref_depth.rows;
+  int cols = _ref_depth.cols;
+  *grey_image = cv::Mat::zeros(_ref_depth.size(), grey_image->type());
+  *normal_image = cv::Mat::zeros(_ref_depth.size(), normal_image->type());
+  for (int r = 0; r < rows; ++r) {
+    for (int c = 0; c < cols; ++c) {
+      int idx = indices.at<int>(r, c);
+      if (idx < 0) {
+        continue;
+      }
+      grey_image->at<float>(r, c) = cloud[idx].rgb().norm();
+      auto normal = cloud[idx].normal();
+      cv::Vec3f& cv_normal = normal_image->at<cv::Vec3f>(r, c);
+      cv_normal = cv::Vec3f(normal.x(), normal.y(), normal.z());
+    }
+  }
+
+  auto blur_size = cv::Size(3, 3);
+  cv::blur(*grey_image, *grey_image, blur_size);
+  cv::blur(*grey_image, *grey_image, blur_size);
+  cv::blur(*grey_image, *grey_image, blur_size);
 }
 
 bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
@@ -240,7 +240,7 @@ void PDPSolver::linearize(bool keep_outliers) {
   //        omega.setZero();
   // omega(3,3)=10000; //depth part
   // omega(3,3) = 0;
-  // omega(4,4) = 0;
+  omega(4, 4) *= 10;
 
   for (int r = 0; r < _ref_depth.rows; ++r) {
     for (int c = 0; c < _ref_depth.cols; ++c) {
@@ -262,9 +262,7 @@ void PDPSolver::linearize(bool keep_outliers) {
 
 Eigen::Isometry3f PDPSolver::oneRound(bool keep_outliers) {
   using namespace std;
-  fprintf(stderr, "one round\n");
   linearize(keep_outliers);
-  fprintf(stderr, "linearized\n");
   _H += Matrix6f::Identity() * _damping;
 
   cerr << " chi_inliers: \t\t\t\t\t" << _chi_inliers;

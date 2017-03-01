@@ -23,9 +23,7 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
                    const RawDepthImage &ref_depth_image,
                    const RawDepthImage &curr_depth_image,
                    const RGBImage &ref_color_image,
-                   const RGBImage &curr_color_image,
-                   const cv::Mat &ref_gray_image,
-                   const cv::Mat &curr_gray_image) {
+                   const RGBImage &curr_color_image) {
     _motion.setIdentity();
     _dt = 0.005;
     _dr = 0.005;
@@ -34,8 +32,6 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     _curr_cloud_ptr.reset(new Cloud);
 
     _projector = pinhole_projector_ptr;
-
-    ref_gray_image.convertTo(_ref_gray_image, CV_32F);
 
     // fill reference depth image and normals
     srrg_nicp::convert_16UC1_to_32FC1(_reference_depth_image, ref_depth_image);
@@ -52,10 +48,8 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
   }
 
   void align() {
-    fprintf(stderr, "align\n");
     _motion.setIdentity();
     _solver.updateCurrent(*_projector, *_curr_cloud_ptr, _world_to_camera_pose);
-    fprintf(stderr, "solver initialized\n");
     Timer timer;
     auto incremental_transform = _solver.oneRound(false);
     fprintf(stderr, "solver took %lu ms\n", timer.measure(Timer::Units::Milli));
@@ -123,7 +117,6 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
   float _dr;
   Camera _cam;
   PDPSolver _solver;
-  cv::Mat _ref_gray_image, _curr_gray_image;
   Vector4fVector _world_points;
   Vector3fVector _world_points_normals;
   FloatImage _reference_depth_image, _reference_color_image;

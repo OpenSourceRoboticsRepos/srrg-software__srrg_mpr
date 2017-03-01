@@ -35,27 +35,6 @@ int main(int argc, char **argv) {
   cv::Mat curr_depth_image = cv::imread(argv[3], CV_LOAD_IMAGE_UNCHANGED);
   cv::Mat curr_color_image = cv::imread(argv[4], 1);
 
-  cv::Mat ref_gray_image, curr_gray_image;
-  cv::cvtColor(ref_color_image, ref_gray_image, CV_BGR2GRAY);
-  cv::cvtColor(curr_color_image, curr_gray_image, CV_BGR2GRAY);
-
-  cv::blur(ref_gray_image, ref_gray_image, cv::Size(3, 3));
-  cv::blur(curr_gray_image, curr_gray_image, cv::Size(3, 3));
-  cv::blur(ref_gray_image, ref_gray_image, cv::Size(3, 3));
-  cv::blur(curr_gray_image, curr_gray_image, cv::Size(3, 3));
-  cv::blur(ref_gray_image, ref_gray_image, cv::Size(3, 3));
-  cv::blur(curr_gray_image, curr_gray_image, cv::Size(3, 3));
-  cv::blur(ref_gray_image, ref_gray_image, cv::Size(3, 3));
-  cv::blur(curr_gray_image, curr_gray_image, cv::Size(3, 3));
-
-  cv::imshow("scaled loaded reference depth image", ref_depth_image * 10);
-  cv::imshow("loaded reference color image", ref_color_image);
-  cv::imshow("loaded reference gray image", ref_gray_image);
-  cv::imshow("scaled loaded current depth image", curr_depth_image * 10);
-  cv::imshow("loaded current color image", curr_color_image);
-  cv::imshow("loaded current gray image", curr_gray_image);
-  cv::waitKey(0);
-
   Eigen::Matrix3f camera_matrix;
   // clang-format off
   camera_matrix <<
@@ -77,8 +56,7 @@ int main(int argc, char **argv) {
 
   QApplication app(argc, argv);
   PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
-                          ref_color_image, curr_color_image, ref_gray_image,
-                          curr_gray_image);
+                          ref_color_image, curr_color_image);
   viewer.show();
   app.exec();
 
