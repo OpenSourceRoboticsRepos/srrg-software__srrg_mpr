@@ -58,11 +58,6 @@ int main(int argc, char **argv) {
   projector_ptr->setCameraInfo(base_camera_info);
   projector_ptr->setImageSize(rows, cols);
 
-  Cloud *ref_cloud_ptr = new Cloud();
-  Cloud *curr_cloud_ptr = new Cloud();
-  projector_ptr->unproject(*ref_cloud_ptr, ref_depth_image, ref_color_image);
-  projector_ptr->unproject(*curr_cloud_ptr, curr_depth_image, curr_color_image);
-
   QApplication app(argc, argv);
   PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
                           ref_color_image, curr_color_image);
