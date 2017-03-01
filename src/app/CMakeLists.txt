@@ -8,7 +8,6 @@
 add_executable(pdp_real_test pdp_real_test.cpp)
 target_link_libraries(pdp_real_test
   p3p
-  #srrg_core_viewers_library
   ${OpenCV_LIBS}
   ${OPENGL_gl_LIBRARY}
   ${OPENGL_glu_LIBRARY}
@@ -19,12 +18,22 @@ target_link_libraries(pdp_real_test
 add_executable(pdp_TUM_test pdp_TUM_test.cpp)
 target_link_libraries(pdp_TUM_test
   p3p
-  #srrg_core_viewers_library
   ${OpenCV_LIBS}
   ${OPENGL_gl_LIBRARY}
   ${OPENGL_glu_LIBRARY}
   ${QGLVIEWER_LIBRARY}
   ${catkin_LIBRARIES}
+ )
+
+add_executable(pdp_tracker_test pdp_tracker_test.cpp)
+target_link_libraries(pdp_tracker_test
+  p3p
+  ${OpenCV_LIBS}
+  ${OPENGL_gl_LIBRARY}
+  ${OPENGL_glu_LIBRARY}
+  ${QGLVIEWER_LIBRARY}
+  ${catkin_LIBRARIES}
+  pthread
  )
 
 if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
@@ -44,4 +53,6 @@ endif()
 target_link_libraries(pdp_real_test ${PROJECTIVE_ICP_QT_LIBS})
 
 target_link_libraries(pdp_TUM_test ${PROJECTIVE_ICP_QT_LIBS})
+
+target_link_libraries(pdp_tracker_test ${PROJECTIVE_ICP_QT_LIBS})
 
