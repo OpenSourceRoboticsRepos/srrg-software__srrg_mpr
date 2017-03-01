@@ -1,0 +1,40 @@
+{
+	"folders":
+	[
+		{
+			"path": "."
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core_map"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core_map_gui"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core_viewers"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/kinect_saver"
+		}
+	],
+	"settings":
+	{
+		"ecc_flags_sources":
+		[
+			{
+				"file": "CMakeLists.txt",
+				"prefix_paths":
+				[
+					"/opt/ros/kinetic",
+					"~/Code/catkin_ws/devel"
+				]
+			}
+		]
+	}
+}
