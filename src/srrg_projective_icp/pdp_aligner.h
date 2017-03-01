@@ -35,29 +35,15 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
 
     _projector = pinhole_projector_ptr;
 
-    _rows = _projector->imageRows();
-    _cols = _projector->imageCols();
-    _cam = Camera(_rows, _cols, _projector->K());
+    ref_gray_image.convertTo(_ref_gray_image, CV_32F);
 
-    _ref_gray_image = ref_gray_image;
-    _moving_gray_image = curr_gray_image;
-
-    _projector->unproject(*_ref_cloud_ptr, ref_depth_image, ref_color_image);
-    _reference_depth_image_normals = _projector->normals();
-
-    _projector->unproject(*_curr_cloud_ptr, curr_depth_image, curr_color_image);
-    _world_points =
-        CombinePointsWithGray(_projector->points(), curr_gray_image);
-    _world_points_normals = FromCvImage(_projector->normals());
-
+    // fill reference depth image and normals
     srrg_nicp::convert_16UC1_to_32FC1(_reference_depth_image, ref_depth_image);
+    _projector->unproject(*_ref_cloud_ptr, ref_depth_image, ref_color_image);
+    _ref_cv_normals = _projector->normals();
 
-    _cam.updateImageDirections();
-    // the bottom line projects all points of the image in the current frame
-    _cam.projectPoints(_reference_image_points, _world_points, true);
     _solver.setKernelThreshold(10000);
-
-    ref_gray_image.convertTo(_reference_color_image, CV_32F);
+    _solver.init(_reference_depth_image, _ref_cv_normals, _ref_gray_image);
 
     this->addCloud(_ref_cloud_ptr.get());
     this->addCloud(_curr_cloud_ptr.get());
@@ -96,40 +82,21 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
 
   void align() {
     _motion.setIdentity();
-    // t_start_solve=getTime();
-    _solver.init(_cam, _world_points, _world_points_normals,
-                 _reference_image_points, _reference_depth_image,
-                 _reference_color_image, _reference_depth_image_normals);
+    _solver.updateCurrent(*_projector, *_curr_cloud_ptr, _world_to_camera_pose);
 
     Timer timer;
-    _solver.oneRound(false);
+    auto incremental_transform = _solver.oneRound(false);
+    _world_to_camera_pose = incremental_transform * _world_to_camera_pose;
     fprintf(stderr, "solver took %lu ms\n", timer.measure(Timer::Units::Milli));
-    _cam = _solver.camera();
-    // t_end_solve=getTime();
     updateCamera();
   }
 
   void updateCamera() {
-    _camera_matrix = _projector->K();
-    _cam = Camera(_rows, _cols, _camera_matrix, _cam.worldToCameraPose());
-    _cam.setWorldToCameraPose(_motion * _cam.worldToCameraPose());
+    _world_to_camera_pose = _motion * _world_to_camera_pose;
 
     Eigen::Isometry3f &reference_transform = _clouds[_ref_cloud_ptr.get()];
-    reference_transform = _cam.worldToCameraPose().inverse();
+    reference_transform = _world_to_camera_pose.inverse();
     updateGL();
-
-    RGBImage shown_image(_rows, _cols);
-    shown_image = cv::Vec3b(255, 255, 255);
-
-    Vector4fVector current_image_points;
-    const bool keep_indices = true;
-    // double t_start_projection=getTime();
-    _cam.projectPoints(current_image_points, _world_points, keep_indices);
-    // double t_end_projection=getTime();
-
-    drawPoints(shown_image, _reference_image_points, 1);
-    drawPoints(shown_image, current_image_points, 1);
-    cv::imshow("pdp_solver_test", shown_image);
   }
 
   // intercept key
@@ -179,23 +146,25 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
   Eigen::Matrix3f _camera_matrix;
   int _rows;
   int _cols;
-  Eigen::Isometry3f _motion;
   float _dt;
   float _dr;
   Camera _cam;
   PDPSolver _solver;
   cv::Mat _depth_image_int, _moving_image_int;
-  cv::Mat _ref_gray_image, _moving_gray_image;
+  cv::Mat _ref_gray_image, _curr_gray_image;
   Vector4fVector _world_points;
   Vector3fVector _world_points_normals;
   FloatImage _reference_depth_image, _reference_color_image;
-  Float3Image _reference_depth_image_normals;
+  Float3Image _ref_cv_normals;
   Vector4fVector _reference_image_points;
 
   std::unique_ptr<Cloud> _ref_cloud_ptr;
   std::unique_ptr<Cloud> _curr_cloud_ptr;
 
   PDPProjector *_projector = nullptr;
+
+  Eigen::Isometry3f _motion = Eigen::Isometry3f::Identity();
+  Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
 };
 
 }  // namespace srrg_projective_icp
