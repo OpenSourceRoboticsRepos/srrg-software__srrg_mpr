@@ -10,9 +10,10 @@ void PDPSolver::updateRef(const PDPProjector& projector, const Cloud& cloud) {
   _ref_cloud = &cloud;
   projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
                     cloud);
+  _ref_depth.setTo(0.0f, _ref_depth > 1e8f);
 
   computeCvImages(Target::REF, _ref_indices, cloud);
-
+  cv::imshow("_ref_depth", _ref_depth * 10);
   cv::imshow("ref_gray_image", _ref_gray_image);
   computeRefSobels();
 }
@@ -22,6 +23,7 @@ void PDPSolver::updateCurrent(const PDPProjector& projector, const Cloud& cloud,
   _curr_cloud = &cloud;
   _world_to_camera_pose = world_to_camera_pose;
   projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
+  _curr_depth.setTo(0.0f, _curr_depth > 1e8f);
   _camera_matrix = projector.K();
 
   computeCvImages(Target::CURR, _curr_indices, cloud);
@@ -76,10 +78,10 @@ void PDPSolver::computeCvImages(Target target, const IntImage& indices,
       normal_image = &_ref_cv_normals;
       break;
   }
-  int rows = _ref_depth.rows;
-  int cols = _ref_depth.cols;
-  *grey_image = cv::Mat::zeros(_ref_depth.size(), grey_image->type());
-  *normal_image = cv::Mat::zeros(_ref_depth.size(), normal_image->type());
+  int rows = indices.rows;
+  int cols = indices.cols;
+  *grey_image = cv::Mat::zeros(rows, cols, grey_image->type());
+  *normal_image = cv::Mat::zeros(rows, cols, normal_image->type());
   for (int r = 0; r < rows; ++r) {
     for (int c = 0; c < cols; ++c) {
       int idx = indices.at<int>(r, c);
@@ -119,6 +121,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   error.head(3) = f_image_uv * normal_error;
   /// depth error
   float depth_error = _curr_depth.at<float>(u, v) - _ref_depth.at<float>(u, v);
+  if (fabs(depth_error) > 1e8f) {
+    depth_error = 1.00f;
+  }
   error(3) = f_image_uv * depth_error;
   /// color error
   float intensity_error = curr_color - ref_color;

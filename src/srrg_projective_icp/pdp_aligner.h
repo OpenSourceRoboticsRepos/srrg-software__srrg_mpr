@@ -51,7 +51,8 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     _motion.setIdentity();
     _solver.updateCurrent(*_projector, *_curr_cloud_ptr, _world_to_camera_pose);
     Timer timer;
-    auto incremental_transform = _solver.oneRound(false);
+    Eigen::Isometry3f incremental_transform = _solver.oneRound(false);
+    std::cerr << "T: \n" << incremental_transform.matrix() << std::endl;
     fprintf(stderr, "solver took %lu ms\n", timer.measure(Timer::Units::Milli));
     _world_to_camera_pose = incremental_transform * _world_to_camera_pose;
     updateCamera();
