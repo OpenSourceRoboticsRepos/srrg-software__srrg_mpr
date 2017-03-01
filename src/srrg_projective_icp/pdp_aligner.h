@@ -24,6 +24,7 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
                    const RawDepthImage &curr_depth_image,
                    const RGBImage &ref_color_image,
                    const RGBImage &curr_color_image) {
+    _solver.setKernelThreshold(10000);
     _motion.setIdentity();
     _dt = 0.005;
     _dr = 0.005;
@@ -34,11 +35,8 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     _projector = pinhole_projector_ptr;
 
     // fill reference depth image and normals
-    srrg_nicp::convert_16UC1_to_32FC1(_reference_depth_image, ref_depth_image);
     _projector->unproject(*_ref_cloud_ptr, ref_depth_image, ref_color_image);
-    _ref_cv_normals = _projector->normals();
 
-    _solver.setKernelThreshold(10000);
     _solver.updateRef(*_projector, *_ref_cloud_ptr);
 
     _projector->unproject(*_curr_cloud_ptr, curr_depth_image, curr_color_image);
@@ -113,21 +111,16 @@ class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
     CloudViewer::keyPressEvent(e);
   }
 
-  Eigen::Matrix3f _camera_matrix;
   float _dt;
   float _dr;
-  Camera _cam;
   PDPSolver _solver;
-  Vector4fVector _world_points;
-  Vector3fVector _world_points_normals;
-  FloatImage _reference_depth_image, _reference_color_image;
-  Float3Image _ref_cv_normals;
-  Vector4fVector _reference_image_points;
 
   std::unique_ptr<Cloud> _ref_cloud_ptr;
   std::unique_ptr<Cloud> _curr_cloud_ptr;
 
   PDPProjector *_projector = nullptr;
+
+  Eigen::Matrix3f _camera_matrix;
 
   Eigen::Isometry3f _motion = Eigen::Isometry3f::Identity();
   Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
