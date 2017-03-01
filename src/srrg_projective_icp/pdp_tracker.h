@@ -47,22 +47,11 @@ class PDPTracker : public srrg_core_map_gui::CloudViewer {
     _scene.reset(new Cloud);
     _projector->unproject(*_scene, depth_image, color_image);
 
+    float scale = 0.25f;
     _aligment_projector = new PDPProjector;
-    Eigen::Matrix3f camera_matrix;
-    // clang-format off
-    camera_matrix <<
-      285.171, 0, 160,
-      0, 285.171, 120,
-      0, 0, 1;
-    // clang-format on
-
-    int cols = 320;
-    int rows = 240;
-    srrg_core_map::PinholeCameraInfo *base_camera_info =
-        new srrg_core_map::PinholeCameraInfo("camera", "camera_frame",
-                                             camera_matrix);
-    _aligment_projector->setCameraInfo(base_camera_info);
-    _aligment_projector->setImageSize(rows, cols);
+    _aligment_projector->setImageSize(scale * _aligment_projector->imageRows(),
+                                      scale * _aligment_projector->imageCols());
+    _aligment_projector->scaleCamera(scale);
     _solver.updateRef(*_aligment_projector, *_scene);
 
     this->addCloud(_scene.get());
@@ -94,7 +83,7 @@ class PDPTracker : public srrg_core_map_gui::CloudViewer {
     this->addCloud(&new_cloud);
 
     float transform_norm = 1000.0f;
-    while (transform_norm > 0.001f) {
+    while (transform_norm > 0.0001f) {
       _solver.updateCurrent(*_aligment_projector, new_cloud,
                             _world_to_camera_pose);
       Timer timer;
@@ -112,10 +101,10 @@ class PDPTracker : public srrg_core_map_gui::CloudViewer {
       fprintf(stderr, "norm is: %f\n", transform_norm);
     }
     // transform the new cloud with the transform it has received
-    copy_new_cloud.transformInPlace(_world_to_camera_pose);
-    _scene->add(copy_new_cloud);
-    // merge(_solver.ref_depth(), _solver.ref_indices(), *_scene,
-    // _solver.curr_depth(), _solver.curr_indices(), new_cloud);
+    copy_new_cloud.transformInPlace(_clouds[&new_cloud]);
+    // _scene->add(copy_new_cloud);
+    merge(_solver.ref_depth(), _solver.ref_indices(), *_scene,
+          _solver.curr_depth(), _solver.curr_indices(), copy_new_cloud);
     this->eraseCloud(&new_cloud);
     updateGL();
 
