@@ -136,34 +136,47 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
 
   /// Full (Slower, but more readable) version
   // Jt (transformation)
-  Matrix7_6f Jt;
-  Jt.setZero();
-  Jt.block<3, 3>(0, 0).setIdentity();
-  Jt.block<3, 3>(0, 3) = skew(-predicted_point);
-  Jt.block<3, 3>(3, 3) = skew(-predicted_normal);
-  // Jt.block<1,3>(6,3) = zeros(3,1);
+  // Matrix7_6f Jt;
+  // Jt.setZero();
+  // Jt.block<3, 3>(0, 0).setIdentity();
+  // Jt.block<3, 3>(0, 3) = skew(-predicted_point);
+  // Jt.block<3, 3>(3, 3) = skew(-predicted_normal);
+  // // Jt.block<1,3>(6,3) = zeros(3,1);
 
-  //    std::cerr << "Jt:\n" << Jt << std::endl;
+  // //    std::cerr << "Jt:\n" << Jt << std::endl;
 
   // projection
   Eigen::Vector3f phom = _camera_matrix * predicted_point;
   float iz = 1. / phom.z();
   float iz2 = iz * iz;
 
-  /// Jp (projection)
-  Matrix7f Jp;
-  Jp.setIdentity();
-  Jp.block<3, 3>(0, 0) << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0,
-      1;
+  // /// Jp (projection)
+  // Matrix7f Jp;
+  // Jp.setIdentity();
+  // Jp.block<3, 3>(0, 0) << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0,
+  //     1;
 
-  /// K (extended camera matrix)
-  Matrix7f K;
-  K.setIdentity();
-  K.block<3, 3>(0, 0) = _camera_matrix;
+  // /// K (extended camera matrix)
+  // Matrix7f K;
+  // K.setIdentity();
+  // K.block<3, 3>(0, 0) = _camera_matrix;
 
-  /// J one
-  Matrix7_6f Jone = Jp * K * Jt;
+  // /// J one
+  // Matrix7_6f Jone = Jp * K * Jt;
 
+  //Faster way
+  Eigen::Matrix3f Jprojection;
+  Jprojection << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0, 1;
+  Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
+  
+  Matrix7_6f Jone;
+  Jone.setZero();
+
+  Jone.block<3,3>(0,0) = JpK;
+  Jone.block<3,3>(0,3) = JpK * skew(-predicted_point);
+  Jone.block<3,3>(3,3) = skew(-predicted_normal);
+  
+  
   /// retrieve sobel terms for J_img
   cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
   Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
