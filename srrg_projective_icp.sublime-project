@@ -30,6 +30,9 @@
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/kinect_saver"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_boss"
 		}
 	],
 	"settings":
