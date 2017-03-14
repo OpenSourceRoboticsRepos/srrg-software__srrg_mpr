@@ -8,7 +8,10 @@
 
 namespace srrg_projective_icp {
 
-class PDPSolver {
+// TODO(igor&bartolo): still need to make sure pdp solver follows the base
+// solver interface.
+
+class PDPSolver : public srrg_nicp::BaseSolver {
   using Cloud = srrg_core_map::Cloud;
 
   enum class Target { REF, CURR };

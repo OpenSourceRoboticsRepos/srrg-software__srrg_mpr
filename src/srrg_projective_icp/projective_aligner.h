@@ -34,6 +34,9 @@ class ProjectiveAligner : public srrg_nicp::ProjectiveAligner {
  protected:
   int _iterations;
 
+  // TODO(igor): becomes obsolete as soon as Bartolo pushes the new aligner
+  std::unique_ptr<srrg_nicp::BaseSolver> _solver_ptr = nullptr;
+
   // we need to store these here because no other class in the hierarchy uses
   // shared pointers to enable sharing of the data.
   srrg_core_map::Cloud _ref_cloud;
