@@ -6,8 +6,12 @@
 
 namespace srrg_projective_icp {
 
-void PDPSolver::updateRef(const PDPProjector& projector, const Cloud& cloud) {
-  _ref_cloud = &cloud;
+PDPSolver::PDPSolver() {
+  _damping = 1.f;
+}
+
+void PDPSolver::setReferenceModel(const PDPProjector& projector, const Cloud& cloud) {
+  _reference = &cloud;
   projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
                     cloud);
   _ref_depth.setTo(0.0f, _ref_depth > 1e8f);
@@ -17,10 +21,10 @@ void PDPSolver::updateRef(const PDPProjector& projector, const Cloud& cloud) {
   computeRefSobels();
 }
 
-void PDPSolver::updateCurrent(const PDPProjector& projector, const Cloud& cloud,
+void PDPSolver::setCurrentModel(const PDPProjector& projector, const Cloud& cloud,
                               const Eigen::Isometry3f& world_to_camera_pose) {
-  _curr_cloud = &cloud;
-  _world_to_camera_pose = world_to_camera_pose;
+  _current = &cloud;
+  _T = world_to_camera_pose;
   projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
   _curr_depth.setTo(0.0f, _curr_depth > 1e8f);
   _camera_matrix = projector.K();
@@ -129,8 +133,8 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   float intensity_error = curr_color - ref_color;
   error(4) = intensity_error;
 
-  auto predicted_point = _world_to_camera_pose * _curr_cloud->at(idx).point();
-  auto predicted_normal = _world_to_camera_pose.linear() * curr_normal;
+  auto predicted_point = _T * _current->at(idx).point();
+  auto predicted_normal = _T.linear() * curr_normal;
 
   /// ****** Computing Jone *****
 
@@ -241,7 +245,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   return true;
 }
 
-void PDPSolver::linearize(bool keep_outliers) {
+void PDPSolver::linearize() {
   _H.setZero();
   _b.setZero();
   _num_inliers = 0;
@@ -271,9 +275,9 @@ void PDPSolver::linearize(bool keep_outliers) {
   }
 }
 
-Eigen::Isometry3f PDPSolver::oneRound(bool keep_outliers) {
+void PDPSolver::oneRound() {
   using namespace std;
-  linearize(keep_outliers);
+  linearize();
   _H += Matrix6f::Identity() * _damping;
 
   cerr << " chi_inliers: \t\t\t\t\t" << _chi_inliers;
@@ -284,6 +288,15 @@ Eigen::Isometry3f PDPSolver::oneRound(bool keep_outliers) {
   cerr << "b: " << _b.transpose() << endl;
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
-  return v2tEuler(dx);
+  //return v2tEuler(dx);
+  _T = v2tEuler(dx)*_T;   // <--- CHECK THIS
+
+  //ensure that the computed linear part of _T
+  // is a rotation matrix
+  Eigen::Matrix3f R = _T.linear();
+  Eigen::Matrix3f E = R.transpose() * R;
+  E.diagonal().array() -= 1;
+  _T.linear() -= 0.5 * R * E;
+
 }
 }

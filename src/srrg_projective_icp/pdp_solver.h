@@ -1,6 +1,7 @@
 #pragma once
 
 #include <srrg_core_map/cloud.h>
+#include <srrg_nicp/base_solver.h>
 
 #include "p3p_camera.h"
 #include "pdp_defs.h"
@@ -8,21 +9,21 @@
 
 namespace srrg_projective_icp {
 
-class PDPSolver {
+  class PDPSolver : public srrg_nicp::BaseSolver {
   using Cloud = srrg_core_map::Cloud;
 
   enum class Target { REF, CURR };
 
- public:
+public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
-  PDPSolver() {}
+  PDPSolver();
 
-  void updateRef(const PDPProjector& projector, const Cloud& cloud);
+  void setReferenceModel(const PDPProjector &projector, const Cloud &cloud);
 
-  void updateCurrent(const PDPProjector& projector, const Cloud& current,
-                     const Eigen::Isometry3f& world_to_camera_pose);
+  void setCurrentModel(const PDPProjector &projector, const Cloud &current,
+                     const Eigen::Isometry3f &world_to_camera_pose);
 
   inline float kernelThreshold() const { return _kernel_thereshold; }
 
@@ -40,27 +41,27 @@ class PDPSolver {
   //! threshold)
   const int numInliers() const { return _num_inliers; }
 
-  Eigen::Isometry3f oneRound(bool keep_outliers);
+  //Eigen::Isometry3f oneRound();
+  virtual void oneRound();
+  
+  inline FloatImage &ref_depth() { return _ref_depth; }
+  inline FloatImage &curr_depth() { return _curr_depth; }
 
-  inline FloatImage& ref_depth() { return _ref_depth; }
-  inline FloatImage& curr_depth() { return _curr_depth; }
+  inline IntImage &ref_indices() { return _ref_indices; }
+  inline IntImage &curr_indices() { return _curr_indices; }
 
-  inline IntImage& ref_indices() { return _ref_indices; }
-  inline IntImage& curr_indices() { return _curr_indices; }
+protected:
+  bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
 
- protected:
-  bool errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u, int v);
-
-  void linearize(bool keep_outliers);
+  void linearize();
 
   void computeRefSobels();
 
-  void computeCvImages(Target target, const IntImage& indices,
-                       const Cloud& cloud);
+  void computeCvImages(Target target, const IntImage &indices,
+                       const Cloud &cloud);
 
   bool _sobels_computed = false;
-  float _kernel_thereshold = 1000.0f;  //< threshold for the kernel
-  float _damping = 0.0f;               //< damping, to slow the solution
+  float _kernel_thereshold = 1000.0f; //< threshold for the kernel
 
   int _num_inliers = 0;
   int _min_num_inliers = 0;
@@ -75,9 +76,6 @@ class PDPSolver {
   Float3Image _curr_cv_normals;
   IntImage _curr_indices;
 
-  const Cloud* _curr_cloud = nullptr;
-  const Cloud* _ref_cloud = nullptr;
-
   FloatImage _color_sobel_v;
   FloatImage _color_sobel_u;
 
@@ -87,10 +85,7 @@ class PDPSolver {
   Float3Image _normal_sobel_u;
   Float3Image _normal_sobel_v;
 
-  Matrix6f _H;
-  Vector6f _b;
-
-  Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
+  //  Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
 
   float _chi_inliers = 0.0f;
   float _chi_outliers = 0.0f;
