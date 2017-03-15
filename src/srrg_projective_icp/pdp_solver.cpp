@@ -11,8 +11,8 @@ PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
   _damping = 1.f;
 }
 
-void PDPSolver::setReferenceModel(const Cloud* cloud) {
-  BaseSolver::setReferenceModel(cloud);
+void PDPSolver::setMovingModel(const Cloud* cloud) {
+  BaseSolver::setMovingModel(cloud);
   _projector_ptr->project(_moving_depth, _moving_indices, this->_T, *cloud);
   _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
   computeCvImages(Target::MOVING, _moving_indices, *cloud);
@@ -28,8 +28,8 @@ void PDPSolver::setReferenceModel(const Cloud* cloud) {
   cv::imshow("color_diff", colored_diff);
 }
 
-void PDPSolver::setCurrentModel(const Cloud* cloud) {
-  BaseSolver::setCurrentModel(cloud);
+void PDPSolver::setStaticModel(const Cloud* cloud) {
+  BaseSolver::setStaticModel(cloud);
   _projector_ptr->project(_static_depth, _static_indices,
                           Eigen::Isometry3f::Identity(), *cloud);
   _static_depth.setTo(0.0f, _static_depth > 1e8f);

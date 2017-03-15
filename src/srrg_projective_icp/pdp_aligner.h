@@ -16,11 +16,11 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   explicit PDPAligner(const PDPProjector::Ptr pdp_projector_ptr);
   virtual ~PDPAligner();
 
-  void setReferenceImages(const RawDepthImage& ref_depth_image,
-                          const RGBImage& ref_color_image);
+  void setMovingImages(const RawDepthImage& ref_depth_image,
+                       const RGBImage& ref_color_image);
 
-  void setCurrentImages(const RawDepthImage& curr_depth_image,
-                        const RGBImage& curr_color_image);
+  void setStaticImages(const RawDepthImage& curr_depth_image,
+                       const RGBImage& curr_color_image);
 
   void align(
       const Eigen::Isometry3f& initial_guess = Eigen::Isometry3f::Identity(),
@@ -41,8 +41,8 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
 
   // we need to store these here because no other class in the hierarchy uses
   // shared pointers to enable sharing of the data.
-  srrg_core_map::Cloud _ref_cloud;
-  srrg_core_map::Cloud _curr_cloud;
+  srrg_core_map::Cloud _moving_cloud;
+  srrg_core_map::Cloud _static_cloud;
 };
 
 }  // namespace srrg_projective_icp

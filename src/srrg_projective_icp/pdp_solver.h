@@ -20,8 +20,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! ctor
   explicit PDPSolver(const PDPProjector::ConstPtr projector);
 
-  void setReferenceModel(const Cloud *cloud) override;
-  void setCurrentModel(const Cloud *current) override;
+  void setMovingModel(const Cloud *cloud) override;
+  void setStaticModel(const Cloud *cloud) override;
 
   inline float kernelThreshold() const { return _kernel_thereshold; }
 

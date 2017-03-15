@@ -10,8 +10,7 @@ using srrg_nicp::ProjectiveAligner;
 using srrg_core_map::Cloud;
 using srrg_nicp::shrinkDepth;
 
-PDPAligner::PDPAligner(
-    const PDPProjector::Ptr pdp_projector_ptr)
+PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr)
     : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
   _solver = new PDPSolver(_projector_shared_ptr);
@@ -22,86 +21,23 @@ PDPAligner::PDPAligner(
 
 PDPAligner::~PDPAligner() {}
 
-void PDPAligner::setReferenceImages(const RawDepthImage& ref_depth_image,
-                                           const RGBImage& ref_color_image) {
-  _ref_cloud = Cloud();
-  _projector->unproject(_ref_cloud, ref_depth_image, ref_color_image);
-  _solver->setReferenceModel(&_ref_cloud);
+void PDPAligner::setMovingImages(const RawDepthImage& moving_depth,
+                                 const RGBImage& moving_color) {
+  _moving_cloud = Cloud();
+  _projector->unproject(_moving_cloud, moving_depth, moving_color);
 }
 
-void PDPAligner::setCurrentImages(const RawDepthImage& curr_depth_image,
-                                         const RGBImage& curr_color_image) {
-  _curr_cloud = Cloud();
-  _projector->unproject(_curr_cloud, curr_depth_image, curr_color_image);
-  _solver->setReferenceModel(&_curr_cloud);
+void PDPAligner::setStaticImages(const RawDepthImage& static_depth,
+                                 const RGBImage& static_color) {
+  _static_cloud = Cloud();
+  _projector->unproject(_static_cloud, static_depth, static_color);
+  _solver->setStaticModel(&_static_cloud);
 }
 
-void PDPAligner::align(
-    const Eigen::Isometry3f& initial_guess,
-    const srrg_core::Matrix6f& initial_guess_information) {
-  // TODO(igor): this is a placeholder. It is not yet the code that is 100%
-  // correct. The solver has to make use of current clouds and projector. We
-  // should make sure that the points are projected as expected.
-
-  if (!_solver->referenceModel()) {
-    throw std::runtime_error(
-        "PDPAligner: align(), reference model not set");
-  }
-  if (!_solver->currentModel()) {
-    throw std::runtime_error(
-        "PDPAligner: align(), current model not set");
-  }
-  if (!_level_parameters.size()) {
-    throw std::runtime_error(
-        "PDPAligner: align(), no levels in the pool");
-  }
-
+void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
+                       const srrg_core::Matrix6f& initial_guess_information) {
   int rows = _projector->imageRows();
   int cols = _projector->imageCols();
-  // the higher scale is 1
-  _projector->pushState();
-  int hrows = rows * _reference_canvas_scale;
-  int hcols = cols * _reference_canvas_scale;
-  _projector->setImageSize(hrows, hcols);
-  _projector->scaleCamera(1);
-  _projector->project(_reference_buffer_hres, _reference_indices_hres,
-                      Eigen::Isometry3f::Identity(),
-                      *_solver->referenceModel());
-  _projector->project(_current_buffer_hres, _current_indices_hres,
-                      Eigen::Isometry3f::Identity(), *_solver->currentModel());
-  _projector->popState();
-
-  const Cloud* saved_reference = nullptr;
-  if (_reference_compression_enabled) {
-    _compressed_reference.reserve(hrows * hcols);
-    _compressed_reference.resize(hrows * hcols);
-    saved_reference = _solver->referenceModel();
-  }
-
-  std::vector<int> potentialReferenceIndices(hrows * hcols);
-  size_t k = 0;
-  for (int r = 0; r < _reference_indices_hres.rows; ++r) {
-    int* ref_ptr = _reference_indices_hres.ptr<int>(r);
-    for (int c = 0; c < _reference_indices_hres.cols; ++c, ++ref_ptr) {
-      int& idx = *ref_ptr;
-      if (idx < 0) continue;
-
-      if (_reference_compression_enabled) {
-        _compressed_reference[k] = saved_reference->at(idx);
-        idx = k;
-      }
-      potentialReferenceIndices[k] = idx;
-      k++;
-    }
-  }
-
-  potentialReferenceIndices.resize(k);
-
-  if (_reference_compression_enabled) {
-    _compressed_reference.resize(k);
-    _solver->setReferenceModel(&_compressed_reference);
-  }
-  _solver->setReferencePointsHint(potentialReferenceIndices);
 
   Matrix6f info;
   info.setIdentity();
@@ -113,37 +49,25 @@ void PDPAligner::align(
     _solver->setT(initial_guess, initial_guess_information);
   }
   callTriggers(BaseAligner::Initialized);
-  for (size_t g = 0; g < _level_parameters.size(); g++) {
-    int scale = _level_parameters[g].scale;
-    float registrationGain = 1. / scale;
 
-    // save the state of the projector
-    _projector->pushState();
+  // save the state of the projector
+  float scale = 0.25f;
+  int iterations = 20;
+  _projector->pushState();
+  _projector->setImageSize(scale * rows, scale * cols);
+  _projector->scaleCamera(scale);
 
-    _projector->setImageSize(_reference_canvas_scale * registrationGain * rows,
-                             _reference_canvas_scale * registrationGain * cols);
-    _projector->scaleCamera(registrationGain);
+  // Set clouds that must be aligned. Done here because we need to use the
+  // projector which uses the correct scaling parameter.
+  _solver->setMovingModel(&_moving_cloud);
+  _solver->setStaticModel(&_static_cloud);
 
-    FloatImage scaled_ref_buffer, scaled_curr_buffer;
-    IntImage scaled_ref_indices, scaled_curr_indices;
-    shrinkDepth(scaled_ref_buffer, scaled_ref_indices, _reference_buffer_hres,
-                _reference_indices_hres, scale);
-    for (int i = 0; i < _level_parameters[g].iterations; i++) {
-      callTriggers(BaseAligner::Iteration);
-
-      // this is true at the last iteration of the last level
-      bool computeStats = (i == _level_parameters[g].iterations - 1) &&
-                          (g == _level_parameters.size() - 1);
-      _solver->oneRound(computeStats);
-      callTriggers(BaseAligner::Optimization);
-    }
-
-    // restore the k and the image size in the projector
-    _projector->popState();
+  for (int i = 0; i < iterations; i++) {
+    callTriggers(BaseAligner::Iteration);
+    _solver->oneRound();
+    callTriggers(BaseAligner::Optimization);
   }
-
-  if (_reference_compression_enabled)
-    _solver->setReferenceModel(saved_reference);
+  _projector->popState();
 }
 
 }  // namespace srrg_projective_icp
