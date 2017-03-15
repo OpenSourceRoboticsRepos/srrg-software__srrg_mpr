@@ -1,7 +1,6 @@
-#include "srrg_projective_icp/p3p_camera.h"
-#include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_defs.h"
-#include "srrg_projective_icp/pdp_solver.h"
+#include "srrg_projective_icp/pdp_projector.h"
+#include "srrg_projective_icp/pdp_viewer.h"
 #include "srrg_projective_icp/points_utils.h"
 #include "srrg_projective_icp/utils.h"
 #include <assert.h>
@@ -51,7 +50,7 @@ int main(int argc, char **argv) {
   int cols = 640;
   int rows = 480;
 
-  PDPProjector *projector_ptr = new PDPProjector();
+  auto projector_ptr = PDPProjector::Ptr(new PDPProjector);
   PinholeCameraInfo *base_camera_info =
       new PinholeCameraInfo("camera", "camera_frame", camera_matrix);
 
@@ -59,8 +58,8 @@ int main(int argc, char **argv) {
   projector_ptr->setImageSize(rows, cols);
 
   QApplication app(argc, argv);
-  // PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
-  //                         ref_color_image, curr_color_image);
+  PDPViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
+                   ref_color_image, curr_color_image);
 
   // viewer.show();
   app.exec();

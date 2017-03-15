@@ -1,4 +1,3 @@
-#include "srrg_projective_icp/p3p_camera.h"
 #include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_defs.h"
 #include "srrg_projective_icp/pdp_projector.h"

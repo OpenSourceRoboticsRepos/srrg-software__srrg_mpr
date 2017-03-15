@@ -3,7 +3,6 @@
 #include <srrg_core_map/cloud.h>
 #include <srrg_nicp/base_solver.h>
 
-#include "p3p_camera.h"
 #include "pdp_defs.h"
 #include "pdp_projector.h"
 
