@@ -55,9 +55,9 @@ int main(int argc, char **argv) {
   projector_ptr->setImageSize(rows, cols);
 
   QApplication app(argc, argv);
-  PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
-                          ref_color_image, curr_color_image);
-  viewer.show();
+  // PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
+  //                         ref_color_image, curr_color_image);
+  // viewer.show();
   app.exec();
 
   return 0;

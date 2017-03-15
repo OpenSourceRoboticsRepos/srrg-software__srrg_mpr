@@ -1,129 +1,48 @@
 #pragma once
 
-#include <srrg_core_map_viewers/cloud_viewer.h>
-#include <srrg_nicp/depth_utils.h>
-#include <srrg_nicp/pinhole_projector.h>
+#include <srrg_nicp/projective_aligner.h>
 
-#include "srrg_projective_icp/p3p_camera.h"
-#include "srrg_projective_icp/pdp_defs.h"
-#include "srrg_projective_icp/pdp_projector.h"
-#include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/points_utils.h"
-#include "srrg_projective_icp/timer.h"
+#include <fstream>
+#include <memory>
+
+#include "./pdp_solver.h"
 
 namespace srrg_projective_icp {
 
-class PDPAlignerViewer : public srrg_core_map_gui::CloudViewer {
-  using Cloud = srrg_core_map::Cloud;
-  using Timer = time_utils::Timer;
-
+class PDPAligner : public srrg_nicp::ProjectiveAligner {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-  PDPAlignerViewer(PDPProjector *pinhole_projector_ptr,
-                   const RawDepthImage &ref_depth_image,
-                   const RawDepthImage &curr_depth_image,
-                   const RGBImage &ref_color_image,
-                   const RGBImage &curr_color_image) {
-    _solver.setKernelThreshold(10000);
-    _motion.setIdentity();
-    _dt = 0.005;
-    _dr = 0.005;
 
-    _ref_cloud_ptr.reset(new Cloud);
-    _curr_cloud_ptr.reset(new Cloud);
+  explicit PDPAligner(const PDPProjector::Ptr pdp_projector_ptr);
+  virtual ~PDPAligner();
 
-    _projector = pinhole_projector_ptr;
+  void setReferenceImages(const RawDepthImage& ref_depth_image,
+                          const RGBImage& ref_color_image);
 
-    // fill reference depth image and normals
-    _projector->unproject(*_ref_cloud_ptr, ref_depth_image, ref_color_image);
+  void setCurrentImages(const RawDepthImage& curr_depth_image,
+                        const RGBImage& curr_color_image);
 
-    _solver.updateRef(*_projector, *_ref_cloud_ptr);
+  void align(
+      const Eigen::Isometry3f& initial_guess = Eigen::Isometry3f::Identity(),
+      const srrg_core::Matrix6f& initial_guess_information =
+          srrg_core::Matrix6f::Zero()) override;
+  inline int iterations() const { return _iterations; }
+  inline void setIterations(int i) { _iterations = i; }
 
-    _projector->unproject(*_curr_cloud_ptr, curr_depth_image, curr_color_image);
+  inline srrg_nicp::BaseProjector& projector() { return *_projector; }
 
-    this->addCloud(_ref_cloud_ptr.get());
-    this->addCloud(_curr_cloud_ptr.get());
-  }
+ protected:
+  int _iterations;
 
-  void align() {
-    _motion.setIdentity();
-    _solver.updateCurrent(*_projector, *_curr_cloud_ptr, _world_to_camera_pose);
-    Timer timer;
-    Eigen::Isometry3f incremental_transform = _solver.oneRound(false);
-    std::cerr << "T: \n" << incremental_transform.matrix() << std::endl;
-    fprintf(stderr, "solver took %lu ms\n", timer.measure(Timer::Units::Milli));
-    _world_to_camera_pose = incremental_transform * _world_to_camera_pose;
-    updateCamera();
-  }
+  // we will store a shared pointer here to make sure nobody deletes out
+  // projector while we are using it. This should actually be in the
+  // nicp::PDPAligner, but I don't want to change everything there.
+  PDPProjector::Ptr _projector_shared_ptr = nullptr;
 
-  void updateCamera() {
-    _world_to_camera_pose = _motion * _world_to_camera_pose;
-    _clouds[_curr_cloud_ptr.get()] = _world_to_camera_pose;
-    updateGL();
-  }
-
-  // intercept key
-  void keyPressEvent(QKeyEvent *e) {
-    if (e->key() == Qt::Key_X) {
-      align();
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_I) {
-      _motion.translation() = Eigen::Vector3f(0, 0, -_dt);
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_J) {
-      _motion.linear() = Ry(_dr);
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_K) {
-      _motion.translation() = Eigen::Vector3f(0, 0, _dt);
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_L) {
-      _motion.linear() = Ry(-_dr);
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_C) {
-      float scale = 0.5f;
-      _projector->setImageSize(scale * _projector->imageRows(),
-                               scale * _projector->imageCols());
-      _projector->scaleCamera(scale);
-      std::cerr << _projector->K() << std::endl;
-      _solver.updateRef(*_projector, *_ref_cloud_ptr);
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_V) {
-      float scale = 2.0f;
-      _projector->setImageSize(scale * _projector->imageRows(),
-                               scale * _projector->imageCols());
-      _projector->scaleCamera(scale);
-      _solver.updateRef(*_projector, *_ref_cloud_ptr);
-      updateCamera();
-      return;
-    }
-    CloudViewer::keyPressEvent(e);
-  }
-
-  float _dt;
-  float _dr;
-  PDPSolver _solver;
-
-  std::unique_ptr<Cloud> _ref_cloud_ptr;
-  std::unique_ptr<Cloud> _curr_cloud_ptr;
-
-  PDPProjector *_projector = nullptr;
-
-  Eigen::Matrix3f _camera_matrix;
-
-  Eigen::Isometry3f _motion = Eigen::Isometry3f::Identity();
-  Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
+  // we need to store these here because no other class in the hierarchy uses
+  // shared pointers to enable sharing of the data.
+  srrg_core_map::Cloud _ref_cloud;
+  srrg_core_map::Cloud _curr_cloud;
 };
 
 }  // namespace srrg_projective_icp

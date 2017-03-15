@@ -1,4 +1,4 @@
-#include "projective_aligner.h"
+#include "pdp_aligner.h"
 
 #include <srrg_nicp/depth_utils.h>
 
@@ -6,13 +6,13 @@
 
 namespace srrg_projective_icp {
 
-using NicpAligner = srrg_nicp::ProjectiveAligner;
+using srrg_nicp::ProjectiveAligner;
 using srrg_core_map::Cloud;
 using srrg_nicp::shrinkDepth;
 
-ProjectiveAligner::ProjectiveAligner(
+PDPAligner::PDPAligner(
     const PDPProjector::Ptr pdp_projector_ptr)
-    : NicpAligner(pdp_projector_ptr.get()),
+    : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
   _solver = new PDPSolver(_projector_shared_ptr);
   _solver->setMaxError(.0001);
@@ -20,23 +20,23 @@ ProjectiveAligner::ProjectiveAligner(
   _iterations = 10;
 }
 
-ProjectiveAligner::~ProjectiveAligner() {}
+PDPAligner::~PDPAligner() {}
 
-void ProjectiveAligner::setReferenceImages(const RawDepthImage& ref_depth_image,
+void PDPAligner::setReferenceImages(const RawDepthImage& ref_depth_image,
                                            const RGBImage& ref_color_image) {
   _ref_cloud = Cloud();
   _projector->unproject(_ref_cloud, ref_depth_image, ref_color_image);
   _solver->setReferenceModel(&_ref_cloud);
 }
 
-void ProjectiveAligner::setCurrentImages(const RawDepthImage& curr_depth_image,
+void PDPAligner::setCurrentImages(const RawDepthImage& curr_depth_image,
                                          const RGBImage& curr_color_image) {
   _curr_cloud = Cloud();
   _projector->unproject(_curr_cloud, curr_depth_image, curr_color_image);
   _solver->setReferenceModel(&_curr_cloud);
 }
 
-void ProjectiveAligner::align(
+void PDPAligner::align(
     const Eigen::Isometry3f& initial_guess,
     const srrg_core::Matrix6f& initial_guess_information) {
   // TODO(igor): this is a placeholder. It is not yet the code that is 100%
@@ -45,17 +45,17 @@ void ProjectiveAligner::align(
 
   if (!_solver->referenceModel()) {
     throw std::runtime_error(
-        "ProjectiveAligner: align(), reference model not set");
+        "PDPAligner: align(), reference model not set");
   }
   if (!_solver->currentModel()) {
     throw std::runtime_error(
-        "ProjectiveAligner: align(), current model not set");
+        "PDPAligner: align(), current model not set");
   }
-
   if (!_level_parameters.size()) {
     throw std::runtime_error(
-        "ProjectiveAligner: align(), no levels in the pool");
+        "PDPAligner: align(), no levels in the pool");
   }
+
   int rows = _projector->imageRows();
   int cols = _projector->imageCols();
   // the higher scale is 1
@@ -138,7 +138,7 @@ void ProjectiveAligner::align(
       callTriggers(BaseAligner::Optimization);
     }
 
-    // restore the k and rhe image size in the projector
+    // restore the k and the image size in the projector
     _projector->popState();
   }
 
