@@ -58,8 +58,8 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
 
   // Set clouds that must be aligned. Done here because we need to use the
   // projector which uses the correct scaling parameter.
-  _solver->setMovingModel(&_moving_cloud);
   _solver->setStaticModel(&_static_cloud);
+  _solver->setMovingModel(&_moving_cloud);
 
   for (int i = 0; i < iterations; i++) {
     callTriggers(BaseAligner::Iteration);

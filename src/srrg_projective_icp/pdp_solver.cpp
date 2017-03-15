@@ -36,8 +36,8 @@ void PDPSolver::setStaticModel(const Cloud* cloud) {
   _camera_matrix = _projector_ptr->K();
 
   computeCvImages(Target::STATIC, _static_indices, *cloud);
-  cv::imshow("_static_depth", _static_depth * 10);
-  // cv::imshow("moving_gray_image", _moving_gray_image);
+  cv::imshow("static depth", _static_depth * 10);
+  cv::imshow("static gray image", _moving_gray_image);
   computeStaticSobels();
 }
 
