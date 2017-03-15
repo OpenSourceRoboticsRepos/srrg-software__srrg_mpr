@@ -31,9 +31,9 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     _projector->unproject(*_moved_cloud_ptr, moved_depth, moved_color);
     this->addCloud(_static_cloud_ptr.get());
     this->addCloud(_moved_cloud_ptr.get());
-
     _aligner.setMovingImages(moved_depth, moved_color);
     _aligner.setStaticImages(static_depth, static_color);
+    fprintf(stderr, "Created viewer\n");
   }
   void align() {
     _motion.setIdentity();

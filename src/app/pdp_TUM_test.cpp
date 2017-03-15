@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
   PDPViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
                    ref_color_image, curr_color_image);
 
-  // viewer.show();
+  viewer.show();
   app.exec();
 
   return 0;
