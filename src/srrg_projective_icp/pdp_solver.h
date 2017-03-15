@@ -14,7 +14,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   enum class Target { REF, CURR };
 
-public:
+ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
@@ -23,7 +23,7 @@ public:
   void setReferenceModel(const PDPProjector &projector, const Cloud &cloud);
 
   void setCurrentModel(const PDPProjector &projector, const Cloud &current,
-                     const Eigen::Isometry3f &world_to_camera_pose);
+                       const Eigen::Isometry3f &world_to_camera_pose);
 
   inline float kernelThreshold() const { return _kernel_thereshold; }
 
@@ -41,7 +41,6 @@ public:
   //! threshold)
   const int numInliers() const { return _num_inliers; }
 
-  //Eigen::Isometry3f oneRound();
   virtual void oneRound();
 
   inline FloatImage &ref_depth() { return _ref_depth; }
@@ -50,7 +49,7 @@ public:
   inline IntImage &ref_indices() { return _ref_indices; }
   inline IntImage &curr_indices() { return _curr_indices; }
 
-protected:
+ protected:
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
 
   void linearize();
@@ -61,7 +60,7 @@ protected:
                        const Cloud &cloud);
 
   bool _sobels_computed = false;
-  float _kernel_thereshold = 1000.0f; //< threshold for the kernel
+  float _kernel_thereshold = 1000.0f;  //< threshold for the kernel
 
   int _num_inliers = 0;
   int _min_num_inliers = 0;
