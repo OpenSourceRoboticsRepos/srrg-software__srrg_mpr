@@ -6,11 +6,13 @@
 
 namespace srrg_projective_icp {
 
-PDPSolver::PDPSolver() {
+PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
+    : _projector_ptr(projector) {
   _damping = 1.f;
 }
 
-void PDPSolver::setReferenceModel(const PDPProjector& projector, const Cloud& cloud) {
+void PDPSolver::setReferenceModel(const PDPProjector& projector,
+                                  const Cloud& cloud) {
   _reference = &cloud;
   projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
                     cloud);
@@ -21,8 +23,9 @@ void PDPSolver::setReferenceModel(const PDPProjector& projector, const Cloud& cl
   computeRefSobels();
 }
 
-void PDPSolver::setCurrentModel(const PDPProjector& projector, const Cloud& cloud,
-                              const Eigen::Isometry3f& world_to_camera_pose) {
+void PDPSolver::setCurrentModel(const PDPProjector& projector,
+                                const Cloud& cloud,
+                                const Eigen::Isometry3f& world_to_camera_pose) {
   _current = &cloud;
   _T = world_to_camera_pose;
   projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
@@ -157,7 +160,8 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   // /// Jp (projection)
   // Matrix7f Jp;
   // Jp.setIdentity();
-  // Jp.block<3, 3>(0, 0) << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0,
+  // Jp.block<3, 3>(0, 0) << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0,
+  // 0,
   //     1;
 
   // /// K (extended camera matrix)
@@ -168,19 +172,18 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   // /// J one
   // Matrix7_6f Jone = Jp * K * Jt;
 
-  //Faster way
+  // Faster way
   Eigen::Matrix3f Jprojection;
   Jprojection << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0, 1;
   Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
-  
+
   Matrix7_6f Jone;
   Jone.setZero();
 
-  Jone.block<3,3>(0,0) = JpK;
-  Jone.block<3,3>(0,3) = JpK * skew(-predicted_point);
-  Jone.block<3,3>(3,3) = skew(-predicted_normal);
-  
-  
+  Jone.block<3, 3>(0, 0) = JpK;
+  Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
+  Jone.block<3, 3>(3, 3) = skew(-predicted_normal);
+
   /// retrieve sobel terms for J_img
   cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
   Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
@@ -288,15 +291,14 @@ void PDPSolver::oneRound() {
   cerr << "b: " << _b.transpose() << endl;
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
-  //return v2tEuler(dx);
-  _T = v2tEuler(dx)*_T;   // <--- CHECK THIS
+  // return v2tEuler(dx);
+  _T = v2tEuler(dx) * _T;  // <--- CHECK THIS
 
-  //ensure that the computed linear part of _T
+  // ensure that the computed linear part of _T
   // is a rotation matrix
   Eigen::Matrix3f R = _T.linear();
   Eigen::Matrix3f E = R.transpose() * R;
   E.diagonal().array() -= 1;
   _T.linear() -= 0.5 * R * E;
-
 }
 }

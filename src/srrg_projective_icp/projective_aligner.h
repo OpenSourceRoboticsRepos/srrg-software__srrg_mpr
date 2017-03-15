@@ -13,7 +13,7 @@ class ProjectiveAligner : public srrg_nicp::ProjectiveAligner {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
-  explicit ProjectiveAligner(PDPProjector* pdp_projector_ptr);
+  explicit ProjectiveAligner(const PDPProjector::Ptr pdp_projector_ptr);
   virtual ~ProjectiveAligner();
 
   void setReferenceImages(const RawDepthImage& ref_depth_image,
@@ -33,6 +33,11 @@ class ProjectiveAligner : public srrg_nicp::ProjectiveAligner {
 
  protected:
   int _iterations;
+
+  // we will store a shared pointer here to make sure nobody deletes out
+  // projector while we are using it. This should actually be in the
+  // nicp::ProjectiveAligner, but I don't want to change everything there.
+  PDPProjector::Ptr _projector_shared_ptr = nullptr;
 
   // we need to store these here because no other class in the hierarchy uses
   // shared pointers to enable sharing of the data.

@@ -10,12 +10,13 @@ using NicpAligner = srrg_nicp::ProjectiveAligner;
 using srrg_core_map::Cloud;
 using srrg_nicp::shrinkDepth;
 
-ProjectiveAligner::ProjectiveAligner(PDPProjector* pdp_projector_ptr)
-    : NicpAligner(pdp_projector_ptr) {
-  _solver = new PDPSolver;
+ProjectiveAligner::ProjectiveAligner(
+    const PDPProjector::Ptr pdp_projector_ptr)
+    : NicpAligner(pdp_projector_ptr.get()),
+      _projector_shared_ptr(pdp_projector_ptr) {
+  _solver = new PDPSolver(_projector_shared_ptr);
   _solver->setMaxError(.0001);
   _solver->setDamping(100);
-  // _solver->setGICP(false);
   _iterations = 10;
 }
 

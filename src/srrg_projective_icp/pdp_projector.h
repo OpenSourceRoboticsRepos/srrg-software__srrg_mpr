@@ -1,7 +1,7 @@
 #pragma once
 #include <srrg_core_map/cloud.h>
 #include <srrg_nicp/pinhole_projector.h>
-#include <stack>
+#include <memory>
 
 namespace srrg_projective_icp {
 
@@ -13,6 +13,10 @@ namespace srrg_projective_icp {
 class PDPProjector : public srrg_nicp::PinholeProjector {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  using Ptr = std::shared_ptr<PDPProjector>;
+  using ConstPtr = std::shared_ptr<const PDPProjector>;
+
   //! ctor, initializes the inner fields
   PDPProjector() : srrg_nicp::PinholeProjector{} {}
 

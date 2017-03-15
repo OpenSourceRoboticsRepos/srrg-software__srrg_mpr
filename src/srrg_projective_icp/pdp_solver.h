@@ -18,7 +18,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
-  PDPSolver();
+  explicit PDPSolver(const PDPProjector::ConstPtr projector);
 
   void setReferenceModel(const PDPProjector &projector, const Cloud &cloud);
 
@@ -59,6 +59,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   void computeCvImages(Target target, const IntImage &indices,
                        const Cloud &cloud);
 
+  PDPProjector::ConstPtr _projector_ptr = nullptr;
+
   bool _sobels_computed = false;
   float _kernel_thereshold = 1000.0f;  //< threshold for the kernel
 
@@ -88,6 +90,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   float _chi_inliers = 0.0f;
   float _chi_outliers = 0.0f;
+
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
 };
