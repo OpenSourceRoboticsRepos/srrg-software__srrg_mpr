@@ -68,7 +68,7 @@ void ProjectiveAligner::align(
                       Eigen::Isometry3f::Identity(), *_solver.currentModel());
   _projector->popState();
 
-  const Cloud* saved_reference = 0;
+  const Cloud* saved_reference = nullptr;
   if (_reference_compression_enabled) {
     _compressed_reference.reserve(hrows * hcols);
     _compressed_reference.resize(hrows * hcols);
@@ -125,7 +125,6 @@ void ProjectiveAligner::align(
     IntImage scaled_ref_indices, scaled_curr_indices;
     shrinkDepth(scaled_ref_buffer, scaled_ref_indices, _reference_buffer_hres,
                 _reference_indices_hres, scale);
-    // cerr << " time: " << tCorr << endl;
     for (int i = 0; i < _level_parameters[g].iterations; i++) {
       callTriggers(BaseAligner::Iteration);
 
