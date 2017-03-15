@@ -42,7 +42,7 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     fprintf(stderr, "aligner took %lu ms\n",
             timer.measure(Timer::Units::Milli));
     std::cerr << "T: \n" << _aligner.T().matrix() << std::endl;
-    _world_to_camera_pose = _aligner.T() * _world_to_camera_pose;
+    _world_to_camera_pose = _aligner.T();
     updateCamera();
   }
   void updateCamera() {
