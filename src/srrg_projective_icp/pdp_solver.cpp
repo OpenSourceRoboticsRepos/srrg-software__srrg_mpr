@@ -11,11 +11,10 @@ PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
   _damping = 1.f;
 }
 
-void PDPSolver::setReferenceModel(const PDPProjector& projector,
-                                  const Cloud& cloud) {
+void PDPSolver::setReferenceModel(const Cloud& cloud) {
   BaseSolver::setReferenceModel(&cloud);
-  projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
-                    cloud);
+  _projector_ptr->project(_ref_depth, _ref_indices,
+                          Eigen::Isometry3f::Identity(), cloud);
   _ref_depth.setTo(0.0f, _ref_depth > 1e8f);
   computeCvImages(Target::REF, _ref_indices, cloud);
   cv::imshow("_ref_depth", _ref_depth * 10);
@@ -23,14 +22,15 @@ void PDPSolver::setReferenceModel(const PDPProjector& projector,
   computeRefSobels();
 }
 
-void PDPSolver::setCurrentModel(const PDPProjector& projector,
-                                const Cloud& cloud,
+void PDPSolver::setCurrentModel(const Cloud& cloud,
                                 const Eigen::Isometry3f& world_to_camera_pose) {
   BaseSolver::setCurrentModel(&cloud);
+  // igor: not sure about the next line
   _T = world_to_camera_pose;
-  projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
+  _projector_ptr->project(_curr_depth, _curr_indices, world_to_camera_pose,
+                          cloud);
   _curr_depth.setTo(0.0f, _curr_depth > 1e8f);
-  _camera_matrix = projector.K();
+  _camera_matrix = _projector_ptr->K();
 
   computeCvImages(Target::CURR, _curr_indices, cloud);
 

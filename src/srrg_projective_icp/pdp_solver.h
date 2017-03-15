@@ -20,9 +20,12 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! ctor
   explicit PDPSolver(const PDPProjector::ConstPtr projector);
 
-  void setReferenceModel(const PDPProjector &projector, const Cloud &cloud);
+  void setReferenceModel(const Cloud &cloud) override;
 
-  void setCurrentModel(const PDPProjector &projector, const Cloud &current,
+  // TODO(igor): ideally this method should also override a base method in
+  // current way we have two methods with the same name but different signatures
+  // which can be confusing.
+  void setCurrentModel(const Cloud &current,
                        const Eigen::Isometry3f &world_to_camera_pose);
 
   inline float kernelThreshold() const { return _kernel_thereshold; }
@@ -90,7 +93,6 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   float _chi_inliers = 0.0f;
   float _chi_outliers = 0.0f;
-
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
 };
