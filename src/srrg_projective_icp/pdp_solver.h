@@ -12,7 +12,7 @@ namespace srrg_projective_icp {
 class PDPSolver : public srrg_nicp::BaseSolver {
   using Cloud = srrg_core_map::Cloud;
 
-  enum class Target { REF, CURR };
+  enum class Target { MOVING, STATIC };
 
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -20,13 +20,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! ctor
   explicit PDPSolver(const PDPProjector::ConstPtr projector);
 
-  void setReferenceModel(const Cloud &cloud) override;
-
-  // TODO(igor): ideally this method should also override a base method in
-  // current way we have two methods with the same name but different signatures
-  // which can be confusing.
-  void setCurrentModel(const Cloud &current,
-                       const Eigen::Isometry3f &world_to_camera_pose);
+  void setReferenceModel(const Cloud *cloud) override;
+  void setCurrentModel(const Cloud *current) override;
 
   inline float kernelThreshold() const { return _kernel_thereshold; }
 
@@ -46,18 +41,18 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   virtual void oneRound();
 
-  inline FloatImage &ref_depth() { return _ref_depth; }
-  inline FloatImage &curr_depth() { return _curr_depth; }
+  inline FloatImage &ref_depth() { return _moving_depth; }
+  inline FloatImage &curr_depth() { return _static_depth; }
 
-  inline IntImage &ref_indices() { return _ref_indices; }
-  inline IntImage &curr_indices() { return _curr_indices; }
+  inline IntImage &ref_indices() { return _moving_indices; }
+  inline IntImage &curr_indices() { return _static_indices; }
 
  protected:
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
 
   void linearize();
 
-  void computeRefSobels();
+  void computeStaticSobels();
 
   void computeCvImages(Target target, const IntImage &indices,
                        const Cloud &cloud);
@@ -70,15 +65,15 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   int _num_inliers = 0;
   int _min_num_inliers = 0;
 
-  FloatImage _ref_depth;
-  FloatImage _ref_gray_image;
-  Float3Image _ref_cv_normals;
-  IntImage _ref_indices;
+  FloatImage _moving_depth;
+  FloatImage _moving_gray_image;
+  Float3Image _moving_cv_normals;
+  IntImage _moving_indices;
 
-  FloatImage _curr_depth;
-  FloatImage _curr_gray_image;
-  Float3Image _curr_cv_normals;
-  IntImage _curr_indices;
+  FloatImage _static_depth;
+  FloatImage _static_gray_image;
+  Float3Image _static_cv_normals;
+  IntImage _static_indices;
 
   FloatImage _color_sobel_v;
   FloatImage _color_sobel_u;

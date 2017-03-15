@@ -11,59 +11,59 @@ PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
   _damping = 1.f;
 }
 
-void PDPSolver::setReferenceModel(const Cloud& cloud) {
-  BaseSolver::setReferenceModel(&cloud);
-  _projector_ptr->project(_ref_depth, _ref_indices,
-                          Eigen::Isometry3f::Identity(), cloud);
-  _ref_depth.setTo(0.0f, _ref_depth > 1e8f);
-  computeCvImages(Target::REF, _ref_indices, cloud);
-  cv::imshow("_ref_depth", _ref_depth * 10);
-  cv::imshow("ref_gray_image", _ref_gray_image);
-  computeRefSobels();
-}
+void PDPSolver::setReferenceModel(const Cloud* cloud) {
+  BaseSolver::setReferenceModel(cloud);
+  _projector_ptr->project(_moving_depth, _moving_indices, this->_T, *cloud);
+  _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
+  computeCvImages(Target::MOVING, _moving_indices, *cloud);
 
-void PDPSolver::setCurrentModel(const Cloud& cloud,
-                                const Eigen::Isometry3f& world_to_camera_pose) {
-  BaseSolver::setCurrentModel(&cloud);
-  // igor: not sure about the next line
-  _T = world_to_camera_pose;
-  _projector_ptr->project(_curr_depth, _curr_indices, world_to_camera_pose,
-                          cloud);
-  _curr_depth.setTo(0.0f, _curr_depth > 1e8f);
-  _camera_matrix = _projector_ptr->K();
-
-  computeCvImages(Target::CURR, _curr_indices, cloud);
-
+  // show the color difference
   std::vector<cv::Mat> channels;
-  channels.push_back(cv::Mat::zeros(_ref_depth.size(), _ref_depth.type()));
-  channels.push_back(0.2f * _ref_depth);
-  channels.push_back(0.2f * _curr_depth);
+  channels.push_back(
+      cv::Mat::zeros(_moving_depth.size(), _moving_depth.type()));
+  channels.push_back(0.2f * _moving_depth);
+  channels.push_back(0.2f * _static_depth);
   cv::Mat colored_diff;
   cv::merge(channels, colored_diff);
   cv::imshow("color_diff", colored_diff);
 }
 
-void PDPSolver::computeRefSobels() {
-  cv::Sobel(_ref_depth, _d_sobel_u, CV_32F, 1, 0, 3, 1, 0, cv::BORDER_DEFAULT);
-  cv::Sobel(_ref_depth, _d_sobel_v, CV_32F, 0, 1, 3, 1, 0, cv::BORDER_DEFAULT);
+void PDPSolver::setCurrentModel(const Cloud* cloud) {
+  BaseSolver::setCurrentModel(cloud);
+  _projector_ptr->project(_static_depth, _static_indices,
+                          Eigen::Isometry3f::Identity(), *cloud);
+  _static_depth.setTo(0.0f, _static_depth > 1e8f);
+  _camera_matrix = _projector_ptr->K();
+
+  computeCvImages(Target::STATIC, _static_indices, *cloud);
+  cv::imshow("_moving_depth", _moving_depth * 10);
+  cv::imshow("moving_gray_image", _moving_gray_image);
+  computeStaticSobels();
+}
+
+void PDPSolver::computeStaticSobels() {
+  cv::Sobel(_static_depth, _d_sobel_u, CV_32F, 1, 0, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+  cv::Sobel(_static_depth, _d_sobel_v, CV_32F, 0, 1, 3, 1, 0,
+            cv::BORDER_DEFAULT);
 
   cv::imshow("_d_sobel_v", _d_sobel_v);
   cv::imshow("_d_sobel_u", _d_sobel_u);
 
-  cv::Sobel(_ref_gray_image, _color_sobel_u, CV_32F, 1, 0, 3, 1, 0,
+  cv::Sobel(_static_gray_image, _color_sobel_u, CV_32F, 1, 0, 3, 1, 0,
             cv::BORDER_DEFAULT);
-  cv::Sobel(_ref_gray_image, _color_sobel_v, CV_32F, 0, 1, 3, 1, 0,
+  cv::Sobel(_static_gray_image, _color_sobel_v, CV_32F, 0, 1, 3, 1, 0,
             cv::BORDER_DEFAULT);
 
   cv::imshow("_color_sobel_v", _color_sobel_v);
   cv::imshow("_color_sobel_u", _color_sobel_u);
 
-  _normal_sobel_u.create(_ref_cv_normals.rows, _ref_cv_normals.cols);
-  _normal_sobel_v.create(_ref_cv_normals.rows, _ref_cv_normals.cols);
+  _normal_sobel_u.create(_static_cv_normals.rows, _static_cv_normals.cols);
+  _normal_sobel_v.create(_static_cv_normals.rows, _static_cv_normals.cols);
 
-  cv::Sobel(_ref_cv_normals, _normal_sobel_u, CV_32F, 1, 0, 3, 1, 0,
+  cv::Sobel(_static_cv_normals, _normal_sobel_u, CV_32F, 1, 0, 3, 1, 0,
             cv::BORDER_DEFAULT);
-  cv::Sobel(_ref_cv_normals, _normal_sobel_v, CV_32F, 0, 1, 3, 1, 0,
+  cv::Sobel(_static_cv_normals, _normal_sobel_v, CV_32F, 0, 1, 3, 1, 0,
             cv::BORDER_DEFAULT);
 
   cv::imshow("_normal_sobel_u", _normal_sobel_u);
@@ -75,13 +75,13 @@ void PDPSolver::computeCvImages(Target target, const IntImage& indices,
   cv::Mat* grey_image = nullptr;
   cv::Mat* normal_image = nullptr;
   switch (target) {
-    case Target::CURR:
-      grey_image = &_curr_gray_image;
-      normal_image = &_curr_cv_normals;
+    case Target::STATIC:
+      grey_image = &_static_gray_image;
+      normal_image = &_static_cv_normals;
       break;
-    case Target::REF:
-      grey_image = &_ref_gray_image;
-      normal_image = &_ref_cv_normals;
+    case Target::MOVING:
+      grey_image = &_moving_gray_image;
+      normal_image = &_moving_cv_normals;
       break;
   }
   int rows = indices.rows;
@@ -109,35 +109,38 @@ void PDPSolver::computeCvImages(Target target, const IntImage& indices,
 
 bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
                                  int v) {
-  int idx = _curr_indices.at<int>(u, v);
+  // TODO(bartolo): we need t omake sure the sign is still correct here and that
+  // it makes sense wit hthe new names (moving, static)
+  int idx = _static_indices.at<int>(u, v);
   if (idx < 0) {
     return false;
   }
-  float ref_color = _ref_gray_image.at<float>(u, v);
-  float curr_color = _curr_gray_image.at<float>(u, v);
+  float moving_color = _moving_gray_image.at<float>(u, v);
+  float static_color = _static_gray_image.at<float>(u, v);
 
   /// normal error
-  cv::Vec3f ref_cv_normal = _ref_cv_normals.at<cv::Vec3f>(u, v);
-  cv::Vec3f curr_cv_normal = _curr_cv_normals.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f ref_normal =
-      Eigen::Vector3f(ref_cv_normal[0], ref_cv_normal[1], ref_cv_normal[2]);
-  Eigen::Vector3f curr_normal =
-      Eigen::Vector3f(curr_cv_normal[0], curr_cv_normal[1], curr_cv_normal[2]);
-  Eigen::Vector3f normal_error = curr_normal - ref_normal;
+  cv::Vec3f moving_cv_normal = _moving_cv_normals.at<cv::Vec3f>(u, v);
+  cv::Vec3f static_cv_normal = _static_cv_normals.at<cv::Vec3f>(u, v);
+  Eigen::Vector3f moving_normal = Eigen::Vector3f(
+      moving_cv_normal[0], moving_cv_normal[1], moving_cv_normal[2]);
+  Eigen::Vector3f static_normal = Eigen::Vector3f(
+      static_cv_normal[0], static_cv_normal[1], static_cv_normal[2]);
+  Eigen::Vector3f normal_error = static_normal - moving_normal;
 
   error.head(3) = normal_error;
   /// depth error
-  float depth_error = _curr_depth.at<float>(u, v) - _ref_depth.at<float>(u, v);
+  float depth_error =
+      _static_depth.at<float>(u, v) - _moving_depth.at<float>(u, v);
   if (fabs(depth_error) > 1e8f) {
     depth_error = 0.00f;
   }
   error(3) = depth_error;
   /// color error
-  float intensity_error = curr_color - ref_color;
+  float intensity_error = static_color - moving_color;
   error(4) = intensity_error;
 
   auto predicted_point = _T * _current->at(idx).point();
-  auto predicted_normal = _T.linear() * curr_normal;
+  auto predicted_normal = _T.linear() * static_normal;
 
   /// ****** Computing Jone *****
 
@@ -260,8 +263,8 @@ void PDPSolver::linearize() {
   // omega(3, 3) = 1000;  // depth part
   // omega(4, 4) = 1000;
 
-  for (int r = 0; r < _ref_depth.rows; ++r) {
-    for (int c = 0; c < _ref_depth.cols; ++c) {
+  for (int r = 0; r < _moving_depth.rows; ++r) {
+    for (int c = 0; c < _moving_depth.cols; ++c) {
       Vector5f e;
       e.setZero();
       Matrix5_6f J;
