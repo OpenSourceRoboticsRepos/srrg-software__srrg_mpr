@@ -25,14 +25,12 @@ void PDPAligner::setMovingImages(const RawDepthImage& moving_depth,
                                  const RGBImage& moving_color) {
   _moving_cloud = Cloud();
   _projector->unproject(_moving_cloud, moving_depth, moving_color);
-  // _solver->setMovingModel(&_moving_cloud);
 }
 
 void PDPAligner::setStaticImages(const RawDepthImage& static_depth,
                                  const RGBImage& static_color) {
   _static_cloud = Cloud();
   _projector->unproject(_static_cloud, static_depth, static_color);
-  // _solver->setStaticModel(&_static_cloud);
 }
 
 void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
