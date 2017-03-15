@@ -64,7 +64,8 @@ void ProjectiveAligner::align(
   _projector->setImageSize(hrows, hcols);
   _projector->scaleCamera(1);
   _projector->project(_reference_buffer_hres, _reference_indices_hres,
-                      Eigen::Isometry3f::Identity(), *_solver->referenceModel());
+                      Eigen::Isometry3f::Identity(),
+                      *_solver->referenceModel());
   _projector->project(_current_buffer_hres, _current_indices_hres,
                       Eigen::Isometry3f::Identity(), *_solver->currentModel());
   _projector->popState();
@@ -105,9 +106,9 @@ void ProjectiveAligner::align(
   info.setIdentity();
   info *= 10;
 
-  if (initial_guess_information == Matrix6f::Zero())
+  if (initial_guess_information == Matrix6f::Zero()) {
     _solver->setT(initial_guess);
-  else {
+  } else {
     _solver->setT(initial_guess, initial_guess_information);
   }
   callTriggers(BaseAligner::Initialized);
