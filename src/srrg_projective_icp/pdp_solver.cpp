@@ -13,7 +13,7 @@ PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
 
 void PDPSolver::setReferenceModel(const PDPProjector& projector,
                                   const Cloud& cloud) {
-  _reference = &cloud;
+  BaseSolver::setReferenceModel(&cloud);
   projector.project(_ref_depth, _ref_indices, Eigen::Isometry3f::Identity(),
                     cloud);
   _ref_depth.setTo(0.0f, _ref_depth > 1e8f);
@@ -26,7 +26,7 @@ void PDPSolver::setReferenceModel(const PDPProjector& projector,
 void PDPSolver::setCurrentModel(const PDPProjector& projector,
                                 const Cloud& cloud,
                                 const Eigen::Isometry3f& world_to_camera_pose) {
-  _current = &cloud;
+  BaseSolver::setCurrentModel(&cloud);
   _T = world_to_camera_pose;
   projector.project(_curr_depth, _curr_indices, world_to_camera_pose, cloud);
   _curr_depth.setTo(0.0f, _curr_depth > 1e8f);
