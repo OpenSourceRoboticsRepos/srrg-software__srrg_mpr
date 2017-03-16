@@ -17,7 +17,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
-  explicit PDPSolver(const PDPProjector::ConstPtr projector);
+  explicit PDPSolver(const PDPProjector::ConstPtr projector,
+                     bool show_images = true);
 
   void setMovingModel(const Cloud *cloud) override;
   void setStaticModel(const Cloud *cloud) override;
@@ -94,5 +95,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   float _chi_outliers = 0.0f;
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
+
+  bool _show_images = true;
 };
 }

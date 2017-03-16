@@ -6,8 +6,8 @@
 
 namespace srrg_projective_icp {
 
-PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
-    : _projector_ptr(projector) {
+PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector, bool show_images)
+    : _projector_ptr(projector), _show_images(show_images) {
   _damping = 1.f;
 }
 
@@ -21,9 +21,11 @@ void PDPSolver::updateProjections(Target which_cloud) {
       _camera_matrix = _projector_ptr->K();
 
       computeCvImages(Target::STATIC, _static_indices, *_reference);
-      cv::imshow("static depth", _static_depth * 10);
-      cv::imshow("static gray image", _static_gray_image);
       computeStaticSobels();
+      if (_show_images) {
+        cv::imshow("static depth", _static_depth * 10);
+        cv::imshow("static gray image", _static_gray_image);
+      }
       break;
     case Target::MOVING:
       if (!this->movingModel()) throw std::runtime_error("no moving model");
@@ -38,6 +40,7 @@ void PDPSolver::updateProjections(Target which_cloud) {
 }
 
 void PDPSolver::showProjectionDifference() const {
+  if (!_show_images) { return; }
   // show the color difference
   std::vector<cv::Mat> channels;
   channels.push_back(
@@ -64,16 +67,10 @@ void PDPSolver::computeStaticSobels() {
   cv::Sobel(_static_depth, _d_sobel_v, CV_32F, 0, 1, 3, 1, 0,
             cv::BORDER_DEFAULT);
 
-  cv::imshow("_d_sobel_v", _d_sobel_v);
-  cv::imshow("_d_sobel_u", _d_sobel_u);
-
   cv::Sobel(_static_gray_image, _color_sobel_u, CV_32F, 1, 0, 3, 1, 0,
             cv::BORDER_DEFAULT);
   cv::Sobel(_static_gray_image, _color_sobel_v, CV_32F, 0, 1, 3, 1, 0,
             cv::BORDER_DEFAULT);
-
-  cv::imshow("_color_sobel_v", _color_sobel_v);
-  cv::imshow("_color_sobel_u", _color_sobel_u);
 
   _normal_sobel_u.create(_static_cv_normals.rows, _static_cv_normals.cols);
   _normal_sobel_v.create(_static_cv_normals.rows, _static_cv_normals.cols);
@@ -82,6 +79,14 @@ void PDPSolver::computeStaticSobels() {
             cv::BORDER_DEFAULT);
   cv::Sobel(_static_cv_normals, _normal_sobel_v, CV_32F, 0, 1, 3, 1, 0,
             cv::BORDER_DEFAULT);
+
+  if (!_show_images) { return; }
+
+  cv::imshow("_d_sobel_v", _d_sobel_v);
+  cv::imshow("_d_sobel_u", _d_sobel_u);
+
+  cv::imshow("_color_sobel_v", _color_sobel_v);
+  cv::imshow("_color_sobel_u", _color_sobel_u);
 
   cv::imshow("_normal_sobel_u", _normal_sobel_u);
   cv::imshow("_normal_sobel_v", _normal_sobel_v);
@@ -132,6 +137,7 @@ void PDPSolver::computeCvImages(Target target,
 }
 
 void PDPSolver::showImages(Target target) const {
+  if (!_show_images) { return; }
   const cv::Mat* grey_image = 0;
   const cv::Mat* normal_image = 0;
   std::string prefix = "";
@@ -207,7 +213,6 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   error(4) = intensity_error;
 
   auto predicted_point = _T * _current->at(idx).point();
-  auto predicted_normal = _T.linear() * static_normal;
 
   /// ****** Computing Jone *****
 
@@ -226,7 +231,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
 
   Jone.block<3, 3>(0, 0) = JpK;
   Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
-  Jone.block<3, 3>(3, 3) = skew(-predicted_normal);
+  Jone.block<3, 3>(3, 3) = skew(-moving_normal);
 
   /// J_IMG
   Matrix5_7f J_img;

@@ -25,6 +25,13 @@ target_link_libraries(pdp_TUM_test
   ${catkin_LIBRARIES}
  )
 
+add_executable(pdp_perf_test pdp_perf_test.cpp)
+target_link_libraries(pdp_perf_test
+  p3p
+  ${OpenCV_LIBS}
+  ${catkin_LIBRARIES}
+)
+
 # add_executable(pdp_tracker_test pdp_tracker_test.cpp)
 # target_link_libraries(pdp_tracker_test
 #   p3p

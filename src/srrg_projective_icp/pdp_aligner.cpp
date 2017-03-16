@@ -10,13 +10,14 @@ using srrg_nicp::ProjectiveAligner;
 using srrg_core_map::Cloud;
 using srrg_nicp::shrinkDepth;
 
-PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr)
+PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
+                       bool show_solver_images)
     : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
-  _solver = new PDPSolver(_projector_shared_ptr);
+  _solver = new PDPSolver(_projector_shared_ptr, show_solver_images);
   _solver->setMaxError(.0001);
   _solver->setDamping(100);
-  _iterations = 20;
+  _iterations = 100;
 }
 
 PDPAligner::~PDPAligner() {}
@@ -50,7 +51,7 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   callTriggers(BaseAligner::Initialized);
 
   // save the state of the projector
-  float scale = 0.25f;
+  float scale = 0.5f;
   _projector->pushState();
   _projector->setImageSize(scale * rows, scale * cols);
   _projector->scaleCamera(scale);
@@ -60,7 +61,7 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   _solver->setStaticModel(&_static_cloud);
   _solver->setMovingModel(&_moving_cloud);
 
-  for (int i = 0; i < _iterations; i++) {
+  for (int i = 0; i < _iterations; ++i) {
     callTriggers(BaseAligner::Iteration);
     _solver->oneRound();
     callTriggers(BaseAligner::Optimization);
