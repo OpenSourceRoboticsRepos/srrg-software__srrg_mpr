@@ -82,25 +82,6 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
       updateCamera();
       return;
     }
-    if (e->key() == Qt::Key_C) {
-      float scale = 0.5f;
-      _projector->setImageSize(scale * _projector->imageRows(),
-                               scale * _projector->imageCols());
-      _projector->scaleCamera(scale);
-      std::cerr << _projector->K() << std::endl;
-      // _solver.updateRef(*_projector, *_moved_cloud_ptr);
-      updateCamera();
-      return;
-    }
-    if (e->key() == Qt::Key_V) {
-      float scale = 2.0f;
-      _projector->setImageSize(scale * _projector->imageRows(),
-                               scale * _projector->imageCols());
-      _projector->scaleCamera(scale);
-      // _solver.updateRef(*_projector, *_moved_cloud_ptr);
-      updateCamera();
-      return;
-    }
     CloudViewer::keyPressEvent(e);
   }
   float _dt;
