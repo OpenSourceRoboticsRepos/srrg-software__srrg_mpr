@@ -113,9 +113,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
                                  int v) {
   // TODO(bartolo): we need t omake sure the sign is still correct here and that
   // it makes sense wit hthe new names (moving, static)
-  int idx = _static_indices.at<int>(u, v);
-  int idx_moved = _moving_indices.at<int>(u, v);
-  if (idx < 0 || idx_moved < 0) { return false; }
+  int idx = _moving_indices.at<int>(u, v);
+
+  if (idx < 0) { return false; }
   float moving_color = _moving_gray_image.at<float>(u, v);
   float static_color = _static_gray_image.at<float>(u, v);
 
@@ -126,20 +126,20 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
       moving_cv_normal[0], moving_cv_normal[1], moving_cv_normal[2]);
   Eigen::Vector3f static_normal = Eigen::Vector3f(
       static_cv_normal[0], static_cv_normal[1], static_cv_normal[2]);
-  Eigen::Vector3f normal_error = static_normal - moving_normal;
+  Eigen::Vector3f normal_error = moving_normal - static_normal;
 
   error.head(3) = normal_error;
   /// depth error
   float depth_error =
-      _static_depth.at<float>(u, v) - _moving_depth.at<float>(u, v);
+      _moving_depth.at<float>(u, v) - _static_depth.at<float>(u, v);
 
   if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
   error(3) = depth_error;
   /// color error
-  float intensity_error = static_color - moving_color;
+  float intensity_error = moving_color - static_color;
   error(4) = intensity_error;
 
-  auto predicted_point = _T * _reference->at(idx).point();
+  auto predicted_point = _T * _current->at(idx).point();
   auto predicted_normal = _T.linear() * static_normal;
 
   /// ****** Computing Jone *****

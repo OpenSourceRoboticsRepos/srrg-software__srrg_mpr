@@ -41,14 +41,15 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   void align() {
     _motion.setIdentity();
     Timer timer;
-    Eigen::Isometry3f dt = _clouds[_moved_cloud_ptr.get()];
+    Eigen::Isometry3f dt =  _clouds[_static_cloud_ptr.get()].inverse() * _clouds[_moved_cloud_ptr.get()];
     _aligner.align(dt);
     fprintf(stderr, "aligner took %lu ms\n",
             timer.measure(Timer::Units::Milli));
     std::cerr << "T: \n" << _aligner.T().matrix() << std::endl;
-    _moved_to_static_transform =
-        _aligner.T().inverse() * _moved_to_static_transform;
-    updateCamera();
+    _clouds[_moved_cloud_ptr.get()] =
+        _clouds[_static_cloud_ptr.get()] * _aligner.T();
+    updateGL();
+    _moved_to_static_transform =  _clouds[_moved_cloud_ptr.get()];
   }
   void updateCamera() {
     _moved_to_static_transform = _motion * _moved_to_static_transform;
@@ -59,7 +60,14 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   void keyPressEvent(QKeyEvent *e) {
     if (e->key() == Qt::Key_X) {
       align();
-      updateCamera();
+      //updateCamera();
+      return;
+    }
+    if (e->key() == Qt::Key_A) {
+      std::cerr << "Static: \n"
+                << _clouds[_static_cloud_ptr.get()].matrix() << std::endl;
+      std::cerr << "Moving: \n"
+                << _clouds[_moved_cloud_ptr.get()].matrix() << std::endl;
       return;
     }
     if (e->key() == Qt::Key_I) {
