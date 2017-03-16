@@ -38,16 +38,17 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   void align() {
     _motion.setIdentity();
     Timer timer;
-    _aligner.align();
+    Eigen::Isometry3f dt =  _clouds[_static_cloud_ptr.get()];
+    _aligner.align(dt);
     fprintf(stderr, "aligner took %lu ms\n",
             timer.measure(Timer::Units::Milli));
     std::cerr << "T: \n" << _aligner.T().matrix() << std::endl;
-    _world_to_camera_pose = _aligner.T();
+    _world_to_camera_pose =  _clouds[_static_cloud_ptr.get()].inverse() *  _aligner.T();
     updateCamera();
   }
   void updateCamera() {
     _world_to_camera_pose = _motion * _world_to_camera_pose;
-    _clouds[_moved_cloud_ptr.get()] = _world_to_camera_pose;
+    _clouds[_static_cloud_ptr.get()] = _world_to_camera_pose;
     updateGL();
   }
   // intercept key
