@@ -34,7 +34,7 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
  protected:
   int _iterations;
 
-  // we will store a shared pointer here to make sure nobody deletes out
+  // we will store a shared pointer here to make sure nobody deletes our
   // projector while we are using it. This should actually be in the
   // nicp::PDPAligner, but I don't want to change everything there.
   PDPProjector::Ptr _projector_shared_ptr = nullptr;
