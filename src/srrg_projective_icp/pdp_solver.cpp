@@ -9,36 +9,43 @@ namespace srrg_projective_icp {
 PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
     : _projector_ptr(projector) {
   _damping = 1.f;
+  _static_projection_updated = false;
+}
+
+void PDPSolver::updateProjections(Target which_cloud) {
+  if (!_current) throw std::runtime_error("no current in init");
+  if (!_reference) throw std::runtime_error("no current in init");
+
+  switch (which_cloud) {
+    case Target::STATIC:
+      _projector_ptr->project(_static_depth, _static_indices,
+                              Eigen::Isometry3f::Identity(), *_reference);
+      _static_depth.setTo(0.0f, _static_depth > 1e8f);
+      _camera_matrix = _projector_ptr->K();
+
+      computeCvImages(Target::STATIC, _static_indices, *_reference);
+      cv::imshow("static depth", _static_depth * 10);
+      cv::imshow("static gray image", _static_gray_image);
+      computeStaticSobels();
+      break;
+    case Target::MOVING:
+      _static_projection_updated = false;
+      _projector_ptr->project(_moving_depth, _moving_indices, this->_T,
+                              *_current);
+      _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
+      computeCvImages(Target::MOVING, _moving_indices, *_current);
+      break;
+  }
 }
 
 void PDPSolver::setMovingModel(const Cloud* cloud) {
   BaseSolver::setMovingModel(cloud);
-  _projector_ptr->project(_moving_depth, _moving_indices, this->_T, *cloud);
-  _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
-  computeCvImages(Target::MOVING, _moving_indices, *cloud);
-
-  // show the color difference
-  std::vector<cv::Mat> channels;
-  channels.push_back(
-      cv::Mat::zeros(_moving_depth.size(), _moving_depth.type()));
-  channels.push_back(0.2f * _moving_depth);
-  channels.push_back(0.2f * _static_depth);
-  cv::Mat colored_diff;
-  cv::merge(channels, colored_diff);
-  cv::imshow("color_diff", colored_diff);
+  _static_projection_updated = false;
 }
 
 void PDPSolver::setStaticModel(const Cloud* cloud) {
   BaseSolver::setStaticModel(cloud);
-  _projector_ptr->project(_static_depth, _static_indices,
-                          Eigen::Isometry3f::Identity(), *cloud);
-  _static_depth.setTo(0.0f, _static_depth > 1e8f);
-  _camera_matrix = _projector_ptr->K();
-
-  computeCvImages(Target::STATIC, _static_indices, *cloud);
-  cv::imshow("static depth", _static_depth * 10);
-  cv::imshow("static gray image", _static_gray_image);
-  computeStaticSobels();
+  _static_projection_updated = false;
 }
 
 void PDPSolver::computeStaticSobels() {
@@ -73,8 +80,8 @@ void PDPSolver::computeStaticSobels() {
 void PDPSolver::computeCvImages(Target target,
                                 const IntImage& indices,
                                 const Cloud& cloud) {
-  cv::Mat* grey_image = nullptr;
-  cv::Mat* normal_image = nullptr;
+  cv::Mat* grey_image = 0;
+  cv::Mat* normal_image = 0;
   switch (target) {
     case Target::STATIC:
       grey_image = &_static_gray_image;
@@ -88,16 +95,22 @@ void PDPSolver::computeCvImages(Target target,
   }
   int rows = indices.rows;
   int cols = indices.cols;
-  *grey_image = cv::Mat::zeros(rows, cols, grey_image->type());
-  *normal_image = cv::Mat::zeros(rows, cols, normal_image->type());
+  grey_image->create(rows, cols, grey_image->type());
+  normal_image->create(rows, cols, normal_image->type());
+
   for (int r = 0; r < rows; ++r) {
-    for (int c = 0; c < cols; ++c) {
-      int idx = indices.at<int>(r, c);
-      if (idx < 0) { continue; }
-      grey_image->at<float>(r, c) = cloud[idx].rgb().norm();
-      auto normal = cloud[idx].normal();
-      cv::Vec3f& cv_normal = normal_image->at<cv::Vec3f>(r, c);
-      cv_normal = cv::Vec3f(normal.x(), normal.y(), normal.z());
+    cv::Vec3f* cv_normal = normal_image->ptr<cv::Vec3f>(r);
+    float* cv_intensity = grey_image->ptr<float>(r);
+    for (int c = 0; c < cols; ++c, ++cv_normal, ++cv_intensity) {
+      const int idx = indices.at<int>(r, c);
+      if (idx < 0) {
+        *cv_normal = cv::Vec3f(0.f, 0.f, 0.f);
+        *cv_intensity = 0.f;
+        continue;
+      }
+      *cv_intensity = cloud[idx].rgb().norm();  // rectalpain
+      const Eigen::Vector3f& normal = cloud[idx].normal();
+      *cv_normal = cv::Vec3f(normal.x(), normal.y(), normal.z());
     }
   }
 
@@ -114,8 +127,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   // TODO(bartolo): we need t omake sure the sign is still correct here and that
   // it makes sense wit hthe new names (moving, static)
   int idx = _moving_indices.at<int>(u, v);
+  int static_idx = _static_indices.at<int>(u, v);
+  if (idx < 0 || static_idx < 0) { return false; }
 
-  if (idx < 0) { return false; }
   float moving_color = _moving_gray_image.at<float>(u, v);
   float static_color = _static_gray_image.at<float>(u, v);
 
@@ -126,6 +140,28 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
       moving_cv_normal[0], moving_cv_normal[1], moving_cv_normal[2]);
   Eigen::Vector3f static_normal = Eigen::Vector3f(
       static_cv_normal[0], static_cv_normal[1], static_cv_normal[2]);
+
+  /// retrieve sobel terms for J_img
+  cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
+  Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
+                                 cv_normal_sobel_u[2]);
+  cv::Vec3f cv_normal_sobel_v = _normal_sobel_v.at<cv::Vec3f>(u, v);
+  Eigen::Vector3f normal_sobel_v(cv_normal_sobel_v[0], cv_normal_sobel_v[1],
+                                 cv_normal_sobel_v[2]);
+  float d_sobel_u = _d_sobel_u.at<float>(u, v);
+  float d_sobel_v = _d_sobel_v.at<float>(u, v);
+  float color_sobel_u = _color_sobel_u.at<float>(u, v);
+  float color_sobel_v = _color_sobel_v.at<float>(u, v);
+
+  // get rid of hoooooles
+  if (cv_normal_sobel_u != cv_normal_sobel_u ||
+      cv_normal_sobel_v != cv_normal_sobel_v || d_sobel_u != d_sobel_u ||
+      d_sobel_v != d_sobel_v || color_sobel_u != color_sobel_u ||
+      color_sobel_v != color_sobel_v)
+    return false;
+
+  // errors
+
   Eigen::Vector3f normal_error = moving_normal - static_normal;
 
   error.head(3) = normal_error;
@@ -144,36 +180,10 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
 
   /// ****** Computing Jone *****
 
-  /// Full (Slower, but more readable) version
-  // Jt (transformation)
-  // Matrix7_6f Jt;
-  // Jt.setZero();
-  // Jt.block<3, 3>(0, 0).setIdentity();
-  // Jt.block<3, 3>(0, 3) = skew(-predicted_point);
-  // Jt.block<3, 3>(3, 3) = skew(-predicted_normal);
-  // // Jt.block<1,3>(6,3) = zeros(3,1);
-
-  // //    std::cerr << "Jt:\n" << Jt << std::endl;
-
   // projection
   Eigen::Vector3f phom = _camera_matrix * predicted_point;
   float iz = 1. / phom.z();
   float iz2 = iz * iz;
-
-  // /// Jp (projection)
-  // Matrix7f Jp;
-  // Jp.setIdentity();
-  // Jp.block<3, 3>(0, 0) << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0,
-  // 0,
-  //     1;
-
-  // /// K (extended camera matrix)
-  // Matrix7f K;
-  // K.setIdentity();
-  // K.block<3, 3>(0, 0) = _camera_matrix;
-
-  // /// J one
-  // Matrix7_6f Jone = Jp * K * Jt;
 
   // Faster way
   Eigen::Matrix3f Jprojection;
@@ -186,24 +196,6 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   Jone.block<3, 3>(0, 0) = JpK;
   Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
   Jone.block<3, 3>(3, 3) = skew(-predicted_normal);
-
-  /// retrieve sobel terms for J_img
-  cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
-                                 cv_normal_sobel_u[2]);
-  cv::Vec3f cv_normal_sobel_v = _normal_sobel_v.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f normal_sobel_v(cv_normal_sobel_v[0], cv_normal_sobel_v[1],
-                                 cv_normal_sobel_v[2]);
-  float d_sobel_u = _d_sobel_u.at<float>(u, v);
-  float d_sobel_v = _d_sobel_v.at<float>(u, v);
-  float color_sobel_u = _color_sobel_u.at<float>(u, v);
-  float color_sobel_v = _color_sobel_v.at<float>(u, v);
-
-  if (cv_normal_sobel_u != cv_normal_sobel_u ||
-      cv_normal_sobel_v != cv_normal_sobel_v || d_sobel_u != d_sobel_u ||
-      d_sobel_v != d_sobel_v || color_sobel_u != color_sobel_u ||
-      color_sobel_v != color_sobel_v)
-    return false;
 
   /// J_IMG
   Matrix5_7f J_img;
@@ -263,8 +255,8 @@ void PDPSolver::linearize() {
   // omega(3, 3) = 1000;  // depth part
   // omega(4, 4) = 1000;
 
-  for (int r = 0; r < _moving_depth.rows; ++r) {
-    for (int c = 0; c < _moving_depth.cols; ++c) {
+  for (int r = 0; r < _static_depth.rows; ++r) {
+    for (int c = 0; c < _static_depth.cols; ++c) {
       Vector5f e;
       e.setZero();
       Matrix5_6f J;
@@ -281,20 +273,23 @@ void PDPSolver::linearize() {
 
 void PDPSolver::oneRound(bool keep_outliers) {
   using namespace std;
+  if (!_static_projection_updated) {
+    updateProjections(Target::STATIC);
+    _static_projection_updated = true;
+  }
+  updateProjections(Target::MOVING);
 
-  _projector_ptr->project(_moving_depth, _moving_indices, _T, *_current);
-  _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
-  computeCvImages(Target::MOVING, _moving_indices, *_current);
-  
   linearize();
   _H += Matrix6f::Identity() * _damping;
 
+  /*
   cerr << " chi_inliers: \t\t\t\t\t" << _chi_inliers;
   //    cerr << "\n num_inliers: " << _num_inliers;
   cerr << endl;
 
   cerr << "H:\n" << _H << endl;
   cerr << "b: " << _b.transpose() << endl;
+  */
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
   // return v2tEuler(dx);

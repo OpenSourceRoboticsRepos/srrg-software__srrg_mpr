@@ -47,6 +47,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   inline IntImage &curr_indices() { return _static_indices; }
 
  protected:
+  void updateProjections(Target which_cloud);
+  
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
 
   void linearize();
@@ -90,5 +92,6 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   float _chi_outliers = 0.0f;
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
+  bool _static_projection_updated;
 };
 }
