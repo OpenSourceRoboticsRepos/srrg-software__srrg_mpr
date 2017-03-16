@@ -112,7 +112,8 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   // TODO(bartolo): we need t omake sure the sign is still correct here and that
   // it makes sense wit hthe new names (moving, static)
   int idx = _static_indices.at<int>(u, v);
-  if (idx < 0) {
+  int idx_moved = _moving_indices.at<int>(u, v);
+  if (idx < 0 || idx_moved < 0) {
     return false;
   }
   float moving_color = _moving_gray_image.at<float>(u, v);
@@ -127,10 +128,12 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
       static_cv_normal[0], static_cv_normal[1], static_cv_normal[2]);
   Eigen::Vector3f normal_error = static_normal - moving_normal;
 
+ 
   error.head(3) = normal_error;
   /// depth error
   float depth_error =
       _static_depth.at<float>(u, v) - _moving_depth.at<float>(u, v);
+
   if (fabs(depth_error) > 1e8f) {
     depth_error = 0.00f;
   }
@@ -139,7 +142,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   float intensity_error = static_color - moving_color;
   error(4) = intensity_error;
 
-  auto predicted_point = _T * _current->at(idx).point();
+  auto predicted_point = _T * _reference->at(idx).point();
   auto predicted_normal = _T.linear() * static_normal;
 
   /// ****** Computing Jone *****
@@ -187,6 +190,8 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
   Jone.block<3, 3>(3, 3) = skew(-predicted_normal);
 
+
+  
   /// retrieve sobel terms for J_img
   cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
   Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
@@ -198,7 +203,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error, Matrix5_6f& jacobian, int u,
   float d_sobel_v = _d_sobel_v.at<float>(u, v);
   float color_sobel_u = _color_sobel_u.at<float>(u, v);
   float color_sobel_v = _color_sobel_v.at<float>(u, v);
-
+    
   if (cv_normal_sobel_u != cv_normal_sobel_u ||
       cv_normal_sobel_v != cv_normal_sobel_v || d_sobel_u != d_sobel_u ||
       d_sobel_v != d_sobel_v || color_sobel_u != color_sobel_u ||
