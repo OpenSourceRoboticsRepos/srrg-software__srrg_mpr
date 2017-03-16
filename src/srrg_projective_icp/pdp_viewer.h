@@ -92,6 +92,9 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     }
     CloudViewer::keyPressEvent(e);
   }
+
+  inline PDPAligner& aligner(){return _aligner;}
+  
   float _dt;
   float _dr;
   PDPAligner _aligner;

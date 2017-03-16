@@ -281,6 +281,11 @@ void PDPSolver::linearize() {
 
 void PDPSolver::oneRound(bool keep_outliers) {
   using namespace std;
+
+  _projector_ptr->project(_moving_depth, _moving_indices, _T, *_current);
+  _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
+  computeCvImages(Target::MOVING, _moving_indices, *_current);
+  
   linearize();
   _H += Matrix6f::Identity() * _damping;
 
