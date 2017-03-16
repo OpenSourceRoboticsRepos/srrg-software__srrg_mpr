@@ -81,6 +81,7 @@ void PDPSolver::computeCvImages(Target target,
       normal_image = &_static_cv_normals;
       break;
     case Target::MOVING:
+      // TODO(igor): Should the normals be scaled by _T here?
       grey_image = &_moving_gray_image;
       normal_image = &_moving_cv_normals;
       break;
