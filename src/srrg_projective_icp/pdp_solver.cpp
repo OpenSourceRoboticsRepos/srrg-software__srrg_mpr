@@ -291,11 +291,11 @@ void PDPSolver::linearize() {
   // omega(3, 3) = 1000;  // depth part
   // omega(4, 4) = 1000;
 
+  Vector5f e;
+  Matrix5_6f J;
   for (int r = 0; r < _static_depth.rows; ++r) {
     for (int c = 0; c < _static_depth.cols; ++c) {
-      Vector5f e;
       e.setZero();
-      Matrix5_6f J;
       J.setZero();
       if (!errorAndJacobian(e, J, r, c)) { continue; }
       float chi = e.dot(e);

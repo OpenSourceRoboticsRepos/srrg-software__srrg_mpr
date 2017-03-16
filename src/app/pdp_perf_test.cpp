@@ -1,7 +1,8 @@
+#include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_defs.h"
 #include "srrg_projective_icp/pdp_projector.h"
-#include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/points_utils.h"
+#include "srrg_projective_icp/timer.h"
 #include "srrg_projective_icp/utils.h"
 
 #include "opencv2/imgproc/imgproc.hpp"
@@ -13,6 +14,7 @@ using namespace std;
 using namespace srrg_projective_icp;
 using namespace srrg_nicp;
 using namespace srrg_core_map;
+using Timer = time_utils::Timer;
 
 const char *banner[] = {
     " pdp_real_solver depth1.pgm color1.png depth2.pgm color2.png",
@@ -58,7 +60,8 @@ int main(int argc, char **argv) {
   auto aligner = PDPAligner(projector_ptr, show_images);
   aligner.setMovingImages(ref_depth_image, ref_color_image);
   aligner.setStaticImages(curr_depth_image, curr_color_image);
+  Timer timer;
   aligner.align();
-
+  fprintf(stderr, "aligner took %lu ms\n", timer.measure(Timer::Units::Milli));
   return 0;
 }
