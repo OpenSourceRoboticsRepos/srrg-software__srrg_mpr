@@ -16,7 +16,7 @@ PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr)
   _solver = new PDPSolver(_projector_shared_ptr);
   _solver->setMaxError(.0001);
   _solver->setDamping(100);
-  _iterations = 10;
+  _iterations = 20;
 }
 
 PDPAligner::~PDPAligner() {}
@@ -51,7 +51,6 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
 
   // save the state of the projector
   float scale = 0.25f;
-  int iterations = 20;
   _projector->pushState();
   _projector->setImageSize(scale * rows, scale * cols);
   _projector->scaleCamera(scale);
@@ -61,7 +60,7 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   _solver->setStaticModel(&_static_cloud);
   _solver->setMovingModel(&_moving_cloud);
 
-  for (int i = 0; i < iterations; i++) {
+  for (int i = 0; i < _iterations; i++) {
     callTriggers(BaseAligner::Iteration);
     _solver->oneRound();
     callTriggers(BaseAligner::Optimization);
