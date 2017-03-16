@@ -41,7 +41,8 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   void align() {
     _motion.setIdentity();
     Timer timer;
-    Eigen::Isometry3f dt =  _clouds[_static_cloud_ptr.get()].inverse() * _clouds[_moved_cloud_ptr.get()];
+    Eigen::Isometry3f dt = _clouds[_static_cloud_ptr.get()].inverse() *
+                           _clouds[_moved_cloud_ptr.get()];
     _aligner.align(dt);
     fprintf(stderr, "aligner took %lu ms\n",
             timer.measure(Timer::Units::Milli));
@@ -49,18 +50,15 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     _clouds[_moved_cloud_ptr.get()] =
         _clouds[_static_cloud_ptr.get()] * _aligner.T();
     updateGL();
-    _moved_to_static_transform =  _clouds[_moved_cloud_ptr.get()];
   }
   void updateCamera() {
-    _moved_to_static_transform = _motion * _moved_to_static_transform;
-    _clouds[_moved_cloud_ptr.get()] = _moved_to_static_transform;
+    _clouds[_moved_cloud_ptr.get()] = _motion * _clouds[_moved_cloud_ptr.get()];
     updateGL();
   }
   // intercept key
   void keyPressEvent(QKeyEvent *e) {
     if (e->key() == Qt::Key_X) {
       align();
-      //updateCamera();
       return;
     }
     if (e->key() == Qt::Key_A) {
@@ -93,8 +91,8 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     CloudViewer::keyPressEvent(e);
   }
 
-  inline PDPAligner& aligner(){return _aligner;}
-  
+  inline PDPAligner &aligner() { return _aligner; }
+
   float _dt;
   float _dr;
   PDPAligner _aligner;
@@ -104,6 +102,5 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   PDPProjector::Ptr _projector = nullptr;
   Eigen::Matrix3f _camera_matrix;
   Eigen::Isometry3f _motion = Eigen::Isometry3f::Identity();
-  Eigen::Isometry3f _moved_to_static_transform = Eigen::Isometry3f::Identity();
 };
 }  // namespace srrg_projective_icp

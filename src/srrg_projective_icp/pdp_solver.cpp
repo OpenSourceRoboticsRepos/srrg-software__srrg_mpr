@@ -9,15 +9,12 @@ namespace srrg_projective_icp {
 PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector)
     : _projector_ptr(projector) {
   _damping = 1.f;
-  _static_projection_updated = false;
 }
 
 void PDPSolver::updateProjections(Target which_cloud) {
-  if (!_current) throw std::runtime_error("no current in init");
-  if (!_reference) throw std::runtime_error("no current in init");
-
   switch (which_cloud) {
     case Target::STATIC:
+      if (!this->staticModel()) throw std::runtime_error("no static model");
       _projector_ptr->project(_static_depth, _static_indices,
                               Eigen::Isometry3f::Identity(), *_reference);
       _static_depth.setTo(0.0f, _static_depth > 1e8f);
@@ -29,23 +26,36 @@ void PDPSolver::updateProjections(Target which_cloud) {
       computeStaticSobels();
       break;
     case Target::MOVING:
-      _static_projection_updated = false;
+      if (!this->movingModel()) throw std::runtime_error("no moving model");
+      // _static_projection_updated = false;
       _projector_ptr->project(_moving_depth, _moving_indices, this->_T,
                               *_current);
       _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
       computeCvImages(Target::MOVING, _moving_indices, *_current);
+      showProjectionDifference();
       break;
   }
 }
 
+void PDPSolver::showProjectionDifference() const {
+  // show the color difference
+  std::vector<cv::Mat> channels;
+  channels.push_back(
+      cv::Mat::zeros(_moving_depth.size(), _moving_depth.type()));
+  channels.push_back(0.2f * _moving_depth);
+  channels.push_back(0.2f * _static_depth);
+  cv::Mat colored_diff;
+  cv::merge(channels, colored_diff);
+  cv::imshow("color_diff", colored_diff);
+}
+
 void PDPSolver::setMovingModel(const Cloud* cloud) {
   BaseSolver::setMovingModel(cloud);
-  _static_projection_updated = false;
 }
 
 void PDPSolver::setStaticModel(const Cloud* cloud) {
   BaseSolver::setStaticModel(cloud);
-  _static_projection_updated = false;
+  updateProjections(Target::STATIC);
 }
 
 void PDPSolver::computeStaticSobels() {
@@ -118,14 +128,35 @@ void PDPSolver::computeCvImages(Target target,
   cv::blur(*grey_image, *grey_image, blur_size);
   cv::blur(*grey_image, *grey_image, blur_size);
   cv::blur(*grey_image, *grey_image, blur_size);
+  showImages(target);
+}
+
+void PDPSolver::showImages(Target target) const {
+  const cv::Mat* grey_image = 0;
+  const cv::Mat* normal_image = 0;
+  std::string prefix = "";
+  switch (target) {
+    case Target::MOVING: {
+      grey_image = &_moving_gray_image;
+      normal_image = &_moving_cv_normals;
+      prefix = "moving_";
+      break;
+    }
+    case Target::STATIC: {
+      grey_image = &_static_gray_image;
+      normal_image = &_static_cv_normals;
+      prefix = "static_";
+      break;
+    }
+  }
+  cv::imshow(prefix + "grey_image", *grey_image);
+  cv::imshow(prefix + "normal_image", *normal_image);
 }
 
 bool PDPSolver::errorAndJacobian(Vector5f& error,
                                  Matrix5_6f& jacobian,
                                  int u,
                                  int v) {
-  // TODO(bartolo): we need t omake sure the sign is still correct here and that
-  // it makes sense wit hthe new names (moving, static)
   int idx = _moving_indices.at<int>(u, v);
   int static_idx = _static_indices.at<int>(u, v);
   if (idx < 0 || static_idx < 0) { return false; }
@@ -272,13 +303,7 @@ void PDPSolver::linearize() {
 }
 
 void PDPSolver::oneRound(bool keep_outliers) {
-  using namespace std;
-  if (!_static_projection_updated) {
-    updateProjections(Target::STATIC);
-    _static_projection_updated = true;
-  }
   updateProjections(Target::MOVING);
-
   linearize();
   _H += Matrix6f::Identity() * _damping;
 

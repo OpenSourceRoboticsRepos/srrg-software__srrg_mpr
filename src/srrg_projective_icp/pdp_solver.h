@@ -48,7 +48,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
  protected:
   void updateProjections(Target which_cloud);
-  
+
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
 
   void linearize();
@@ -58,6 +58,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   void computeCvImages(Target target,
                        const IntImage &indices,
                        const Cloud &cloud);
+
+  void showProjectionDifference() const;
+
+  void showImages(Target target) const;
 
   PDPProjector::ConstPtr _projector_ptr = nullptr;
 
@@ -86,12 +90,9 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   Float3Image _normal_sobel_u;
   Float3Image _normal_sobel_v;
 
-  //  Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
-
   float _chi_inliers = 0.0f;
   float _chi_outliers = 0.0f;
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
-  bool _static_projection_updated;
 };
 }
