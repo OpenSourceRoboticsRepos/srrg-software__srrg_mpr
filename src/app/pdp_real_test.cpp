@@ -21,7 +21,9 @@ using namespace srrg_core_map;
 const char *banner[] = {
     " pdp_real_solver depth1.pgm color1.png depth2.pgm color2.png",
     " move the observer with [i,j,k,l]",
-    " x key to trigger one optimization round", " ESC to quit", 0};
+    " x key to trigger one optimization round",
+    " ESC to quit",
+    0};
 
 int main(int argc, char **argv) {
   if (argc < 2 || !strcmp(argv[1], "-h")) {
