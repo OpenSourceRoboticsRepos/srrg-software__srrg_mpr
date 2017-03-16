@@ -281,7 +281,7 @@ void PDPSolver::linearize() {
   }
 }
 
-void PDPSolver::oneRound() {
+void PDPSolver::oneRound(bool keep_outliers) {
   using namespace std;
   linearize();
   _H += Matrix6f::Identity() * _damping;

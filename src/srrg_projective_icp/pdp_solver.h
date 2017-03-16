@@ -38,7 +38,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! threshold)
   const int numInliers() const { return _num_inliers; }
 
-  virtual void oneRound();
+  virtual void oneRound(bool keep_outliers = false);
 
   inline FloatImage &ref_depth() { return _moving_depth; }
   inline FloatImage &curr_depth() { return _static_depth; }
