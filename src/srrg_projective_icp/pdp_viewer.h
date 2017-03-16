@@ -1,12 +1,13 @@
 #pragma once
+#include <srrg_core_map_viewers/cloud_viewer.h>
+#include <srrg_nicp/depth_utils.h>
+#include <srrg_nicp/pinhole_projector.h>
+
 #include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_defs.h"
 #include "srrg_projective_icp/pdp_projector.h"
 #include "srrg_projective_icp/points_utils.h"
 #include "srrg_projective_icp/timer.h"
-#include <srrg_core_map_viewers/cloud_viewer.h>
-#include <srrg_nicp/depth_utils.h>
-#include <srrg_nicp/pinhole_projector.h>
 
 namespace srrg_projective_icp {
 class PDPViewer : public srrg_core_map_gui::CloudViewer {
@@ -16,8 +17,10 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  PDPViewer(PDPProjector::Ptr projector_ptr, const RawDepthImage &moved_depth,
-            const RawDepthImage &static_depth, const RGBImage &moved_color,
+  PDPViewer(PDPProjector::Ptr projector_ptr,
+            const RawDepthImage &moved_depth,
+            const RawDepthImage &static_depth,
+            const RGBImage &moved_color,
             const RGBImage &static_color)
       : _aligner(projector_ptr) {
     _motion.setIdentity();
@@ -27,10 +30,10 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     _static_cloud_ptr.reset(new Cloud);
     _projector = projector_ptr;
     // fill reference depth image and normals
-    _projector->unproject(*_static_cloud_ptr, static_depth, static_color);
     _projector->unproject(*_moved_cloud_ptr, moved_depth, moved_color);
-    this->addCloud(_static_cloud_ptr.get());
+    _projector->unproject(*_static_cloud_ptr, static_depth, static_color);
     this->addCloud(_moved_cloud_ptr.get());
+    this->addCloud(_static_cloud_ptr.get());
     _aligner.setMovingImages(moved_depth, moved_color);
     _aligner.setStaticImages(static_depth, static_color);
     fprintf(stderr, "Created viewer\n");
@@ -38,17 +41,18 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   void align() {
     _motion.setIdentity();
     Timer timer;
-    Eigen::Isometry3f dt =  _clouds[_static_cloud_ptr.get()];
+    Eigen::Isometry3f dt = _clouds[_moved_cloud_ptr.get()];
     _aligner.align(dt);
     fprintf(stderr, "aligner took %lu ms\n",
             timer.measure(Timer::Units::Milli));
     std::cerr << "T: \n" << _aligner.T().matrix() << std::endl;
-    _world_to_camera_pose =  _clouds[_static_cloud_ptr.get()].inverse() *  _aligner.T();
+    _moved_to_static_transform =
+        _aligner.T().inverse() * _moved_to_static_transform;
     updateCamera();
   }
   void updateCamera() {
-    _world_to_camera_pose = _motion * _world_to_camera_pose;
-    _clouds[_static_cloud_ptr.get()] = _world_to_camera_pose;
+    _moved_to_static_transform = _motion * _moved_to_static_transform;
+    _clouds[_moved_cloud_ptr.get()] = _moved_to_static_transform;
     updateGL();
   }
   // intercept key
@@ -108,6 +112,6 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   PDPProjector::Ptr _projector = nullptr;
   Eigen::Matrix3f _camera_matrix;
   Eigen::Isometry3f _motion = Eigen::Isometry3f::Identity();
-  Eigen::Isometry3f _world_to_camera_pose = Eigen::Isometry3f::Identity();
+  Eigen::Isometry3f _moved_to_static_transform = Eigen::Isometry3f::Identity();
 };
 }  // namespace srrg_projective_icp
