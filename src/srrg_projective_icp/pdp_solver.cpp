@@ -226,13 +226,42 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   Jprojection << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0, 1;
   Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
 
+  // //Try to go faster
+  // Eigen::Matrix3f Skew_point = skew(-predicted_point);
+  // Eigen::Matrix3f Skew_normal = skew(-moving_normal);
+
+  // Eigen::Matrix3f Skew_normal_low;
+  // Skew_normal_low.setZero();
+  // Skew_normal_low.block<2,3>(0,0) = Skew_normal.block<2,3>(1,0);
+  // Matrix2_3f Skew_normal_up;
+  // Skew_normal_up.setZero();
+  // Skew_normal_up.block<1,3>(1,0) = Skew_normal.block<1,3>(0,0);
+  
+  // Eigen::Matrix3f normal_sobel_block;
+  // normal_sobel_block.setZero();
+  // normal_sobel_block.block<3,1>(0,0) = -normal_sobel_u;
+  // normal_sobel_block.block<3,1>(0,1) = -normal_sobel_v;
+
+  // Eigen::Matrix3f JnpK = normal_sobel_block * JpK;
+
+  // Matrix2_3f depth_intensity_sobel_block;
+  // depth_intensity_sobel_block << -d_sobel_u, -d_sobel_v, 1, -color_sobel_u,
+  //     -color_sobel_v, 0;
+
+  // Matrix2_3f JdipK = depth_intensity_sobel_block * JpK;
+
+  // jacobian.block<3,3>(0,0) = JnpK;
+  // jacobian.block<2,3>(3,0) = JdipK;
+  // jacobian.block<3,3>(0,3) = JnpK * Skew_point + Skew_normal_low;
+  // jacobian.block<2,3>(3,3) = JdipK * Skew_point + Skew_normal_up;
+
   Matrix7_6f Jone;
   Jone.setZero();
 
   Jone.block<3, 3>(0, 0) = JpK;
   Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
   Jone.block<3, 3>(3, 3) = skew(-moving_normal);
-
+  
   /// J_IMG
   Matrix5_7f J_img;
   J_img.setZero();
@@ -276,6 +305,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   // std::cerr << "Jimg:\n" << J_img << std::endl;
 
   jacobian = J_img * Jone;
+
   return true;
 }
 
