@@ -258,6 +258,7 @@ void PDPSolver::linearize() {
   _num_inliers = 0;
   _chi_inliers = 0;
   _chi_outliers = 0;
+  _error = 0;
   Matrix5f omega;
   omega.setIdentity();
   // omega *= 100;  // normal part
@@ -272,6 +273,7 @@ void PDPSolver::linearize() {
       J.setZero();
       if (!errorAndJacobian(e, J, r, c)) { continue; }
       float chi = e.dot(e);
+      _error += chi; 
       _chi_inliers += chi;
       float lambda = 1;
       _H += J.transpose() * omega * J * lambda;

@@ -46,24 +46,55 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   }
   callTriggers(BaseAligner::Initialized);
 
-  std::vector<float> scales = {{1. / 32, 1. / 8}};
-  for (auto scale : scales) {
-    // save the state of the projector
-    _projector->pushState();
-    _projector->setImageSize(scale * rows, scale * cols);
-    _projector->scaleCamera(scale);
+  // std::vector<float> scales = {{1. / 32, 1. / 8}};
+  // for (auto scale : scales) {
+  //   // save the state of the projector
+  //   _projector->pushState();
+  //   _projector->setImageSize(scale * rows, scale * cols);
+  //   _projector->scaleCamera(scale);
 
-    // Set clouds that must be aligned. Done here because we need to use the
-    // projector which uses the correct scaling parameter.
+  //   // Set clouds that must be aligned. Done here because we need to use the
+  //   // projector which uses the correct scaling parameter.
+  //   _solver->setStaticModel(&_static_cloud);
+  //   _solver->setMovingModel(&_moving_cloud);
+
+  //   bool _converged = false;
+  //   for (int i = 0; i < _iterations; ++i) {
+  //     callTriggers(BaseAligner::Iteration);
+  //     _solver->oneRound();
+  //     callTriggers(BaseAligner::Optimization);
+  //   }
+  //   _projector->popState();
+  // }
+
+  bool termination_criterion = false;
+  float camera_scaling = 1. / 32;
+  float max_camera_scaling = 1. / 4;
+  int max_iterations = 15;
+  float old_error = 1e8;
+  float threshold = 5.f;
+  while (!termination_criterion) {
+    _projector->pushState();
+    _projector->setImageSize(camera_scaling * rows, camera_scaling * cols);
+    _projector->scaleCamera(camera_scaling);
+
     _solver->setStaticModel(&_static_cloud);
     _solver->setMovingModel(&_moving_cloud);
-
-    bool _converged = false;
-    for (int i = 0; i < _iterations; ++i) {
+    int iteration = 0;
+    old_error = 1e8;
+    while (fabs(_solver->error() - old_error) > threshold &&
+           iteration < max_iterations) {
+      iteration++;
+      // printf("it #%d\n", iteration);
+      // fflush(stdout);
+      old_error = _solver->error();
       callTriggers(BaseAligner::Iteration);
       _solver->oneRound();
       callTriggers(BaseAligner::Optimization);
     }
+    camera_scaling *= 2;
+    if (camera_scaling > max_camera_scaling) termination_criterion = true;
+
     _projector->popState();
   }
 }
