@@ -22,7 +22,7 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
             const RawDepthImage &static_depth,
             const RGBImage &moved_color,
             const RGBImage &static_color)
-      : _aligner(projector_ptr) {
+      : _aligner(projector_ptr, false) {
     _motion.setIdentity();
     _dt = 0.005;
     _dr = 0.005;

@@ -39,10 +39,6 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   int rows = _projector->imageRows();
   int cols = _projector->imageCols();
 
-  Matrix6f info;
-  info.setIdentity();
-  info *= 10;
-
   if (initial_guess_information == Matrix6f::Zero()) {
     _solver->setT(initial_guess);
   } else {
@@ -50,23 +46,36 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   }
   callTriggers(BaseAligner::Initialized);
 
-  // save the state of the projector
-  float scale = 0.5f;
-  _projector->pushState();
-  _projector->setImageSize(scale * rows, scale * cols);
-  _projector->scaleCamera(scale);
+  float prev_error = 0.0f;
 
-  // Set clouds that must be aligned. Done here because we need to use the
-  // projector which uses the correct scaling parameter.
-  _solver->setStaticModel(&_static_cloud);
-  _solver->setMovingModel(&_moving_cloud);
+  std::vector<float> scales = {{1. / 16, 1. / 8, 1. / 2}};
+  for (auto scale : scales) {
+    // save the state of the projector
+    _projector->pushState();
+    _projector->setImageSize(scale * rows, scale * cols);
+    _projector->scaleCamera(scale);
 
-  for (int i = 0; i < _iterations; ++i) {
-    callTriggers(BaseAligner::Iteration);
-    _solver->oneRound();
-    callTriggers(BaseAligner::Optimization);
+    // Set clouds that must be aligned. Done here because we need to use the
+    // projector which uses the correct scaling parameter.
+    _solver->setStaticModel(&_static_cloud);
+    _solver->setMovingModel(&_moving_cloud);
+
+    bool _converged = false;
+    int iterations = 0;
+    while (!_converged) {
+      iterations++;
+      callTriggers(BaseAligner::Iteration);
+      _solver->oneRound();
+      // fprintf(stderr, "inliers: %f\n", _solver->error());
+      float de = 100 * (_solver->error() - prev_error) / _solver->error();
+      // fprintf(stderr, "error changed by: %f%%\n", de);
+      prev_error = _solver->error();
+      callTriggers(BaseAligner::Optimization);
+      if (de < 0 && fabs(de) < 0.01f) { _converged = true; }
+    }
+    fprintf(stderr, "scale %f converged in %d iterations\n", scale, iterations);
+    _projector->popState();
   }
-  _projector->popState();
 }
 
 }  // namespace srrg_projective_icp

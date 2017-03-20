@@ -236,7 +236,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   // Matrix2_3f Skew_normal_up;
   // Skew_normal_up.setZero();
   // Skew_normal_up.block<1,3>(1,0) = Skew_normal.block<1,3>(0,0);
-  
+
   // Eigen::Matrix3f normal_sobel_block;
   // normal_sobel_block.setZero();
   // normal_sobel_block.block<3,1>(0,0) = -normal_sobel_u;
@@ -261,7 +261,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   Jone.block<3, 3>(0, 0) = JpK;
   Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
   Jone.block<3, 3>(3, 3) = skew(-moving_normal);
-  
+
   /// J_IMG
   Matrix5_7f J_img;
   J_img.setZero();
@@ -335,6 +335,7 @@ void PDPSolver::linearize() {
       _b += J.transpose() * omega * e * lambda;
     }
   }
+  _error = _chi_inliers;
 }
 
 void PDPSolver::oneRound(bool keep_outliers) {
@@ -352,7 +353,19 @@ void PDPSolver::oneRound(bool keep_outliers) {
   */
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
-  // return v2tEuler(dx);
+
+  // MAJESTIC HACK: this makes convergence quicker. May backfire. Why is the
+  // step so small originally?
+  // if (_chi_inliers > _prev_chi_inliers && _converge_faster) {
+  //   _converge_faster = false;
+  // }
+  // _prev_chi_inliers = _chi_inliers;
+
+  // if (_converge_faster) {
+  //   dx *= 20;
+  // }
+  // end of majestic hack.
+
   _T = v2tEuler(dx) * _T;  // <--- CHECK THIS
 
   // ensure that the computed linear part of _T

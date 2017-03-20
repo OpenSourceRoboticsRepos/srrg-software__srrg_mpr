@@ -61,8 +61,8 @@ int main(int argc, char **argv) {
   PDPViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
                    ref_color_image, curr_color_image);
 
-  viewer.aligner().setIterations(100);
-  
+  viewer.aligner().setIterations(30);
+
   viewer.show();
   app.exec();
 

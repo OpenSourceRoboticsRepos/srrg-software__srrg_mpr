@@ -93,9 +93,11 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   float _chi_inliers = 0.0f;
   float _chi_outliers = 0.0f;
+  float _prev_chi_inliers = std::numeric_limits<float>::max();
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
 
   bool _show_images = true;
+  bool _converge_faster = true;
 };
 }
