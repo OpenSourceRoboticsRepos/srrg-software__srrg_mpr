@@ -1,8 +1,9 @@
+#include "pdp_solver.h"
+
 #include <Eigen/Cholesky>
 #include <iostream>
+#include <opencv2/core/eigen.hpp>
 #include <vector>
-
-#include "pdp_solver.h"
 
 namespace srrg_projective_icp {
 
@@ -61,6 +62,19 @@ void PDPSolver::setStaticModel(const Cloud* cloud) {
   updateProjections(Target::STATIC);
 }
 
+PDPSolver::EigenNormalMat PDPSolver::CvToEigen(const Float3Image& input) const {
+  Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic> eigen_mat(
+      input.rows, input.cols);
+  for (int r = 0; r < input.rows; ++r) {
+    for (int c = 0; c < input.cols; ++c) {
+      eigen_mat(r, c) = Eigen::Vector3f(input.at<cv::Vec3f>(r, c)[0],
+                                        input.at<cv::Vec3f>(r, c)[1],
+                                        input.at<cv::Vec3f>(r, c)[2]);
+    }
+  }
+  return eigen_mat;
+}
+
 void PDPSolver::computeStaticSobels() {
   cv::Sobel(_static_depth, _d_sobel_u, CV_32F, 1, 0, 3, 1, 0,
             cv::BORDER_DEFAULT);
@@ -79,6 +93,10 @@ void PDPSolver::computeStaticSobels() {
             cv::BORDER_DEFAULT);
   cv::Sobel(_static_cv_normals, _normal_sobel_v, CV_32F, 0, 1, 3, 1, 0,
             cv::BORDER_DEFAULT);
+
+  _static_normals = CvToEigen(_static_cv_normals);
+  _static_normal_sobel_u = CvToEigen(_normal_sobel_u);
+  _static_normal_sobel_v = CvToEigen(_normal_sobel_v);
 
   if (!_show_images) { return; }
 
@@ -103,7 +121,6 @@ void PDPSolver::computeCvImages(Target target,
       normal_image = &_static_cv_normals;
       break;
     case Target::MOVING:
-      // TODO(igor): Should the normals be scaled by _T here?
       grey_image = &_moving_gray_image;
       normal_image = &_moving_cv_normals;
       break;
@@ -172,34 +189,17 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
 
   /// normal error
   cv::Vec3f moving_cv_normal = _moving_cv_normals.at<cv::Vec3f>(u, v);
-  cv::Vec3f static_cv_normal = _static_cv_normals.at<cv::Vec3f>(u, v);
   Eigen::Vector3f moving_normal = Eigen::Vector3f(
       moving_cv_normal[0], moving_cv_normal[1], moving_cv_normal[2]);
-  Eigen::Vector3f static_normal = Eigen::Vector3f(
-      static_cv_normal[0], static_cv_normal[1], static_cv_normal[2]);
 
   /// retrieve sobel terms for J_img
-  cv::Vec3f cv_normal_sobel_u = _normal_sobel_u.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f normal_sobel_u(cv_normal_sobel_u[0], cv_normal_sobel_u[1],
-                                 cv_normal_sobel_u[2]);
-  cv::Vec3f cv_normal_sobel_v = _normal_sobel_v.at<cv::Vec3f>(u, v);
-  Eigen::Vector3f normal_sobel_v(cv_normal_sobel_v[0], cv_normal_sobel_v[1],
-                                 cv_normal_sobel_v[2]);
   float d_sobel_u = _d_sobel_u.at<float>(u, v);
   float d_sobel_v = _d_sobel_v.at<float>(u, v);
   float color_sobel_u = _color_sobel_u.at<float>(u, v);
   float color_sobel_v = _color_sobel_v.at<float>(u, v);
 
-  // get rid of hoooooles
-  if (cv_normal_sobel_u != cv_normal_sobel_u ||
-      cv_normal_sobel_v != cv_normal_sobel_v || d_sobel_u != d_sobel_u ||
-      d_sobel_v != d_sobel_v || color_sobel_u != color_sobel_u ||
-      color_sobel_v != color_sobel_v)
-    return false;
-
   // errors
-
-  Eigen::Vector3f normal_error = moving_normal - static_normal;
+  Eigen::Vector3f normal_error = moving_normal - _static_normals(u, v);
 
   error.head(3) = normal_error;
   /// depth error
@@ -209,8 +209,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
   error(3) = depth_error;
   /// color error
-  float intensity_error = moving_color - static_color;
-  error(4) = intensity_error;
+  error(4) = moving_color - static_color;
 
   auto predicted_point = _T * _current->at(idx).point();
 
@@ -268,9 +267,9 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
 
   /// Normal Part of J_IMG
   // den/du
-  J_img.block<3, 1>(0, 0) = -normal_sobel_u;
+  J_img.block<3, 1>(0, 0) = -_static_normal_sobel_u(u, v);
   // den/dv
-  J_img.block<3, 1>(0, 1) = -normal_sobel_v;
+  J_img.block<3, 1>(0, 1) = -_static_normal_sobel_v(u, v);
   // den/dd
   // J_img.block<3,1>(0,2) = Eigen::Vector3f::Zero();
   // den/di
@@ -353,18 +352,6 @@ void PDPSolver::oneRound(bool keep_outliers) {
   */
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
-
-  // MAJESTIC HACK: this makes convergence quicker. May backfire. Why is the
-  // step so small originally?
-  // if (_chi_inliers > _prev_chi_inliers && _converge_faster) {
-  //   _converge_faster = false;
-  // }
-  // _prev_chi_inliers = _chi_inliers;
-
-  // if (_converge_faster) {
-  //   dx *= 20;
-  // }
-  // end of majestic hack.
 
   _T = v2tEuler(dx) * _T;  // <--- CHECK THIS
 

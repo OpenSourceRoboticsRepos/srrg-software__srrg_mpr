@@ -46,9 +46,7 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   }
   callTriggers(BaseAligner::Initialized);
 
-  float prev_error = 0.0f;
-
-  std::vector<float> scales = {{1. / 16, 1. / 8, 1. / 2}};
+  std::vector<float> scales = {{1. / 32, 1. / 8}};
   for (auto scale : scales) {
     // save the state of the projector
     _projector->pushState();
@@ -61,19 +59,11 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
     _solver->setMovingModel(&_moving_cloud);
 
     bool _converged = false;
-    int iterations = 0;
-    while (!_converged) {
-      iterations++;
+    for (int i = 0; i < _iterations; ++i) {
       callTriggers(BaseAligner::Iteration);
       _solver->oneRound();
-      // fprintf(stderr, "inliers: %f\n", _solver->error());
-      float de = 100 * (_solver->error() - prev_error) / _solver->error();
-      // fprintf(stderr, "error changed by: %f%%\n", de);
-      prev_error = _solver->error();
       callTriggers(BaseAligner::Optimization);
-      if (de < 0 && fabs(de) < 0.01f) { _converged = true; }
     }
-    fprintf(stderr, "scale %f converged in %d iterations\n", scale, iterations);
     _projector->popState();
   }
 }

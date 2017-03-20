@@ -48,6 +48,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   inline IntImage &curr_indices() { return _static_indices; }
 
  protected:
+  using EigenNormalMat = Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
+
   void updateProjections(Target which_cloud);
 
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
@@ -63,6 +65,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   void showProjectionDifference() const;
 
   void showImages(Target target) const;
+
+  EigenNormalMat CvToEigen(const Float3Image& input) const;
 
   PDPProjector::ConstPtr _projector_ptr = nullptr;
 
@@ -82,6 +86,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   Float3Image _static_cv_normals;
   IntImage _static_indices;
 
+  EigenNormalMat _static_normals;
+  EigenNormalMat _static_normal_sobel_u;
+  EigenNormalMat _static_normal_sobel_v;
+
   FloatImage _color_sobel_v;
   FloatImage _color_sobel_u;
 
@@ -93,7 +101,6 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   float _chi_inliers = 0.0f;
   float _chi_outliers = 0.0f;
-  float _prev_chi_inliers = std::numeric_limits<float>::max();
 
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
 
