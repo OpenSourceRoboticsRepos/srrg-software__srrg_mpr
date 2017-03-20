@@ -68,25 +68,11 @@ PDPSolver::EigenNormalMat PDPSolver::CvToEigen(const Float3Image& input) const {
   for (int r = 0; r < input.rows; ++r) {
     const cv::Vec3f* cv_normal = input.ptr<const cv::Vec3f>(r);
     for (int c = 0; c < input.cols; ++c, ++cv_normal) {
-      const cv::Vec3f& normal=*cv_normal;
+      const cv::Vec3f& normal = *cv_normal;
       eigen_mat(r, c) = Eigen::Vector3f(normal[0], normal[1], normal[2]);
     }
   }
   return eigen_mat;
-
- // for (int r = 0; r < rows; ++r) {
- //    cv::Vec3f* cv_normal = normal_image->ptr<cv::Vec3f>(r);
- //    float* cv_intensity = grey_image->ptr<float>(r);
- //    for (int c = 0; c < cols; ++c, ++cv_normal, ++cv_intensity) {
- //      const int idx = indices.at<int>(r, c);
- //      if (idx < 0) {
- //        *cv_normal = cv::Vec3f(0.f, 0.f, 0.f);
- //        *cv_intensity = 0.f;
- //        continue;
- //      }
-
-
-  
 }
 
 void PDPSolver::computeStaticSobels() {
@@ -212,18 +198,19 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   float color_sobel_u = _color_sobel_u.at<float>(u, v);
   float color_sobel_v = _color_sobel_v.at<float>(u, v);
 
-  // errors
-  Eigen::Vector3f normal_error = moving_normal - _static_normals(u, v);
-
-  error.tail(3) = normal_error;
+  /// ****** Computing errors *****
   /// depth error
   float depth_error =
       _moving_depth.at<float>(u, v) - _static_depth.at<float>(u, v);
-
   if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
   error(0) = depth_error;
+
   /// color error
   error(1) = moving_color - static_color;
+
+  /// normal error
+  Eigen::Vector3f normal_error = moving_normal - _static_normals(u, v);
+  error.tail(3) = normal_error;
 
   Eigen::Vector3f predicted_point = _T * _current->at(idx).point();
 
@@ -239,35 +226,6 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   Jprojection << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0, 1;
   Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
 
-  // //Try to go faster
-  // Eigen::Matrix3f Skew_point = skew(-predicted_point);
-  // Eigen::Matrix3f Skew_normal = skew(-moving_normal);
-
-  // Eigen::Matrix3f Skew_normal_low;
-  // Skew_normal_low.setZero();
-  // Skew_normal_low.block<2,3>(0,0) = Skew_normal.block<2,3>(1,0);
-  // Matrix2_3f Skew_normal_up;
-  // Skew_normal_up.setZero();
-  // Skew_normal_up.block<1,3>(1,0) = Skew_normal.block<1,3>(0,0);
-
-  // Eigen::Matrix3f normal_sobel_block;
-  // normal_sobel_block.setZero();
-  // normal_sobel_block.block<3,1>(0,0) = -normal_sobel_u;
-  // normal_sobel_block.block<3,1>(0,1) = -normal_sobel_v;
-
-  // Eigen::Matrix3f JnpK = normal_sobel_block * JpK;
-
-  // Matrix2_3f depth_intensity_sobel_block;
-  // depth_intensity_sobel_block << -d_sobel_u, -d_sobel_v, 1, -color_sobel_u,
-  //     -color_sobel_v, 0;
-
-  // Matrix2_3f JdipK = depth_intensity_sobel_block * JpK;
-
-  // jacobian.block<3,3>(0,0) = JnpK;
-  // jacobian.block<2,3>(3,0) = JdipK;
-  // jacobian.block<3,3>(0,3) = JnpK * Skew_point + Skew_normal_low;
-  // jacobian.block<2,3>(3,3) = JdipK * Skew_point + Skew_normal_up;
-
   Matrix7_6f Jone;
   Jone.setZero();
 
@@ -275,61 +233,21 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
   Jone.block<3, 3>(3, 3) = skew(-moving_normal);
 
+  /// ****** Computing Jimg *****
+
   Eigen::Matrix<float, 5, 2> J_img;
   J_img.setZero();
-  J_img(0,0) = -d_sobel_u;
-  J_img(1,0) = -color_sobel_u;
-  J_img.block<3,1>(2,0) = -_static_normal_sobel_u(u, v);
-  J_img(0,1) = -d_sobel_v;
-  J_img(1,1) = -color_sobel_v;
-  J_img.block<3,1>(2,1) = -_static_normal_sobel_v(u, v);
+  J_img(0, 0) = -d_sobel_u;
+  J_img(1, 0) = -color_sobel_u;
+  J_img.block<3, 1>(2, 0) = -_static_normal_sobel_u(u, v);
+  J_img(0, 1) = -d_sobel_v;
+  J_img(1, 1) = -color_sobel_v;
+  J_img.block<3, 1>(2, 1) = -_static_normal_sobel_v(u, v);
 
-  jacobian = J_img * Jone.block<2,6>(0,0);
-  jacobian += Jone.block<5,6>(2,0);
-  
-  // /// J_IMG
-  // Matrix5_7f J_img;
-  // J_img.setZero();
+  /// ****** Computing jacobian *****
 
-  // /// Normal Part of J_IMG
-  // // den/du
-  // J_img.block<3, 1>(0, 0) = -_static_normal_sobel_u(u, v);
-  // // den/dv
-  // J_img.block<3, 1>(0, 1) = -_static_normal_sobel_v(u, v);
-  // // den/dd
-  // // J_img.block<3,1>(0,2) = Eigen::Vector3f::Zero();
-  // // den/di
-  // // J_img.block<3,1>(0,3) = Eigen::Vector3f::Zero();
-  // // den/dn
-  // J_img.block<3, 3>(0, 4) = Eigen::Matrix3f::Identity();
-
-  // /// Depth Part of J_IMG
-  // // ded/du
-  // J_img(3, 0) = -d_sobel_u;
-  // // ded/dv
-  // J_img(3, 1) = -d_sobel_v;
-  // // ded/dd
-  // J_img(3, 2) = 1;
-  // // ded/di
-  // // J_img(3,2) = 0;
-  // // ded/dn
-  // // J_img.block<1,3>(3,3) = Eigen::Vector3f::Zero();
-
-  // /// Intensity Part of J_IMG
-  // // dei/du
-  // J_img(4, 0) = -color_sobel_u;
-  // // dei/dv
-  // J_img(4, 1) = -color_sobel_v;
-  // // dei/dd
-  // // J_img(4,2) = 0;
-  // // dei/di
-  // J_img(4, 2) = 1;
-  // // dei/dn
-  // // J_img.block<1,3>(4,3) = Eigen::Vector3f::Zero();
-
-  // // std::cerr << "Jimg:\n" << J_img << std::endl;
-
-  // jacobian = J_img * Jone;
+  jacobian = J_img * Jone.block<2, 6>(0, 0);
+  jacobian += Jone.block<5, 6>(2, 0);
 
   return true;
 }
