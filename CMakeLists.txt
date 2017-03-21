@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 2.8.3)
 project(srrg_projective_icp)
 
-
 #set the default path for built executables to the "bin" directory
 set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)
 #set the default path for built libraries to the "lib" directory
@@ -30,6 +29,7 @@ find_package(catkin REQUIRED COMPONENTS
   srrg_gl_helpers
   srrg_nicp
   srrg_nicp_tracker
+  srrg_nicp_tracker_gui
 )
 
 ## System dependencies are found with CMake's conventions

@@ -13,13 +13,12 @@ PDPTracker::PDPTracker(PDPAligner::Ptr aligner_ptr,
       _aligner_ptr(aligner_ptr),
       _projector_ptr(projector_ptr) {}
 
-unique_ptr<Tracker> PDPTracker::makeTracker() {
+Tracker* PDPTracker::makeTracker() {
   auto projector_ptr = PDPProjector::makeProjector();
   auto aligner_ptr = PDPAligner::Ptr(new PDPAligner(projector_ptr));
-  auto tracker_ptr =
-      unique_ptr<Tracker>(new PDPTracker(aligner_ptr, projector_ptr));
+  auto tracker_ptr = new PDPTracker(aligner_ptr, projector_ptr);
 
-  return std::move(tracker_ptr);
+  return tracker_ptr;
 }
 
 }  // namespace srrg_projective_icp
