@@ -13,6 +13,8 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
+  using Ptr = std::shared_ptr<PDPAligner>;
+
   explicit PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
                       bool show_solver_images = true);
   virtual ~PDPAligner();
