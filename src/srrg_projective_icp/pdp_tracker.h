@@ -11,6 +11,8 @@ class PDPTracker : public srrg_nicp_tracker::Tracker {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
+  static std::unique_ptr<srrg_nicp_tracker::Tracker> makeTracker();
+
   PDPTracker();
 };
 
