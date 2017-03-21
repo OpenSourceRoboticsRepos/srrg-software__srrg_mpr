@@ -29,6 +29,7 @@ find_package(catkin REQUIRED COMPONENTS
   srrg_core_map_gui
   srrg_gl_helpers
   srrg_nicp
+  srrg_nicp_tracker
 )
 
 ## System dependencies are found with CMake's conventions

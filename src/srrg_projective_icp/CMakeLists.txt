@@ -2,6 +2,7 @@ add_library(p3p SHARED
   pdp_solver.cpp
   points_utils.cpp
   pdp_aligner.cpp
+  pdp_tracker.cpp
   utils.cpp
   )
 
