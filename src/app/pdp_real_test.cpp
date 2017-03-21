@@ -1,7 +1,6 @@
-#include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_defs.h"
 #include "srrg_projective_icp/pdp_projector.h"
-#include "srrg_projective_icp/pdp_solver.h"
+#include "srrg_projective_icp/pdp_viewer.h"
 #include "srrg_projective_icp/points_utils.h"
 #include "srrg_projective_icp/utils.h"
 #include <assert.h>
@@ -21,9 +20,7 @@ using namespace srrg_core_map;
 const char *banner[] = {
     " pdp_real_solver depth1.pgm color1.png depth2.pgm color2.png",
     " move the observer with [i,j,k,l]",
-    " x key to trigger one optimization round",
-    " ESC to quit",
-    0};
+    " x key to trigger one optimization round", " ESC to quit", 0};
 
 int main(int argc, char **argv) {
   if (argc < 2 || !strcmp(argv[1], "-h")) {
@@ -47,8 +44,7 @@ int main(int argc, char **argv) {
   int cols = 320;
   int rows = 240;
 
-  // THIS IS ONLY FOR 3D VISUALIZATION
-  PDPProjector *projector_ptr = new PDPProjector();
+  auto projector_ptr = PDPProjector::Ptr(new PDPProjector);
   PinholeCameraInfo *base_camera_info =
       new PinholeCameraInfo("camera", "camera_frame", camera_matrix);
 
@@ -56,9 +52,12 @@ int main(int argc, char **argv) {
   projector_ptr->setImageSize(rows, cols);
 
   QApplication app(argc, argv);
-  // PDPAlignerViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
-  //                         ref_color_image, curr_color_image);
-  // viewer.show();
+  PDPViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
+                   ref_color_image, curr_color_image);
+
+  viewer.aligner().setIterations(100);
+
+  viewer.show();
   app.exec();
 
   return 0;
