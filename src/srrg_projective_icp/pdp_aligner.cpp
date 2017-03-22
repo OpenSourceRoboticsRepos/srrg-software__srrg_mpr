@@ -34,6 +34,14 @@ void PDPAligner::setStaticImages(const RawDepthImage& static_depth,
   _projector->unproject(_static_cloud, static_depth, static_color);
 }
 
+void PDPAligner::setCurrentModel(const srrg_core_map::Cloud* cloud) {
+  _moving_cloud = *cloud;
+}
+
+void PDPAligner::setReferenceModel(const srrg_core_map::Cloud* cloud) {
+  _static_cloud = *cloud;
+}
+
 void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
                        const srrg_core::Matrix6f& initial_guess_information) {
   int rows = _projector->imageRows();

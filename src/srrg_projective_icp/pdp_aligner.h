@@ -25,6 +25,9 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   void setStaticImages(const RawDepthImage& curr_depth_image,
                        const RGBImage& curr_color_image);
 
+  void setCurrentModel(const srrg_core_map::Cloud* cloud) override;
+  void setReferenceModel(const srrg_core_map::Cloud* cloud) override;
+
   void align(
       const Eigen::Isometry3f& initial_guess = Eigen::Isometry3f::Identity(),
       const srrg_core::Matrix6f& initial_guess_information =

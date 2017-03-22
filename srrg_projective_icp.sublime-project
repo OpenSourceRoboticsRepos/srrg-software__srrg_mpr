@@ -33,6 +33,12 @@
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/srrg_boss"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp_tracker"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp_tracker_gui"
 		}
 	],
 	"settings":
