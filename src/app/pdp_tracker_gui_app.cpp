@@ -15,7 +15,8 @@
 
 #include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_tracker.h"
-#include "srrg_nicp_tracker_viewers/tracker_viewer.h"
+
+#include <srrg_nicp_tracker_viewers/tracker_viewer.h>
 #include <srrg_nicp_tracker/base_triggers.h>
 #include <srrg_nicp_tracker/multi_tracker.h>
 #include <srrg_system_utils/system_utils.h>
