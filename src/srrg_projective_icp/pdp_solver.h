@@ -3,8 +3,8 @@
 #include <srrg_core_map/cloud.h>
 #include <srrg_nicp/base_solver.h>
 
-#include "pdp_defs.h"
-#include "pdp_projector.h"
+#include "srrg_projective_icp/pdp_defs.h"
+#include "srrg_projective_icp/pdp_projector.h"
 
 namespace srrg_projective_icp {
 
@@ -48,7 +48,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   inline IntImage &curr_indices() { return _static_indices; }
 
  protected:
-  using EigenNormalMat = Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
+  using EigenNormalMat =
+      Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
 
   void updateProjections(Target which_cloud);
 
@@ -66,7 +67,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   void showImages(Target target) const;
 
-  EigenNormalMat CvToEigen(const Float3Image& input) const;
+  EigenNormalMat CvToEigen(const Float3Image &input) const;
 
   PDPProjector::ConstPtr _projector_ptr = nullptr;
 
