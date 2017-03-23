@@ -106,7 +106,6 @@ void saveCloud(const std::string& prefix, int& num) {
 }
 
 int main(int argc, char** argv) {
-  std::string alignerType = "pdp";  // unused
   std::string config = "Xtion320x240";
   std::string transforms_filename = "";
   std::string output_filename = "";
@@ -121,7 +120,6 @@ int main(int argc, char** argv) {
   bool cam_only = false;
   int c = 1;
   float max_distance = 3;
-  bool single = false;
   string prior = "";
   float canvas_scale = 1.5;
   while (c < argc) {
@@ -131,12 +129,6 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-cam_only")) {
       cam_only = true;
       cerr << "cam_only" << endl;
-    } else if (!strcmp(argv[c], "-single")) {
-      single = true;
-      cerr << "single tracker" << endl;
-    } else if (!strcmp(argv[c], "-aligner")) {
-      c++;
-      alignerType = argv[c];
     } else if (!strcmp(argv[c], "-max_distance")) {
       c++;
       max_distance = atof(argv[c]);
@@ -215,18 +207,7 @@ int main(int argc, char** argv) {
   }
 
   cerr << "constructing tracker ... ";
-  if (depth_topics.size() < 2 || single) {
-    tracker = PDPTracker::makeTracker();
-  } else {
-    MultiTracker* multi_tracker =
-        MultiTracker::makeTracker(alignerType, config);
-    multi_tracker->init(depth_topics);
-    tracker = multi_tracker;
-  }
-  if (!tracker) {
-    cerr << "unknown tracker type [" << alignerType << "] aborting" << endl;
-    return 0;
-  }
+  tracker = PDPTracker::makeTracker();
   tracker->setBadPointsRatio(bad_points_ratio);
   tracker->aligner().solver()->setDamping(damping);
   tracker->setImageShrink(shrink);
