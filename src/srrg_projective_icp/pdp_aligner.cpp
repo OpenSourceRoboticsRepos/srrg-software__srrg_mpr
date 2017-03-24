@@ -76,8 +76,8 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   // }
 
   bool termination_criterion = false;
-  float camera_scaling = 1. / 32;
-  float max_camera_scaling = 1. / 4;
+  float camera_scaling = 1. / 8;
+  float max_camera_scaling = 1. / 2;
   int max_iterations = 15;
   float old_error = 1e8;
   float threshold = 5.f;

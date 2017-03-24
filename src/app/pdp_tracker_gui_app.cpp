@@ -15,9 +15,10 @@
 
 #include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_tracker.h"
-#include "srrg_nicp_tracker_viewers/tracker_viewer.h"
+
 #include <srrg_nicp_tracker/base_triggers.h>
 #include <srrg_nicp_tracker/multi_tracker.h>
+#include <srrg_nicp_tracker_viewers/tracker_viewer.h>
 #include <srrg_system_utils/system_utils.h>
 #include <srrg_txt_io/message_reader.h>
 #include <srrg_txt_io/message_seq_synchronizer.h>
@@ -86,15 +87,6 @@ class ShowIntermediateCloudTrigger : public BaseAligner::Trigger {
   virtual void action(BaseAligner::TriggerEvent, void* parameters = 0) {
     _viewer->updateGL();
     app->processEvents();
-    ProjectiveAligner* projective_aligner =
-        dynamic_cast<ProjectiveAligner*>(aligner());
-    // if(0 && projective_aligner) {
-    //   ProjectiveCorrespondenceFinder& finder=projective_aligner->finder();
-    //   cv::imshow("reference", finder.referenceZBuffer());
-    //   cv::imshow("current", finder.zBuffer());
-    //   cv::waitKey();
-    // }
-    //cerr << "  Aligner Transform: " << t2v((Eigen::Isometry3f)aligner()->T()).transpose() << endl;
   }
   TrackerViewer* _viewer;
 };
@@ -114,7 +106,6 @@ void saveCloud(const std::string& prefix, int& num) {
 }
 
 int main(int argc, char** argv) {
-  std::string alignerType = "pdp";  // unused
   std::string config = "Xtion320x240";
   std::string transforms_filename = "";
   std::string output_filename = "";
@@ -123,35 +114,21 @@ int main(int argc, char** argv) {
 
   float bad_points_ratio = 0.1;
   float damping = 100;
-  float tbb = 5;
-  float obb = 1;
   int shrink = 1;
   std::string filename = "";
   float min_distance = 0;
   bool cam_only = false;
   int c = 1;
   float max_distance = 3;
-  bool single = false;
-  bool is_spherical = false;
-  bool show_intermediate_frames = false;
   string prior = "";
   float canvas_scale = 1.5;
   while (c < argc) {
     if (!strcmp(argv[c], "-h")) {
       printBanner(banner);
       return 0;
-    } else if (!strcmp(argv[c], "-show_intermediate_frames")) {
-      show_intermediate_frames = true;
-      cerr << "-show_intermediate_frames" << endl;
     } else if (!strcmp(argv[c], "-cam_only")) {
       cam_only = true;
       cerr << "cam_only" << endl;
-    } else if (!strcmp(argv[c], "-single")) {
-      single = true;
-      cerr << "single tracker" << endl;
-    } else if (!strcmp(argv[c], "-aligner")) {
-      c++;
-      alignerType = argv[c];
     } else if (!strcmp(argv[c], "-max_distance")) {
       c++;
       max_distance = atof(argv[c]);
@@ -230,18 +207,7 @@ int main(int argc, char** argv) {
   }
 
   cerr << "constructing tracker ... ";
-  if (depth_topics.size() < 2 || single) {
-    tracker = PDPTracker::makeTracker();
-  } else {
-    MultiTracker* multi_tracker =
-        MultiTracker::makeTracker(alignerType, config);
-    multi_tracker->init(depth_topics);
-    tracker = multi_tracker;
-  }
-  if (!tracker) {
-    cerr << "unknown tracker type [" << alignerType << "] aborting" << endl;
-    return 0;
-  }
+  tracker = PDPTracker::makeTracker();
   tracker->setBadPointsRatio(bad_points_ratio);
   tracker->aligner().solver()->setDamping(damping);
   tracker->setImageShrink(shrink);
@@ -266,28 +232,11 @@ int main(int argc, char** argv) {
     tracker->setReferenceModel(prior_cloud);
   }
 
-  cerr << " Done" << endl;
-
-  // new VerboseTrigger(tracker, Tracker::TRACK_BROKEN, 0, "TRACK BROKEN!!!");
-
-  // new VerboseTrigger(tracker, Tracker::PROCESSING_DONE, 0,
-  //		     "frame_count <frame_count> <seq> Time: <total_time>, FPS:
-  //<fps>, [cloud: <make_cloud_time>, alignment: <alignment_time>, validate:
-  //<validate_time>, merge: <merge_time>, tail: <tail_time>]");
-
-  cerr << "opening file " << filename << endl;
-
-  cerr << "ALL IN PLACE" << endl;
-
   app = new QApplication(argc, argv);
 
   TrackerViewer* viewer = new TrackerViewer(tracker);
   viewer->show();
 
-  if (show_intermediate_frames) {
-    ShowIntermediateCloudTrigger* intermediate_shower =
-        new ShowIntermediateCloudTrigger(viewer, &tracker->aligner());
-  }
   int cloud_count = 0;
 
   MessageReader reader;
@@ -335,13 +284,9 @@ int main(int argc, char** argv) {
 
       PinholeImageMessage* pinhole_depth_img =
           dynamic_cast<PinholeImageMessage*>(base_depth_img);
-      PinholeImageMessage* pinhole_rgb_img =
-          dynamic_cast<PinholeImageMessage*>(base_rgb_img);
 
       SphericalImageMessage* spherical_depth_img =
           dynamic_cast<SphericalImageMessage*>(base_depth_img);
-      SphericalImageMessage* spherical_rgb_img =
-          dynamic_cast<SphericalImageMessage*>(base_rgb_img);
 
       if (pinhole_depth_img) {
         tracker->processFrame(
@@ -365,7 +310,6 @@ int main(int argc, char** argv) {
         writer.writeMessage(*spherical_depth_img);
       }
 
-      //std::cerr << "T: " << t2v(tracker->globalT()).transpose() << std::endl;
       if (tracker->isTrackBroken()) {
         saveCloud(output_filename, cloud_count);
         tracker->clearStatus();
