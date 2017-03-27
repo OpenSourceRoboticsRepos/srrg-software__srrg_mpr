@@ -42,14 +42,17 @@ using srrg_core::BaseMessage;
 using srrg_core::BaseImageMessage;
 using srrg_core::PinholeImageMessage;
 using srrg_core::printBanner;
+using srrg_core::Matrix6f;
+using srrg_core::RGBImage;
 
 using srrg_core_map::Cloud;
 
+using srrg_nicp::ProjectiveAligner;
 
-using namespace srrg_nicp;
-using namespace srrg_nicp_tracker;
-using namespace srrg_nicp_tracker_gui;
-using namespace srrg_projective_icp;
+using srrg_nicp_tracker::Tracker;
+using srrg_nicp_tracker_gui::TrackerViewer;
+
+using srrg_projective_icp::PDPTracker;
 
 using TrackerUniquePtr = std::unique_ptr<Tracker>;
 using ViewerUniquePtr = std::unique_ptr<TrackerViewer>;
@@ -115,7 +118,7 @@ int main(int argc, char** argv) {
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
-  float bad_points_ratio = 0.1;
+  float bad_points_ratio = 0.2;
   float damping = 100;
   int shrink = 1;
   std::string filename = "";
@@ -190,9 +193,9 @@ int main(int argc, char** argv) {
   std::vector<MessageSeqSynchronizer> synchronizers(depth_topics.size());
   if (rgb_topics.size() > 0) {
     if (rgb_topics.size() != depth_topics.size()) {
-      cerr << "fatal error the number of RGB topics should be the same as the "
-              "-t topics"
-           << endl;
+      string msg =
+          "the number of RGB topics should be the same as the -t topics";
+      throw std::runtime_error(msg);
       return 0;
     }
     for (size_t i = 0; i < depth_topics.size(); i++) {

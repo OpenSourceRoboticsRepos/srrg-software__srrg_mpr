@@ -76,10 +76,9 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   // }
 
   bool termination_criterion = false;
-  float camera_scaling = 1. / 8;
+  float camera_scaling = 1. / 16;
   float max_camera_scaling = 1. / 2;
-  int max_iterations = 15;
-  float old_error = 1e8;
+  int max_iterations = 30;
   float threshold = 5.f;
   while (!termination_criterion) {
     _projector->pushState();
@@ -89,12 +88,10 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
     _solver->setStaticModel(&_static_cloud);
     _solver->setMovingModel(&_moving_cloud);
     int iteration = 0;
-    old_error = 1e8;
+    float old_error = 1e8f;
     while (fabs(_solver->error() - old_error) > threshold &&
            iteration < max_iterations) {
       iteration++;
-      // printf("it #%d\n", iteration);
-      // fflush(stdout);
       old_error = _solver->error();
       callTriggers(BaseAligner::Iteration);
       _solver->oneRound();
