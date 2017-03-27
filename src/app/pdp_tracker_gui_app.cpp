@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <queue>
 #include <vector>
 
@@ -27,20 +28,36 @@
 #include <srrg_txt_io/spherical_image_message.h>
 #include <srrg_txt_io/static_transform_tree.h>
 
-using namespace std;
-using namespace Eigen;
-using namespace srrg_core;
-using namespace srrg_core_map;
+using std::cerr;
+using std::endl;
+using std::string;
+using std::ofstream;
+using std::ifstream;
+
+using srrg_core::MessageWriter;
+using srrg_core::StaticTransformTree;
+using srrg_core::MessageSeqSynchronizer;
+using srrg_core::MessageReader;
+using srrg_core::BaseMessage;
+using srrg_core::BaseImageMessage;
+using srrg_core::PinholeImageMessage;
+using srrg_core::printBanner;
+
+using srrg_core_map::Cloud;
+
+
 using namespace srrg_nicp;
 using namespace srrg_nicp_tracker;
 using namespace srrg_nicp_tracker_gui;
 using namespace srrg_projective_icp;
 
-Tracker* tracker = 0;
-QApplication* app;
+using TrackerUniquePtr = std::unique_ptr<Tracker>;
+using ViewerUniquePtr = std::unique_ptr<TrackerViewer>;
+TrackerUniquePtr tracker = nullptr;
+QApplication* app = nullptr;
 
 const char* banner[] = {
-    "srrg_tracker_gui_app: offline tracker working on dump files written with "
+    "pdp_tracker_gui_app: offline tracker working on dump files written with "
     "nicp_message_dumper_node",
     "usage:", " srrg_tracker_gui_app [options] <dump filename>", " where: ",
     "  -aligner:      [string] aligner type [projective or nn], default: "
@@ -76,20 +93,6 @@ const char* banner[] = {
     "", "Once the gui has started you can:", " -dump the current cloud (W key)",
     " -toggle image dumping for movies (D key)",
     " -pause/start the tracker (P key)", " -reset the cloud        (R key)", 0};
-
-class ShowIntermediateCloudTrigger : public BaseAligner::Trigger {
- public:
-  ShowIntermediateCloudTrigger(TrackerViewer* viewer, BaseAligner* _aligner)
-      : BaseAligner::Trigger(_aligner, BaseAligner::Optimization, 0) {
-    _viewer = viewer;
-  }
-
-  virtual void action(BaseAligner::TriggerEvent, void* parameters = 0) {
-    _viewer->updateGL();
-    app->processEvents();
-  }
-  TrackerViewer* _viewer;
-};
 
 void saveCloud(const std::string& prefix, int& num) {
   if (!tracker->referenceModel()) { return; }
@@ -207,7 +210,7 @@ int main(int argc, char** argv) {
   }
 
   cerr << "constructing tracker ... ";
-  tracker = PDPTracker::makeTracker();
+  tracker = PDPTracker::makeTracker(config);
   tracker->setBadPointsRatio(bad_points_ratio);
   tracker->aligner().solver()->setDamping(damping);
   tracker->setImageShrink(shrink);
@@ -234,7 +237,7 @@ int main(int argc, char** argv) {
 
   app = new QApplication(argc, argv);
 
-  TrackerViewer* viewer = new TrackerViewer(tracker);
+  auto viewer = ViewerUniquePtr(new TrackerViewer(tracker.get()));
   viewer->show();
 
   int cloud_count = 0;
