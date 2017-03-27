@@ -285,9 +285,6 @@ int main(int argc, char** argv) {
       PinholeImageMessage* pinhole_depth_img =
           dynamic_cast<PinholeImageMessage*>(base_depth_img);
 
-      SphericalImageMessage* spherical_depth_img =
-          dynamic_cast<SphericalImageMessage*>(base_depth_img);
-
       if (pinhole_depth_img) {
         tracker->processFrame(
             pinhole_depth_img->image(), rgb_image,
@@ -296,18 +293,6 @@ int main(int argc, char** argv) {
             pinhole_depth_img->topic(), pinhole_depth_img->frameId(),
             pinhole_depth_img->offset(), pinhole_depth_img->odometry(),
             odom_info);
-      }
-
-      if (spherical_depth_img) {
-        tracker->processSphericalFrame(
-            spherical_depth_img->image(), rgb_image,
-            spherical_depth_img->cameraMatrix(),
-            spherical_depth_img->depthScale(), spherical_depth_img->seq(),
-            spherical_depth_img->timestamp(), spherical_depth_img->topic(),
-            spherical_depth_img->frameId(), spherical_depth_img->offset(),
-            spherical_depth_img->odometry(), odom_info);
-        // spherical_depth_img->setOdometry(tracker->globalT());
-        writer.writeMessage(*spherical_depth_img);
       }
 
       if (tracker->isTrackBroken()) {
