@@ -3,6 +3,8 @@ add_library(p3p SHARED
   points_utils.cpp
   pdp_aligner.cpp
   pdp_tracker.cpp
+  pdp_projector.cpp
+  config.cpp
   utils.cpp
   )
 

@@ -4,8 +4,10 @@
 
 namespace srrg_projective_icp {
 
+using std::string;
 using std::unique_ptr;
 using srrg_nicp_tracker::Tracker;
+using srrg_projective_icp::Config;
 
 PDPTracker::PDPTracker(PDPAligner::Ptr aligner_ptr,
                        PDPProjector::Ptr projector_ptr)
@@ -13,12 +15,14 @@ PDPTracker::PDPTracker(PDPAligner::Ptr aligner_ptr,
       _aligner_ptr(aligner_ptr),
       _projector_ptr(projector_ptr) {}
 
-Tracker* PDPTracker::makeTracker() {
-  auto projector_ptr = PDPProjector::makeProjector();
+PDPTracker::UniquePtr PDPTracker::makeTracker(Config::Camera config) {
+  PDPProjector::Ptr projector_ptr = PDPProjector::makeProjector(config);
   auto aligner_ptr = PDPAligner::Ptr(new PDPAligner(projector_ptr));
-  auto tracker_ptr = new PDPTracker(aligner_ptr, projector_ptr);
+  return PDPTracker::UniquePtr(new PDPTracker(aligner_ptr, projector_ptr));
+}
 
-  return tracker_ptr;
+PDPTracker::UniquePtr PDPTracker::makeTracker(const string& str_config) {
+  return PDPTracker::makeTracker(Config::FromString(str_config));
 }
 
 }  // namespace srrg_projective_icp
