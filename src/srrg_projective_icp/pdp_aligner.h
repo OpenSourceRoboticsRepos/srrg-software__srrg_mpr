@@ -16,7 +16,7 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   using Ptr = std::shared_ptr<PDPAligner>;
 
   explicit PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
-                      bool show_solver_images = true);
+                      bool show_solver_images = false);
   virtual ~PDPAligner();
 
   void setMovingImages(const RawDepthImage& ref_depth_image,

@@ -13,12 +13,59 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   enum class Target { MOVING, STATIC };
 
+  struct ThingsINeedFromMoving {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    bool is_good;
+    float depth;
+    float intensity;
+    Eigen::Vector3f normal;
+    Eigen::Vector3f point;
+    inline void reset() {
+      is_good = false;
+      depth = 0;
+      intensity = 0;
+      normal.setZero();
+      point.setZero();
+    }
+  };
+
+  struct ThingsINeedFromFixed : public ThingsINeedFromMoving {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    float depth_derivative_u;
+    float depth_derivative_v;
+    float intensity_derivative_u;
+    float intensity_derivative_v;
+    Eigen::Vector3f normal_derivative_u;
+    Eigen::Vector3f normal_derivative_v;
+    inline void reset() {
+      ThingsINeedFromMoving::reset();
+      depth_derivative_u = 0;
+      depth_derivative_v = 0;
+      intensity_derivative_u = 0;
+      intensity_derivative_v = 0;
+      normal_derivative_u.setZero();
+      normal_derivative_v.setZero();
+    }
+  };
+
+  void packThingsINeedFromMoving(
+      ThingsINeedFromMoving **things_image,
+      const FloatImage &depth_image,
+      const IntImage &indices_image,
+      const Cloud &cloud,
+      const Eigen::Isometry3f &transform = Eigen::Isometry3f::Identity());
+
+  void packThingsINeedFromFixed(ThingsINeedFromFixed **things_image,
+                                const FloatImage &depth_image,
+                                const IntImage &indices_image,
+                                const Cloud &cloud);
+
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
   explicit PDPSolver(const PDPProjector::ConstPtr projector,
-                     bool show_images = true);
+                     bool show_images = false);
 
   void setMovingModel(const Cloud *cloud) override;
   void setStaticModel(const Cloud *cloud) override;
@@ -54,6 +101,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   void updateProjections(Target which_cloud);
 
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
+  bool errorAndJacobianThings(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
 
   void linearize();
 
@@ -107,5 +155,9 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   bool _show_images = true;
   bool _converge_faster = true;
+
+  ThingsINeedFromFixed** _fixed_thing;
+  ThingsINeedFromMoving** _moving_thing;
+  bool _use_things;
 };
 }

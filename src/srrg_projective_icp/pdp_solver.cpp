@@ -6,10 +6,34 @@
 #include <vector>
 
 namespace srrg_projective_icp {
+using namespace srrg_core_map;
+
+template <typename T>
+T** allocMatrix(int rows, int cols) {
+  T* linear_buffer = new T[rows * cols];
+  T** row_ptrs = new T*[rows];
+  for (int r = 0; r < rows; r++) {
+    row_ptrs[r] = linear_buffer + r * cols;
+  }
+  return row_ptrs;
+}
+
+template <typename T>
+void freeMatrix(T** m) {
+  delete m[0];
+  delete m;
+}
 
 PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector, bool show_images)
     : _projector_ptr(projector), _show_images(show_images) {
   _damping = 1.f;
+  _use_things = false;
+  if (_use_things) {
+    int rows = projector->imageRows();
+    int cols = projector->imageCols();
+    _fixed_thing = allocMatrix<ThingsINeedFromFixed>(rows, cols);
+    _moving_thing = allocMatrix<ThingsINeedFromMoving>(rows, cols);
+  }
 }
 
 void PDPSolver::updateProjections(Target which_cloud) {
@@ -21,8 +45,14 @@ void PDPSolver::updateProjections(Target which_cloud) {
       _static_depth.setTo(0.0f, _static_depth > 1e8f);
       _camera_matrix = _projector_ptr->K();
 
-      computeCvImages(Target::STATIC, _static_indices, *_reference);
-      computeStaticSobels();
+      if (_use_things)
+        packThingsINeedFromFixed(_fixed_thing, _static_depth, _static_indices,
+                                 *_reference);
+      else {
+        computeCvImages(Target::STATIC, _static_indices, *_reference);
+        computeStaticSobels();
+      }
+
       if (_show_images) {
         cv::imshow("static depth", _static_depth * 10);
         cv::imshow("static gray image", _static_gray_image);
@@ -33,8 +63,15 @@ void PDPSolver::updateProjections(Target which_cloud) {
       // _static_projection_updated = false;
       _projector_ptr->project(_moving_depth, _moving_indices, this->_T,
                               *_current);
-      _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
-      computeCvImages(Target::MOVING, _moving_indices, *_current);
+
+      if (_use_things)
+        packThingsINeedFromMoving(_moving_thing, _moving_depth, _moving_indices,
+                                  *_current, this->_T);
+      else {
+        _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
+        computeCvImages(Target::MOVING, _moving_indices, *_current);
+      }
+
       showProjectionDifference();
       break;
   }
@@ -73,6 +110,123 @@ PDPSolver::EigenNormalMat PDPSolver::CvToEigen(const Float3Image& input) const {
     }
   }
   return eigen_mat;
+}
+
+void PDPSolver::packThingsINeedFromMoving(ThingsINeedFromMoving** things_image,
+                                          const FloatImage& depth_image,
+                                          const IntImage& indices_image,
+                                          const Cloud& cloud,
+                                          const Eigen::Isometry3f& transform) {
+  int rows = depth_image.rows;
+  int cols = depth_image.cols;
+  for (int r = 0; r < rows; ++r) {
+    const int* index_ptr = indices_image.ptr<int>(r);
+    const float* depth_ptr = depth_image.ptr<float>(r);
+    ThingsINeedFromMoving* things_ptr = things_image[r];
+    for (int c = 0; c < cols; ++c, ++index_ptr, ++depth_ptr, ++things_ptr) {
+      const int idx = *index_ptr;
+      ThingsINeedFromMoving& things = *things_ptr;
+      if (idx < 0) {
+        things.reset();
+        continue;
+      }
+      things.is_good = true;
+      const RichPoint& point = cloud[idx];
+      things.intensity = point.rgb().norm();
+      things.depth = *depth_ptr;
+      things.normal = transform.linear() * point.normal();
+      things.point = point.point();
+    }
+  }
+}
+
+void PDPSolver::packThingsINeedFromFixed(ThingsINeedFromFixed** things_image,
+                                         const FloatImage& depth_image,
+                                         const IntImage& indices_image,
+                                         const Cloud& cloud) {
+  int rows = depth_image.rows;
+  int cols = depth_image.cols;
+  FloatImage intensity_image;
+  Float3Image normals_image;
+  normals_image.create(rows, cols);
+  intensity_image.create(rows, cols);
+  for (int r = 0; r < rows; ++r) {
+    const int* index_ptr = indices_image.ptr<int>(r);
+    const float* depth_ptr = depth_image.ptr<float>(r);
+    float* intensity_ptr = intensity_image.ptr<float>(r);
+    cv::Vec3f* normals_ptr = normals_image.ptr<cv::Vec3f>(r);
+    ThingsINeedFromFixed* things_ptr = things_image[r];
+    for (int c = 0; c < cols; ++c, ++index_ptr, ++depth_ptr, ++things_ptr,
+             ++intensity_ptr, ++normals_ptr) {
+      const int idx = *index_ptr;
+      ThingsINeedFromFixed& things = *things_ptr;
+      if (idx < 0) {
+        things.reset();
+        continue;
+      }
+      things.is_good = true;
+      const RichPoint& point = cloud[idx];
+      things.intensity = *intensity_ptr = point.rgb().norm();
+      things.depth = *depth_ptr;
+      const Eigen::Vector3f& n = point.normal();
+      things.normal = n;
+      things.point = point.point();
+      *normals_ptr = cv::Vec3f(n.x(), n.y(), n.z());
+    }
+  }
+
+  FloatImage depth_sobel_u;
+  FloatImage depth_sobel_v;
+  FloatImage intensity_sobel_u;
+  FloatImage intensity_sobel_v;
+  Float3Image normals_sobel_u;
+  Float3Image normals_sobel_v;
+
+  cv::Sobel(depth_image, depth_sobel_u, CV_32F, 1, 0, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+  cv::Sobel(depth_image, depth_sobel_v, CV_32F, 0, 1, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+
+  cv::Sobel(intensity_image, intensity_sobel_u, CV_32F, 1, 0, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+  cv::Sobel(intensity_image, intensity_sobel_v, CV_32F, 0, 1, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+
+  normals_sobel_u.create(rows, cols);
+  normals_sobel_v.create(rows, cols);
+
+  cv::Sobel(normals_image, normals_sobel_u, CV_32F, 1, 0, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+  cv::Sobel(normals_image, normals_sobel_v, CV_32F, 0, 1, 3, 1, 0,
+            cv::BORDER_DEFAULT);
+
+  for (int r = 0; r < rows; ++r) {
+    ThingsINeedFromFixed* things_ptr = things_image[r];
+    float* depth_sobel_u_ptr = depth_sobel_u.ptr<float>(r);
+    float* depth_sobel_v_ptr = depth_sobel_v.ptr<float>(r);
+    float* intensity_sobel_u_ptr = intensity_sobel_u.ptr<float>(r);
+    float* intensity_sobel_v_ptr = intensity_sobel_v.ptr<float>(r);
+    cv::Vec3f* normals_sobel_u_ptr = normals_sobel_u.ptr<cv::Vec3f>(r);
+    cv::Vec3f* normals_sobel_v_ptr = normals_sobel_v.ptr<cv::Vec3f>(r);
+    for (int c = 0; c < cols; ++c, ++things_ptr, ++depth_sobel_u_ptr,
+             ++depth_sobel_v_ptr, ++intensity_sobel_u_ptr,
+             ++intensity_sobel_v_ptr, ++normals_sobel_u_ptr,
+             ++normals_sobel_v_ptr) {
+      ThingsINeedFromFixed& things = *things_ptr;
+      if (!things.is_good) { continue; }
+      things.depth_derivative_u = *depth_sobel_u_ptr;
+      things.depth_derivative_v = *depth_sobel_v_ptr;
+      things.intensity_derivative_u = *intensity_sobel_u_ptr;
+      things.intensity_derivative_v = *intensity_sobel_v_ptr;
+      const cv::Vec3f& nu = *normals_sobel_u_ptr;
+      const cv::Vec3f& nv = *normals_sobel_v_ptr;
+      things.normal_derivative_u = Eigen::Vector3f(nu[0], nu[1], nu[2]);
+      things.normal_derivative_v = Eigen::Vector3f(nv[0], nv[1], nv[2]);
+      if(things.normal_derivative_u != things.normal_derivative_u ||
+	 things.normal_derivative_v != things.normal_derivative_v)
+	things.is_good = false;
+    }
+  }
 }
 
 void PDPSolver::computeStaticSobels() {
@@ -205,7 +359,7 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
   error(0) = depth_error;
 
-  /// color error
+  ///color error
   error(1) = moving_color - static_color;
 
   /// normal error
@@ -252,6 +406,71 @@ bool PDPSolver::errorAndJacobian(Vector5f& error,
   return true;
 }
 
+bool PDPSolver::errorAndJacobianThings(Vector5f& error,
+                                 Matrix5_6f& jacobian,
+                                 int u,
+                                 int v) {
+  
+  const ThingsINeedFromFixed& fixed = _fixed_thing[u][v];
+  const ThingsINeedFromMoving& moving = _moving_thing[u][v];
+  if(!fixed.is_good || !moving.is_good)
+    return false;
+
+  float depth_error = moving.depth - fixed.depth;
+  if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
+  error(0) = depth_error;
+
+  ///color error
+  error(1) = moving.intensity - fixed.intensity;
+
+  /// normal error
+  Eigen::Vector3f normal_error = moving.normal - fixed.normal;
+  error.tail(3) = normal_error;
+
+  Eigen::Vector3f predicted_point = _T * moving.point;
+
+  /// ****** Computing Jone *****
+
+  // projection
+  Eigen::Vector3f phom = _camera_matrix * predicted_point;
+  float iz = 1. / phom.z();
+  float iz2 = iz * iz;
+
+  // Faster way
+  Eigen::Matrix3f Jprojection;
+  Jprojection << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0, 1;
+  Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
+
+  Matrix7_6f Jone;
+  Jone.setZero();
+
+  Jone.block<3, 3>(0, 0) = JpK;
+  Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
+  Jone.block<3, 3>(3, 3) = skew(-moving.normal);
+
+  /// ****** Computing Jimg *****
+
+  Eigen::Matrix<float, 5, 2> J_img;
+  J_img.setZero();
+  J_img(0, 0) = -fixed.depth_derivative_u;
+  J_img(1, 0) = -fixed.intensity_derivative_u;
+  J_img.block<3, 1>(2, 0) = -fixed.normal_derivative_u;
+  J_img(0, 1) = -fixed.depth_derivative_v;
+  J_img(1, 1) = -fixed.intensity_derivative_v;
+  J_img.block<3, 1>(2, 1) = -fixed.normal_derivative_v;
+
+  /// ****** Computing jacobian *****
+
+  // std::cerr<< "Jone:\n"<<Jone << std::endl;
+  // std::cerr<< "Jimg:\n"<<J_img << std::endl;
+  
+  jacobian = J_img * Jone.block<2, 6>(0, 0);
+  jacobian += Jone.block<5, 6>(2, 0);
+
+  return true;
+  
+}
+  
 void PDPSolver::linearize() {
   _H.setZero();
   _b.setZero();
@@ -261,21 +480,41 @@ void PDPSolver::linearize() {
   _error = 0;
   Matrix5f omega;
   omega.setIdentity();
-  // omega *= 100;  // normal part
-  // omega(3, 3) = 1000;  // depth part
-  // omega(4, 4) = 1000;
+  omega(0, 0) = 1;               // depth
+  omega(1, 1) = 1;               // intensity
+  omega.block<3, 3>(2, 2) *= 1;  // normal
 
+  // precompute part of the error by
+  // subctracting the depth and intensity
+  // images
+  // static FloatImage depth_error = _moving_depth - _static_depth;
+  // static FloatImage intensity_error = _moving_gray_image - _static_gray_image;
+
+  float lambda = 1;
   Vector5f e;
   Matrix5_6f J;
   for (int r = 0; r < _static_depth.rows; ++r) {
-    for (int c = 0; c < _static_depth.cols; ++c) {
+    // float* depth_error_ptr = depth_error.ptr<float>(r);
+    // float* intensity_error_ptr = intensity_error.ptr<float>(r);
+    for (int c = 0; c < _static_depth.cols;
+         ++c/*, ++depth_error_ptr, ++intensity_error_ptr*/) {
       e.setZero();
       J.setZero();
-      if (!errorAndJacobian(e, J, r, c)) { continue; }
+      // const float& current_depth_error = *depth_error_ptr;
+      // const float& intensity_error = *intensity_error_ptr;
+
+      // e(0) = fabs(current_depth_error) > 1e8f ? 0.00f : current_depth_error;
+      // e(1) = intensity_error;
+      if(_use_things){
+	if (!errorAndJacobianThings(e, J, r, c)) { continue; }
+      }
+      else{
+	if (!errorAndJacobian(e, J, r, c)) { continue; }
+      }
+
       float chi = e.dot(e);
-      _error += chi; 
+      _error += chi;
       _chi_inliers += chi;
-      float lambda = 1;
       _H += J.transpose() * omega * J * lambda;
       _b += J.transpose() * omega * e * lambda;
     }
