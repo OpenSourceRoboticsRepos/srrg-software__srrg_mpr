@@ -65,7 +65,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   //! ctor
   explicit PDPSolver(const PDPProjector::ConstPtr projector,
-                     bool show_images = true);
+                     bool show_images = false);
 
   void setMovingModel(const Cloud *cloud) override;
   void setStaticModel(const Cloud *cloud) override;

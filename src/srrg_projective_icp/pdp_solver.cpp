@@ -27,7 +27,7 @@ void freeMatrix(T** m) {
 PDPSolver::PDPSolver(const PDPProjector::ConstPtr projector, bool show_images)
     : _projector_ptr(projector), _show_images(show_images) {
   _damping = 1.f;
-  _use_things = true;
+  _use_things = false;
   if (_use_things) {
     int rows = projector->imageRows();
     int cols = projector->imageCols();
