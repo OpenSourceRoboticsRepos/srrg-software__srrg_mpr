@@ -37,24 +37,8 @@ int main(int argc, char **argv) {
   ref_depth_image /= 5;
   curr_depth_image /= 5;
 
-  Eigen::Matrix3f camera_matrix;
-  // TUM use 640 x 480 images.
-  // clang-format off
-  camera_matrix <<
-    525.0, 0, 319.5,
-    0, 525.0, 239.5,
-    0, 0, 1;
-  // clang-format on
-
-  int cols = 640;
-  int rows = 480;
-
-  auto projector_ptr = PDPProjector::Ptr(new PDPProjector);
-  PinholeCameraInfo *base_camera_info =
-      new PinholeCameraInfo("camera", "camera_frame", camera_matrix);
-
-  projector_ptr->setCameraInfo(base_camera_info);
-  projector_ptr->setImageSize(rows, cols);
+  PDPProjector::Ptr projector_ptr =
+      PDPProjector::makeProjector(Config::Camera::Xtion640x480);
 
   bool show_images = false;
   auto aligner = PDPAligner(projector_ptr, show_images);
