@@ -1,0 +1,52 @@
+.job_template: &ros_job
+  before_script:
+  - export TERM=xterm
+  - export SHELL=/bin/bash
+  - git submodule update --init
+  - apt-get update -yq
+  - apt-get install -yq
+      qtbase5-dev
+      libqglviewer-dev
+      freeglut3-dev
+      python-pip
+      rsync
+      gcovr
+      openssh-client
+  - pip install catkin_tools catkin_tools_fetch
+
+  # add private ssh key to docker ssh config.
+  - eval $(ssh-agent -s)
+  - ssh-add <(echo "$SSH_PRIVATE_KEY")
+  - mkdir -p ~/.ssh
+  - '[[ -f /.dockerenv ]]
+      && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+
+  # prepare build folder for catkin
+  - mkdir this_package
+  - rsync -ar --exclude={this_package} . this_package
+  - rm -rf src/
+  - mkdir src
+
+  # build empty workspace to intialize it for later use
+  - catkin build --no-status
+  # move package to src folder
+  - mv this_package src/
+  # fetch dependencies
+  - catkin dependencies fetch --default_url git@gitlab.com:srrg-software
+  tags:
+  - docker
+  - linux
+
+build_kinetic:
+  <<: *ros_job
+  image: ros:kinetic-perception
+  stage: build
+  script:
+  - catkin build --no-status --verbose
+
+build_indigo:
+  <<: *ros_job
+  image: ros:indigo-perception
+  stage: build
+  script:
+  - catkin build --no-status --verbose
