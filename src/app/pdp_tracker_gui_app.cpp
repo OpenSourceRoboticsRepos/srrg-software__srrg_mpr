@@ -80,6 +80,7 @@ const char* banner[] = {
     "  -rgbt:         [string] specifies which rgb image topics to use. same "
     "as above. The number of -rgbt should match the order and the number of "
     "-t.",
+    "  -evaluate      [flag] if set print the output for evaluation"
     "  -single        [flag] if set uses the single projector, otherwise it "
     "uses the multi projector on all topics",
     "  -tf            [string] if set overrides the transforms in the file "
@@ -111,6 +112,28 @@ void saveCloud(const std::string& prefix, int& num) {
   num++;
 }
 
+typedef Eigen::Matrix<float, 7, 1> Vector7f;
+//! converts from isometry to 7 vector
+//!@param t: an isometry
+//!@returns a vector (tx, ty, tz, qx, qy, qz) reptesenting the transform.
+//!(qx, qy, qz) are the imaginary part of a normalized queternion, with qw>0.
+inline Vector7f t2v(const Eigen::Isometry3f& t) {
+  Vector7f v;
+  v.head<3>() = t.translation();
+  Eigen::Quaternionf q(t.linear());
+  v(3) = q.x();
+  v(4) = q.y();
+  v(5) = q.z();
+  v(6) = q.w();
+  return v;
+}
+
+void printFullT(const double& timestamp, const Eigen::Isometry3f& T) {
+  Vector7f v = t2v(T);
+  printf("%lf %f %f %f %f %f %f %f %f\n", timestamp, v(0), v(1), v(2), v(3),
+         v(4), v(5), v(6));
+}
+
 int main(int argc, char** argv) {
   std::string config = "Xtion320x240";
   std::string transforms_filename = "";
@@ -124,6 +147,7 @@ int main(int argc, char** argv) {
   std::string filename = "";
   float min_distance = 0;
   bool cam_only = false;
+  bool evaluate = false;
   int c = 1;
   float max_distance = 3;
   string prior = "";
@@ -171,6 +195,10 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-prior")) {
       c++;
       prior = argv[c];
+    } else if (!strcmp(argv[c], "-evaluate")) {
+      c++;
+      evaluate = true;
+      cerr << "evaluating" << endl;
     } else {
       filename = argv[c];
       break;
@@ -300,6 +328,8 @@ int main(int argc, char** argv) {
             pinhole_depth_img->offset(), pinhole_depth_img->odometry(),
             odom_info);
       }
+      if (evaluate)
+        printFullT(pinhole_depth_img->timestamp(), tracker->globalT());
 
       if (tracker->isTrackBroken()) {
         saveCloud(output_filename, cloud_count);
