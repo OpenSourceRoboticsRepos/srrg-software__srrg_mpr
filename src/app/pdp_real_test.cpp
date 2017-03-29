@@ -3,7 +3,6 @@
 #include "srrg_projective_icp/pdp_viewer.h"
 #include "srrg_projective_icp/points_utils.h"
 #include "srrg_projective_icp/utils.h"
-#include <assert.h>
 
 #include "opencv2/imgproc/imgproc.hpp"
 #include <qapplication.h>
@@ -33,23 +32,8 @@ int main(int argc, char **argv) {
   cv::Mat curr_depth_image = cv::imread(argv[3], CV_LOAD_IMAGE_UNCHANGED);
   cv::Mat curr_color_image = cv::imread(argv[4], 1);
 
-  Eigen::Matrix3f camera_matrix;
-  // clang-format off
-  camera_matrix <<
-    285.171, 0, 160,
-    0, 285.171, 120,
-    0, 0, 1;
-  // clang-format on
-
-  int cols = 320;
-  int rows = 240;
-
-  auto projector_ptr = PDPProjector::Ptr(new PDPProjector);
-  PinholeCameraInfo *base_camera_info =
-      new PinholeCameraInfo("camera", "camera_frame", camera_matrix);
-
-  projector_ptr->setCameraInfo(base_camera_info);
-  projector_ptr->setImageSize(rows, cols);
+  PDPProjector::Ptr projector_ptr =
+      PDPProjector::makeProjector(Config::Camera::Xtion320x240);
 
   QApplication app(argc, argv);
   PDPViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
