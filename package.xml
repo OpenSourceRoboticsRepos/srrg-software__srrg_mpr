@@ -34,7 +34,5 @@
     <git_url target="srrg_nicp" branch="solver_hierarchy" />
     <git_url target="srrg_nicp_tracker" branch="solver_hierarchy" />
     <git_url target="srrg_nicp_tracker_gui" branch="solver_hierarchy" />
-
-    <git_url target="srrg_core_map" url="git@gitlab.com:zabugr/srrg_core_map.git"/>
   </export>
 </package>
