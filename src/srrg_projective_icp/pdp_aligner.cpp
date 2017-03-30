@@ -78,7 +78,6 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   bool termination_criterion = false;
   float camera_scaling = 1. / 16;
   float max_camera_scaling = 1. / 2;
-  int max_iterations = 30;
   float threshold = 5.f;
   while (!termination_criterion) {
     _projector->pushState();
@@ -90,7 +89,7 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
     int iteration = 0;
     float old_error = 1e8f;
     while (fabs(_solver->error() - old_error) > threshold &&
-           iteration < max_iterations) {
+           iteration < _iterations) {
       iteration++;
       old_error = _solver->error();
       callTriggers(BaseAligner::Iteration);

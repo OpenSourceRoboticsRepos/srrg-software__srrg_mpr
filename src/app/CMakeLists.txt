@@ -5,6 +5,8 @@
 #   ${catkin_LIBRARIES}
 # )
 
+include_directories(".")
+
 add_executable(pdp_real_test pdp_real_test.cpp)
 target_link_libraries(pdp_real_test
   p3p

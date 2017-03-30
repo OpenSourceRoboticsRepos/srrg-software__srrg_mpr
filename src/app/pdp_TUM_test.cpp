@@ -1,51 +1,86 @@
-#include "srrg_projective_icp/pdp_defs.h"
-#include "srrg_projective_icp/pdp_projector.h"
-#include "srrg_projective_icp/pdp_viewer.h"
-#include "srrg_projective_icp/points_utils.h"
-#include "srrg_projective_icp/utils.h"
-#include <assert.h>
 
-#include "opencv2/imgproc/imgproc.hpp"
+#include <assert.h>
 #include <qapplication.h>
 #include <srrg_core_map/cloud.h>
 #include <srrg_core_map/pinhole_camera_info.h>
 #include <srrg_core_map_viewers/cloud_viewer.h>
 #include <srrg_nicp/pinhole_projector.h>
 
+#include "srrg_projective_icp/opencv_utils.h"
+#include "srrg_projective_icp/pdp_defs.h"
+#include "srrg_projective_icp/pdp_projector.h"
+#include "srrg_projective_icp/pdp_viewer.h"
+#include "srrg_projective_icp/utils.h"
+
+#include "tclap/CmdLine.h"
+
 using namespace std;
 using namespace srrg_projective_icp;
 using namespace srrg_nicp;
 using namespace srrg_core_map;
 
-const char *banner[] = {
-    " pdp_real_solver depth1.pgm color1.png depth2.pgm color2.png",
-    " move the observer with [i,j,k,l]",
-    " x key to trigger one optimization round", " ESC to quit", 0};
-
 int main(int argc, char **argv) {
-  if (argc < 2 || !strcmp(argv[1], "-h")) {
-    printBanner(banner);
-    return 0;
-  }
+  TCLAP::CmdLine cmd("Test aligning TUM images.", ' ', "1.0");
+  TCLAP::ValueArg<int> filter_size_arg("f", "filter_size",
+                                       "Filter size for bilateral filtering",
+                                       false, 20, "int");
+  TCLAP::ValueArg<float> filter_sigma_arg(
+      "s", "filter_sigma", "Filter sigma for bilateral filtering", false, 10.0f,
+      "float");
+  TCLAP::SwitchArg bilateral_filter_arg("u", "bilateral",
+                                        "Use bilateral filter.", false);
 
-  cv::Mat ref_depth_image = cv::imread(argv[1], CV_LOAD_IMAGE_UNCHANGED);
-  cv::Mat ref_color_image = cv::imread(argv[2], 1);
-  cv::Mat curr_depth_image = cv::imread(argv[3], CV_LOAD_IMAGE_UNCHANGED);
-  cv::Mat curr_color_image = cv::imread(argv[4], 1);
+  TCLAP::UnlabeledValueArg<string> depth_ref(
+      "depth_ref", "Reference depth image.", true, "", "string");
+  TCLAP::UnlabeledValueArg<string> color_ref(
+      "color_ref", "Reference color image.", true, "", "string");
+
+  TCLAP::UnlabeledValueArg<string> depth_curr(
+      "depth_curr", "Current depth image.", true, "", "string");
+  TCLAP::UnlabeledValueArg<string> color_curr(
+      "color_curr", "Current color image.", true, "", "string");
+
+  cmd.add(filter_size_arg);
+  cmd.add(filter_sigma_arg);
+  cmd.add(bilateral_filter_arg);
+  cmd.add(depth_ref);
+  cmd.add(color_ref);
+  cmd.add(depth_curr);
+  cmd.add(color_curr);
+  cmd.parse(argc, argv);
+
+  int filter_size = filter_size_arg.getValue();
+  float sigma = filter_sigma_arg.getValue();
+  bool use_bilateral = bilateral_filter_arg.getValue();
+
+  cv::Mat ref_depth_image =
+      cv::imread(depth_ref.getValue(), CV_LOAD_IMAGE_UNCHANGED);
+  cv::Mat ref_color_image = cv::imread(color_ref.getValue(), 1);
+  cv::Mat curr_depth_image =
+      cv::imread(depth_curr.getValue(), CV_LOAD_IMAGE_UNCHANGED);
+  cv::Mat curr_color_image = cv::imread(color_curr.getValue(), 1);
 
   // TUM use factor of 5000 to scale depth images. We use 1000. Here we account
   // for this by scaling accordingly.
   ref_depth_image /= 5;
   curr_depth_image /= 5;
 
+  if (use_bilateral) {
+    ref_depth_image =
+        applyBilateralFilter(ref_depth_image, filter_size, sigma);
+    curr_depth_image =
+        applyBilateralFilter(curr_depth_image, filter_size, sigma);
+  }
+
   PDPProjector::Ptr projector_ptr =
       PDPProjector::makeProjector(Config::Camera::Xtion640x480);
 
   QApplication app(argc, argv);
+  bool show_images = true;
   PDPViewer viewer(projector_ptr, ref_depth_image, curr_depth_image,
-                   ref_color_image, curr_color_image);
+                   ref_color_image, curr_color_image, show_images);
 
-  viewer.aligner().setIterations(100);
+  viewer.aligner().setIterations(1);
 
   viewer.show();
   app.exec();
