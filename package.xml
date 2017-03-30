@@ -30,7 +30,6 @@
   <run_depend>srrg_nicp_tracker_gui</run_depend>
 
   <export>
-    <git_url target="srrg_core" branch="fix_opencv_kinetic" />
     <git_url target="srrg_nicp" branch="solver_hierarchy" />
     <git_url target="srrg_nicp_tracker" branch="solver_hierarchy" />
     <git_url target="srrg_nicp_tracker_gui" branch="solver_hierarchy" />
