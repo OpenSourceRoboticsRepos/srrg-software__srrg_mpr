@@ -130,7 +130,7 @@ inline Vector7f t2v(const Eigen::Isometry3f& t) {
 
 void printFullT(const double& timestamp, const Eigen::Isometry3f& T) {
   Vector7f v = t2v(T);
-  printf("%lf %f %f %f %f %f %f %f %f\n", timestamp, v(0), v(1), v(2), v(3),
+  printf("%lf %f %f %f %f %f %f %f\n", timestamp, v(0), v(1), v(2), v(3),
          v(4), v(5), v(6));
 }
 
@@ -196,7 +196,6 @@ int main(int argc, char** argv) {
       c++;
       prior = argv[c];
     } else if (!strcmp(argv[c], "-evaluate")) {
-      c++;
       evaluate = true;
       cerr << "evaluating" << endl;
     } else {
