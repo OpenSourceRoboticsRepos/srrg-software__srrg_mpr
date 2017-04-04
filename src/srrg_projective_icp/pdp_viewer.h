@@ -10,18 +10,23 @@
 #include "srrg_projective_icp/timer.h"
 
 namespace srrg_projective_icp {
+
+class ShowCloudTrigger;
+
 class PDPViewer : public srrg_core_map_gui::CloudViewer {
   using Cloud = srrg_core_map::Cloud;
   using Timer = time_utils::Timer;
+
+  friend ShowCloudTrigger;
 
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
   PDPViewer(PDPProjector::Ptr projector_ptr,
-            const RawDepthImage &moved_depth,
-            const RawDepthImage &static_depth,
-            const RGBImage &moved_color,
-            const RGBImage &static_color,
+            const RawDepthImage& moved_depth,
+            const RawDepthImage& static_depth,
+            const RGBImage& moved_color,
+            const RGBImage& static_color,
             bool show_images = false)
       : _aligner(projector_ptr, show_images) {
     _motion.setIdentity();
@@ -39,6 +44,7 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     _aligner.setStaticImages(static_depth, static_color);
     fprintf(stderr, "Created viewer\n");
   }
+
   void align() {
     _motion.setIdentity();
     Timer timer;
@@ -57,7 +63,7 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     updateGL();
   }
   // intercept key
-  void keyPressEvent(QKeyEvent *e) {
+  void keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_X) {
       align();
       return;
@@ -92,7 +98,7 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
     CloudViewer::keyPressEvent(e);
   }
 
-  inline PDPAligner &aligner() { return _aligner; }
+  inline PDPAligner& aligner() { return _aligner; }
 
   float _dt;
   float _dr;
@@ -104,4 +110,28 @@ class PDPViewer : public srrg_core_map_gui::CloudViewer {
   Eigen::Matrix3f _camera_matrix;
   Eigen::Isometry3f _motion = Eigen::Isometry3f::Identity();
 };
+
+class ShowCloudTrigger : public srrg_nicp::BaseAligner::Trigger {
+ public:
+  ShowCloudTrigger(PDPViewer* viewer,
+                   srrg_nicp::BaseAligner* aligner,
+                   int event,
+                   int priorty)
+      : srrg_nicp::BaseAligner::Trigger(aligner, event, priorty),
+        _viewer{viewer} {}
+  ~ShowCloudTrigger() override {}
+
+  void action(srrg_nicp::BaseAligner::TriggerEvent event,
+              void* parameters = 0) override {
+    if (_viewer) {
+      _viewer->_clouds[_viewer->_moved_cloud_ptr.get()] =
+          _viewer->_clouds[_viewer->_static_cloud_ptr.get()] * _aligner->T();
+      _viewer->updateGL();
+    }
+  }
+
+ private:
+  PDPViewer* _viewer = nullptr;
+};
+
 }  // namespace srrg_projective_icp

@@ -12,6 +12,7 @@
       rsync
       gcovr
       openssh-client
+      libyaml-cpp-dev
   - pip install catkin_tools catkin_tools_fetch
 
   # add private ssh key to docker ssh config.

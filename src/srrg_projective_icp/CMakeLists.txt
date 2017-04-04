@@ -1,4 +1,4 @@
-add_library(p3p SHARED
+add_library(projective_icp SHARED
   pdp_solver.cpp
   points_utils.cpp
   pdp_aligner.cpp
@@ -8,6 +8,7 @@ add_library(p3p SHARED
   utils.cpp
   )
 
-target_link_libraries(p3p
+target_link_libraries(projective_icp
+                      ${YAMLCPP_LIBRARY}
                       ${catkin_LIBRARIES}
                       ${OpenCV_LIBS})

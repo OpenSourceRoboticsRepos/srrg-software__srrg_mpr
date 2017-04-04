@@ -18,6 +18,7 @@ class PDPTracker : public srrg_nicp_tracker::Tracker {
 
   static UniquePtr makeTracker(srrg_projective_icp::Config::Camera config);
   static UniquePtr makeTracker(const std::string& config);
+  static UniquePtr fromConfigFile(const std::string& config_file);
 
   PDPTracker(PDPAligner::Ptr aligner_ptr, PDPProjector::Ptr projector_ptr);
 

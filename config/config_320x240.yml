@@ -1,0 +1,9 @@
+camera: "Xtion320x240"
+
+threshold: 1.0
+
+levels:
+  - { scale: 16, iterations: 20 }
+  - { scale: 8, iterations: 20 }
+  - { scale: 4, iterations: 20 }
+  - { scale: 2, iterations: 20 }

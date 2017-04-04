@@ -1,11 +1,3 @@
-#include <deque>
-#include <fstream>
-#include <iostream>
-#include <limits>
-#include <memory>
-#include <queue>
-#include <vector>
-
 #include <Eigen/Core>
 
 #include <opencv/cv.h>
@@ -13,9 +5,6 @@
 
 #include <qapplication.h>
 #include <qevent.h>
-
-#include "srrg_projective_icp/pdp_aligner.h"
-#include "srrg_projective_icp/pdp_tracker.h"
 
 #include <srrg_nicp_tracker/base_triggers.h>
 #include <srrg_nicp_tracker/multi_tracker.h>
@@ -28,22 +17,23 @@
 #include <srrg_txt_io/spherical_image_message.h>
 #include <srrg_txt_io/static_transform_tree.h>
 
-using std::cerr;
-using std::endl;
-using std::string;
-using std::ofstream;
-using std::ifstream;
+#include <deque>
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <queue>
+#include <vector>
 
-using srrg_core::MessageWriter;
-using srrg_core::StaticTransformTree;
-using srrg_core::MessageSeqSynchronizer;
-using srrg_core::MessageReader;
-using srrg_core::BaseMessage;
-using srrg_core::BaseImageMessage;
-using srrg_core::PinholeImageMessage;
-using srrg_core::printBanner;
-using srrg_core::Matrix6f;
-using srrg_core::RGBImage;
+#include "srrg_projective_icp/pdp_aligner.h"
+#include "srrg_projective_icp/pdp_tracker.h"
+#include "srrg_projective_icp/utils.h"
+#include "tclap/CmdLine.h"
+#include "config/config.h"
+
+using namespace std;
+using namespace TCLAP;
+using namespace srrg_core;
 
 using srrg_core_map::Cloud;
 
@@ -59,172 +49,84 @@ using ViewerUniquePtr = std::unique_ptr<TrackerViewer>;
 TrackerUniquePtr tracker = nullptr;
 QApplication* app = nullptr;
 
-const char* banner[] = {
-    "pdp_tracker_gui_app: offline tracker working on dump files written with "
-    "nicp_message_dumper_node",
-    "usage:", " srrg_tracker_gui_app [options] <dump filename>", " where: ",
-    "  -aligner:      [string] aligner type [projective or nn], default: "
-    "projective",
-    "  -config:       [string] config type [Xtion640x480, Kinect640x480, "
-    "Xtion320x240], default: Xtion320x240",
-    "  -max_distance: [float] max range of the beams to consider for "
-    "alignment, default 3",
-    "  -min_distance: [float] min range of the beams to consider for "
-    "alignment, default 0",
-    "  -cam_only:     flag, if set ignores the odometry and operates in the "
-    "camera frame",
-    "  -t:            [string] specifies which image topic to use, if unset "
-    "will use all",
-    "                          to issye multiple topics use \"-t <topic1>  -t "
-    "<topic2> .. -t <topicN> \"",
-    "  -rgbt:         [string] specifies which rgb image topics to use. same "
-    "as above. The number of -rgbt should match the order and the number of "
-    "-t.",
-    "  -evaluate      [flag] if set print the output for evaluation"
-    "  -single        [flag] if set uses the single projector, otherwise it "
-    "uses the multi projector on all topics",
-    "  -tf            [string] if set overrides the transforms in the file "
-    "with theones of the file provided",
-    "  -bpr:          [float] bad points ratio [float], default: 0.1",
-    "  -damping:      [float] solver damping, default: 100",
-    "  -shrink :      [int]   image downscaling (2 means half size), default: "
-    "1",
-    "  -prior :       [string] cloud to load as prior",
-    "  -canvas_scale: [float] extends the frustum of the camera to capture "
-    "larger offsets, default: 1.5",
-    "  -o:            [string] output filename where to write the model, "
-    "default \"\"",
-    "", "Once the gui has started you can:", " -dump the current cloud (W key)",
-    " -toggle image dumping for movies (D key)",
-    " -pause/start the tracker (P key)", " -reset the cloud        (R key)", 0};
-
-void saveCloud(const std::string& prefix, int& num) {
-  if (!tracker->referenceModel()) { return; }
-  if (!prefix.length()) { return; }
-
-  char buf[1024];
-  sprintf(buf, "%s-%05d.cloud", prefix.c_str(), num);
-  Cloud c = *tracker->referenceModel();
-  c.transformInPlace(tracker->globalT());
-  ofstream os(buf);
-  c.write(os);
-  cerr << "Saving cloud in file " << buf << endl;
-  num++;
-}
-
-typedef Eigen::Matrix<float, 7, 1> Vector7f;
-//! converts from isometry to 7 vector
-//!@param t: an isometry
-//!@returns a vector (tx, ty, tz, qx, qy, qz) reptesenting the transform.
-//!(qx, qy, qz) are the imaginary part of a normalized queternion, with qw>0.
-inline Vector7f t2v(const Eigen::Isometry3f& t) {
-  Vector7f v;
-  v.head<3>() = t.translation();
-  Eigen::Quaternionf q(t.linear());
-  v(3) = q.x();
-  v(4) = q.y();
-  v(5) = q.z();
-  v(6) = q.w();
-  return v;
-}
-
-void printFullT(const double& timestamp, const Eigen::Isometry3f& T) {
-  Vector7f v = t2v(T);
-  printf("%lf %f %f %f %f %f %f %f\n", timestamp, v(0), v(1), v(2), v(3),
-         v(4), v(5), v(6));
-}
+void saveCloud(const std::string& prefix, int& num);
 
 int main(int argc, char** argv) {
-  std::string config = "Xtion320x240";
-  std::string transforms_filename = "";
+  CmdLine cmd(
+      "Tracker for txtio input from a kinect camera. "
+      "Once the gui has started you can: \n"
+      " -dump the current cloud          ( W key)\n"
+      " -toggle image dumping for movies ( D key)\n"
+      " -pause/start the tracker         ( P key)\n"
+      " -reset the cloud                 ( R key)\n",
+      ' ', "1.0");
+  ValueArg<string> config_file_arg("c", "config_file",
+                                   "A Yaml file with levels configurations",
+                                   false, "config_320x240.yml", "string");
+  ValueArg<string> output_file_arg("o", "output_file",
+                                   "Where to write the output model.", false,
+                                   "", "string");
+  MultiArg<string> depth_topic_arg("t", "depth_topic",
+                                   "Which image topic to use. Use all if unset",
+                                   true, "string");
+  MultiArg<string> color_topic_arg("", "rgb_topic",
+                                   "Color topic. Number of color topics "
+                                   "must match the number of depth "
+                                   "topics.",
+                                   false, "string");
+  ValueArg<float> damping_arg("d", "damping", "Damping for solver", false, 100,
+                              "float");
+  ValueArg<float> bad_points_ratio_arg("b", "bad_points_ratio",
+                                       "Ratio for the number of bad points.",
+                                       false, 0.2f, "float");
+
+  SwitchArg bilateral_filter_arg(
+      "u", "bilateral", "Use bilateral filter on depth images.", false);
+  SwitchArg cam_only_arg(
+      "", "cam_only",
+      "if set ignores the odometry and operates in the camera frame.", false);
+
+  UnlabeledValueArg<string> input_file_arg(
+      "input_file", "Input file in txtio format", true, "", "string");
+  // add params to cmd
+  cmd.add(config_file_arg);
+  cmd.add(output_file_arg);
+  cmd.add(depth_topic_arg);
+  cmd.add(color_topic_arg);
+  cmd.add(damping_arg);
+  cmd.add(bad_points_ratio_arg);
+
+  cmd.add(bilateral_filter_arg);
+  cmd.add(cam_only_arg);
+
+  cmd.add(input_file_arg);
+  cmd.parse(argc, argv);
+
+  std::string config_file = pdp::CONFIG_PATH + config_file_arg.getValue();
+  if (!srrg_projective_icp::fileExists(config_file)) {
+    string msg = "config file '" + config_file + "' does not exist.";
+    throw std::runtime_error(msg);
+    return 1;
+  }
+  fprintf(stderr, "[INFO]: using config: %s\n", config_file.c_str());
   std::string output_filename = "";
-  std::vector<std::string> depth_topics;
-  std::vector<std::string> rgb_topics;
-
-  float bad_points_ratio = 0.2;
-  float damping = 100;
-  int shrink = 1;
-  std::string filename = "";
-  float min_distance = 0;
-  bool cam_only = false;
-  bool evaluate = false;
-  int c = 1;
-  float max_distance = 3;
-  string prior = "";
-  float canvas_scale = 1.5;
-  while (c < argc) {
-    if (!strcmp(argv[c], "-h")) {
-      printBanner(banner);
-      return 0;
-    } else if (!strcmp(argv[c], "-cam_only")) {
-      cam_only = true;
-      cerr << "cam_only" << endl;
-    } else if (!strcmp(argv[c], "-max_distance")) {
-      c++;
-      max_distance = atof(argv[c]);
-    } else if (!strcmp(argv[c], "-canvas_scale")) {
-      c++;
-      canvas_scale = atof(argv[c]);
-    } else if (!strcmp(argv[c], "-min_distance")) {
-      c++;
-      min_distance = atof(argv[c]);
-    } else if (!strcmp(argv[c], "-t")) {
-      c++;
-      depth_topics.push_back(argv[c]);
-    } else if (!strcmp(argv[c], "-rgbt")) {
-      c++;
-      rgb_topics.push_back(argv[c]);
-    } else if (!strcmp(argv[c], "-config")) {
-      c++;
-      config = argv[c];
-    } else if (!strcmp(argv[c], "-shrink")) {
-      c++;
-      shrink = atoi(argv[c]);
-    } else if (!strcmp(argv[c], "-bpr")) {
-      c++;
-      bad_points_ratio = atof(argv[c]);
-    } else if (!strcmp(argv[c], "-damping")) {
-      c++;
-      damping = atof(argv[c]);
-    } else if (!strcmp(argv[c], "-tf")) {
-      c++;
-      transforms_filename = argv[c];
-    } else if (!strcmp(argv[c], "-o")) {
-      c++;
-      output_filename = argv[c];
-    } else if (!strcmp(argv[c], "-prior")) {
-      c++;
-      prior = argv[c];
-    } else if (!strcmp(argv[c], "-evaluate")) {
-      evaluate = true;
-      cerr << "evaluating" << endl;
-    } else {
-      filename = argv[c];
-      break;
-    }
-    c++;
-  }
-  if (filename.length() == 0) {
-    cerr << "Error: you have to provide an input filename" << endl;
-    return 0;
-  } else {
-    cerr << "reading from file " << filename << endl;
+  std::vector<std::string> depth_topics = depth_topic_arg.getValue();
+  std::vector<std::string> rgb_topics = color_topic_arg.getValue();
+  if (depth_topics.size() != rgb_topics.size()) {
+    throw std::runtime_error(
+        "Number of depth topics and rgb topics is different!");
+    return 1;
   }
 
-  StaticTransformTree* _transforms = 0;
-  if (transforms_filename.length()) {
-    _transforms = new StaticTransformTree;
-    _transforms->load(transforms_filename);
-  }
+  std::string filename = input_file_arg.getValue();
+  fprintf(stderr, "[INFO]: reading from %s\n", filename.c_str());
+
+  float bad_points_ratio = bad_points_ratio_arg.getValue();
+  float damping = damping_arg.getValue();
+  bool cam_only = cam_only_arg.getValue();
 
   std::vector<MessageSeqSynchronizer> synchronizers(depth_topics.size());
   if (rgb_topics.size() > 0) {
-    if (rgb_topics.size() != depth_topics.size()) {
-      string msg =
-          "the number of RGB topics should be the same as the -t topics";
-      throw std::runtime_error(msg);
-      return 0;
-    }
     for (size_t i = 0; i < depth_topics.size(); i++) {
       std::vector<string> depth_plus_rgb_topic;
       depth_plus_rgb_topic.push_back(depth_topics[i]);
@@ -240,30 +142,9 @@ int main(int argc, char** argv) {
   }
 
   cerr << "constructing tracker ... ";
-  tracker = PDPTracker::makeTracker(config);
+  tracker = PDPTracker::fromConfigFile(config_file);
   tracker->setBadPointsRatio(bad_points_ratio);
   tracker->aligner().solver()->setDamping(damping);
-  tracker->setImageShrink(shrink);
-  tracker->setMaxDistance(max_distance);
-  tracker->setMinDistance(min_distance);
-
-  ProjectiveAligner* projective_aligner =
-      dynamic_cast<ProjectiveAligner*>(&tracker->aligner());
-  if (projective_aligner) {
-    projective_aligner->setReferenceCanvasScale(canvas_scale);
-    cerr << "Setting canvas scale to: "
-         << projective_aligner->referenceCanvasScale() << endl;
-  }
-
-  Cloud prior_cloud;
-  if (prior.length() > 0) {
-    cerr << "Loading prior from file [" << prior << "]" << endl;
-    cerr << "tracker set in localization mode" << endl;
-    tracker->enableMerging(false);
-    ifstream is(prior.c_str());
-    prior_cloud.read(is);
-    tracker->setReferenceModel(prior_cloud);
-  }
 
   app = new QApplication(argc, argv);
 
@@ -291,8 +172,6 @@ int main(int argc, char** argv) {
       Matrix6f odom_info;
       odom_info.setIdentity();
       if (!base_img->hasOdom()) { odom_info.setZero(); }
-
-      if (_transforms) { _transforms->applyTransform(*base_img); }
 
       if (cam_only) { base_img->setOffset(Eigen::Isometry3f::Identity()); }
       if (cam_only) { base_img->setOdometry(Eigen::Isometry3f::Identity()); }
@@ -327,8 +206,6 @@ int main(int argc, char** argv) {
             pinhole_depth_img->offset(), pinhole_depth_img->odometry(),
             odom_info);
       }
-      if (evaluate)
-        printFullT(pinhole_depth_img->timestamp(), tracker->globalT());
 
       if (tracker->isTrackBroken()) {
         saveCloud(output_filename, cloud_count);
@@ -386,4 +263,34 @@ int main(int argc, char** argv) {
   app->exec();
 
   return 0;
+}
+
+void saveCloud(const std::string& prefix, int& num) {
+  if (!tracker->referenceModel()) { return; }
+  if (!prefix.length()) { return; }
+
+  char buf[1024];
+  sprintf(buf, "%s-%05d.cloud", prefix.c_str(), num);
+  Cloud c = *tracker->referenceModel();
+  c.transformInPlace(tracker->globalT());
+  ofstream os(buf);
+  c.write(os);
+  cerr << "Saving cloud in file " << buf << endl;
+  num++;
+}
+
+typedef Eigen::Matrix<float, 7, 1> Vector7f;
+//! converts from isometry to 7 vector
+//!@param t: an isometry
+//!@returns a vector (tx, ty, tz, qx, qy, qz) reptesenting the transform.
+//!(qx, qy, qz) are the imaginary part of a normalized queternion, with qw>0.
+inline Vector7f t2v(const Eigen::Isometry3f& t) {
+  Vector7f v;
+  v.head<3>() = t.translation();
+  Eigen::Quaternionf q(t.linear());
+  v(3) = q.x();
+  v(4) = q.y();
+  v(5) = q.z();
+  v(6) = q.w();
+  return v;
 }
