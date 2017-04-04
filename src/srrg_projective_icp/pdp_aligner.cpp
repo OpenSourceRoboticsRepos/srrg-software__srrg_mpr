@@ -2,6 +2,7 @@
 
 #include <srrg_nicp/depth_utils.h>
 
+#include <thread>
 #include <vector>
 
 namespace srrg_projective_icp {
@@ -18,6 +19,8 @@ PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
   _solver->setMaxError(.0001);
   _solver->setDamping(100);
   _iterations = 100;
+
+  _level_parameters.clear();
 }
 
 PDPAligner::~PDPAligner() {}
@@ -54,32 +57,8 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
   }
   callTriggers(BaseAligner::Initialized);
 
-  // std::vector<float> scales = {{1. / 32, 1. / 8}};
-  // for (auto scale : scales) {
-  //   // save the state of the projector
-  //   _projector->pushState();
-  //   _projector->setImageSize(scale * rows, scale * cols);
-  //   _projector->scaleCamera(scale);
-
-  //   // Set clouds that must be aligned. Done here because we need to use the
-  //   // projector which uses the correct scaling parameter.
-  //   _solver->setStaticModel(&_static_cloud);
-  //   _solver->setMovingModel(&_moving_cloud);
-
-  //   bool _converged = false;
-  //   for (int i = 0; i < _iterations; ++i) {
-  //     callTriggers(BaseAligner::Iteration);
-  //     _solver->oneRound();
-  //     callTriggers(BaseAligner::Optimization);
-  //   }
-  //   _projector->popState();
-  // }
-
-  bool termination_criterion = false;
-  float camera_scaling = 1. / 16;
-  float max_camera_scaling = 1. / 2;
-  float threshold = 5.f;
-  while (!termination_criterion) {
+  for (const auto& level_param : _level_parameters) {
+    float camera_scaling = 1. / level_param.scale;
     _projector->pushState();
     _projector->setImageSize(camera_scaling * rows, camera_scaling * cols);
     _projector->scaleCamera(camera_scaling);
@@ -88,19 +67,28 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
     _solver->setMovingModel(&_moving_cloud);
     int iteration = 0;
     float old_error = 1e8f;
-    while (fabs(_solver->error() - old_error) > threshold &&
-           iteration < _iterations) {
+    float diff = 1e8f;
+    bool converged = false;
+    while (iteration < level_param.iterations && !converged) {
       iteration++;
+      diff = fabs(_solver->error() - old_error);
+      converged = diff < _threshold;
       old_error = _solver->error();
       callTriggers(BaseAligner::Iteration);
       _solver->oneRound();
       callTriggers(BaseAligner::Optimization);
     }
-    camera_scaling *= 2;
-    if (camera_scaling > max_camera_scaling) termination_criterion = true;
-
+    fprintf(
+        stderr,
+        "[INFO]: scale: 1/%d\titers: %d\tdelta error: %f\tconverge: '%s'\n",
+        level_param.scale, iteration, diff, converged ? "true" : "false");
     _projector->popState();
   }
+  _prev_transform = _solver->T();
+}
+
+void PDPAligner::addLevelParam(const LevelParameters& level_param) {
+  _level_parameters.push_back(level_param);
 }
 
 }  // namespace srrg_projective_icp

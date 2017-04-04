@@ -28,6 +28,8 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   void setCurrentModel(const srrg_core_map::Cloud* cloud) override;
   void setReferenceModel(const srrg_core_map::Cloud* cloud) override;
 
+  void addLevelParam(const LevelParameters& level_param);
+
   void align(
       const Eigen::Isometry3f& initial_guess = Eigen::Isometry3f::Identity(),
       const srrg_core::Matrix6f& initial_guess_information =
@@ -35,10 +37,15 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   inline int iterations() const { return _iterations; }
   inline void setIterations(int i) { _iterations = i; }
 
+  inline float threshold() const { return _threshold; }
+  inline void setThreshold(float threshold) { _threshold = threshold; }
+
   inline srrg_nicp::BaseProjector& projector() { return *_projector; }
 
  protected:
   int _iterations;
+
+  float _threshold = 1.0f;
 
   // we will store a shared pointer here to make sure nobody deletes our
   // projector while we are using it. This should actually be in the
@@ -49,6 +56,8 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   // shared pointers to enable sharing of the data.
   srrg_core_map::Cloud _moving_cloud;
   srrg_core_map::Cloud _static_cloud;
+
+  Eigen::Isometry3f _prev_transform = Eigen::Isometry3f::Identity();
 };
 
 }  // namespace srrg_projective_icp
