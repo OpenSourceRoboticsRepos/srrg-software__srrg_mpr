@@ -98,9 +98,9 @@ configure_file(config/config.h.in ${PROJECT_SOURCE_DIR}/config/config.h)
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
 catkin_package(
-#  INCLUDE_DIRS include
-#  LIBRARIES srrg_gregistration
-#  CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_gl_helpers
+  INCLUDE_DIRS src
+  LIBRARIES projective_icp
+  CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_core_map_gui srrg_gl_helpers srrg_nicp srrg_nicp_tracker srrg_nicp_tracker_gui
 #  DEPENDS system_lib
 )
 
