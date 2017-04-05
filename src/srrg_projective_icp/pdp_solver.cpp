@@ -269,6 +269,7 @@ void PDPSolver::linearize() {
   omega(1, 1) = 1;               // intensity
   omega.block<3, 3>(2, 2) *= 1;  // normal
 
+  const float max_error = 2;
   float lambda = 1;
   Vector5f e;
   Matrix5_6f J;
@@ -280,6 +281,11 @@ void PDPSolver::linearize() {
       if (!errorAndJacobian(e, J, r, c)) { continue; }
 
       float chi = e.dot(e);
+
+      if(chi > max_error) {
+      	  lambda = sqrt(max_error/chi);
+      }
+      
       _error += chi;
       _chi_inliers += chi;
       _H += J.transpose() * omega * J * lambda;
