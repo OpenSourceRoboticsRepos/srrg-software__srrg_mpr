@@ -50,6 +50,11 @@ TrackerUniquePtr tracker = nullptr;
 QApplication* app = nullptr;
 
 void saveCloud(const std::string& prefix, int& num);
+typedef Eigen::Matrix<float, 7, 1> Vector7f;
+Vector7f t2v7(const Eigen::Isometry3f& t);
+void printFullT(const double& timestamp,
+		const Eigen::Isometry3f& T);
+std::ofstream* eval_writer = nullptr;
 
 int main(int argc, char** argv) {
   CmdLine cmd(
@@ -66,6 +71,9 @@ int main(int argc, char** argv) {
   ValueArg<string> output_file_arg("o", "output_file",
                                    "Where to write the output model.", false,
                                    "", "string");
+  ValueArg<string> eval_file_arg("e", "evaluation_file",
+				"Where to write the output tracking result.", false,
+				"", "string");
   MultiArg<string> depth_topic_arg("t", "depth_topic",
                                    "Which image topic to use. Use all if unset",
                                    true, "string");
@@ -91,6 +99,7 @@ int main(int argc, char** argv) {
   // add params to cmd
   cmd.add(config_file_arg);
   cmd.add(output_file_arg);
+  cmd.add(eval_file_arg);
   cmd.add(depth_topic_arg);
   cmd.add(color_topic_arg);
   cmd.add(damping_arg);
@@ -121,6 +130,14 @@ int main(int argc, char** argv) {
   std::string filename = input_file_arg.getValue();
   fprintf(stderr, "[INFO]: reading from %s\n", filename.c_str());
 
+  std::string eval_filename = eval_file_arg.getValue();
+  bool eval = (eval_filename != "")? true : false;
+  if(eval) {
+    eval_writer = new std::ofstream();
+    eval_writer->open(eval_filename);
+  }
+  
+  
   float bad_points_ratio = bad_points_ratio_arg.getValue();
   float damping = damping_arg.getValue();
   bool cam_only = cam_only_arg.getValue();
@@ -207,6 +224,9 @@ int main(int argc, char** argv) {
             odom_info);
       }
 
+      if(eval)
+	printFullT(pinhole_depth_img->timestamp(), tracker->globalT());
+      
       if (tracker->isTrackBroken()) {
         saveCloud(output_filename, cloud_count);
         tracker->clearStatus();
@@ -260,6 +280,8 @@ int main(int argc, char** argv) {
   }
   saveCloud(output_filename, cloud_count);
   writer.close();
+  if(eval_writer)
+    eval_writer->close();
   app->exec();
 
   return 0;
@@ -279,12 +301,11 @@ void saveCloud(const std::string& prefix, int& num) {
   num++;
 }
 
-typedef Eigen::Matrix<float, 7, 1> Vector7f;
 //! converts from isometry to 7 vector
 //!@param t: an isometry
 //!@returns a vector (tx, ty, tz, qx, qy, qz) reptesenting the transform.
 //!(qx, qy, qz) are the imaginary part of a normalized queternion, with qw>0.
-inline Vector7f t2v(const Eigen::Isometry3f& t) {
+Vector7f t2v7(const Eigen::Isometry3f& t) {
   Vector7f v;
   v.head<3>() = t.translation();
   Eigen::Quaternionf q(t.linear());
@@ -294,3 +315,23 @@ inline Vector7f t2v(const Eigen::Isometry3f& t) {
   v(6) = q.w();
   return v;
 }
+
+void printFullT(const double& timestamp,
+		const Eigen::Isometry3f& T) {
+  Vector7f v = t2v7(T);
+
+  if(eval_writer){
+    *eval_writer << std::setprecision(std::numeric_limits<double>::digits10)
+		 << timestamp << " ";
+    *eval_writer << std::setprecision(std::numeric_limits<float>::digits10)
+		 << v(0) << " "
+		 << v(1) << " "
+		 << v(2) << " "
+		 << v(3) << " "
+		 << v(4) << " "
+		 << v(5) << " "
+		 << v(6) << std::endl;
+  }
+  //  printf("%lf %f %f %f %f %f %f %f %f\n", timestamp, v(0), v(1), v(2), v(3),
+  //	 v(4), v(5), v(6));
+}  
