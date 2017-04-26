@@ -288,12 +288,12 @@ int main(int argc, char** argv) {
 }
 
 void saveCloud(const std::string& prefix, int& num) {
-  if (!tracker->referenceModel()) { return; }
+  if (!tracker->referenceGood()) { return; }
   if (!prefix.length()) { return; }
 
   char buf[1024];
   sprintf(buf, "%s-%05d.cloud", prefix.c_str(), num);
-  Cloud c = *tracker->referenceModel();
+  Cloud c = tracker->referenceModel();
   c.transformInPlace(tracker->globalT());
   ofstream os(buf);
   c.write(os);
