@@ -21,7 +21,9 @@ class PDPTracker : public srrg_nicp_tracker::Tracker {
   static UniquePtr fromConfigFile(const std::string& config_file);
 
   PDPTracker(PDPAligner::Ptr aligner_ptr, PDPProjector::Ptr projector_ptr);
-
+  //bdc, needed for relocalization test
+  PDPProjector::Ptr projectorPtr(){return _projector_ptr;}
+  
  private:
   // I would love to avoid storing it here, but the tracker from nicp does not
   // hold on to a pointer properly and I don't like memory leaks
