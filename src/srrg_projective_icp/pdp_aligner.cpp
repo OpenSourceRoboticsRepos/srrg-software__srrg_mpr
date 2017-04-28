@@ -69,7 +69,7 @@ void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
     float old_error = 1e8f;
     float diff = 1e8f;
     bool converged = false;
-    while (iteration < level_param.iterations && !converged) {
+    while (iteration < level_param.iterations &&!converged) {
       iteration++;
       diff = fabs(_solver->error() - old_error);
       converged = diff < _threshold;

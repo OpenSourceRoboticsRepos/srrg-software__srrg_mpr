@@ -150,10 +150,10 @@ void PDPSolver::computeCvImages(Target target,
     }
   }
 
-  auto blur_size = cv::Size(3, 3);
-  cv::blur(*grey_image, *grey_image, blur_size);
-  cv::blur(*grey_image, *grey_image, blur_size);
-  cv::blur(*grey_image, *grey_image, blur_size);
+  // auto blur_size = cv::Size(3, 3);
+  // cv::blur(*grey_image, *grey_image, blur_size);
+  // cv::blur(*grey_image, *grey_image, blur_size);
+  // cv::blur(*grey_image, *grey_image, blur_size);
   showImages(target);
 }
 

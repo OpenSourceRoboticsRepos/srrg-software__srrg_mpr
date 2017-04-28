@@ -1,0 +1,8 @@
+camera: "Kinect640x480"
+
+threshold: 0
+
+levels:
+ - { scale: 16, iterations: 10 }
+ - { scale: 8, iterations: 40 }
+ - { scale: 4, iterations: 20 }
