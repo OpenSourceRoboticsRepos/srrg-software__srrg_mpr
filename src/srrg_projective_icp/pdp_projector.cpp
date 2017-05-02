@@ -40,6 +40,17 @@ PDPProjector::UniquePtr PDPProjector::makeProjector(Config::Camera config) {
       rows = 480;
       break;
     }
+    case Config::Camera::ICL640x480: {
+      // clang-format off
+      camera_matrix <<
+          481.2, 0, 319.5,
+          0, 481.0, 239.5,
+          0, 0, 1;
+      // clang-format on
+      cols = 640;
+      rows = 480;
+      break;
+    }
     case Config::Camera::Kinect640x480: {
       // clang-format off
       camera_matrix <<

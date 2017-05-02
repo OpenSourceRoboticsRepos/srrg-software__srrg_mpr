@@ -1,4 +1,4 @@
-camera: "Kinect640x480"
+camera: "ICL640x480"
 
 threshold: 0
 

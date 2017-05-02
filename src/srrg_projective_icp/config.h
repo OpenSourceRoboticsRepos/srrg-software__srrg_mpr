@@ -7,7 +7,7 @@ namespace srrg_projective_icp {
 
 class Config {
  public:
-  enum class Camera { NONE, Xtion320x240, Xtion640x480, Kinect640x480, Kinect160x120};
+  enum class Camera { NONE, Xtion320x240, Xtion640x480, Kinect640x480, Kinect160x120, ICL640x480};
 
   static Camera FromString(const std::string& str_config);
 
