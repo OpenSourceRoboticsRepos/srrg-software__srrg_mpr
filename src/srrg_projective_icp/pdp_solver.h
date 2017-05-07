@@ -1,6 +1,6 @@
 #pragma once
 
-#include <srrg_core_map/cloud.h>
+#include <srrg_types/cloud.h>
 #include <srrg_nicp/base_solver.h>
 
 #include "srrg_projective_icp/pdp_defs.h"
@@ -9,7 +9,7 @@
 namespace srrg_projective_icp {
 
 class PDPSolver : public srrg_nicp::BaseSolver {
-  using Cloud = srrg_core_map::Cloud;
+  using Cloud = srrg_core::Cloud;
 
   enum class Target { MOVING, STATIC };
 

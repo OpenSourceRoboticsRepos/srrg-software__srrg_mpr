@@ -1,9 +1,9 @@
 
 #include <assert.h>
 #include <qapplication.h>
-#include <srrg_core_map/cloud.h>
+#include <srrg_types/cloud.h>
 #include <srrg_core_map/pinhole_camera_info.h>
-#include <srrg_core_map_viewers/cloud_viewer.h>
+#include <srrg_core_viewers/cloud_viewer.h>
 #include <srrg_nicp/pinhole_projector.h>
 
 #include <yaml-cpp/yaml.h>
@@ -19,7 +19,7 @@
 using namespace std;
 using namespace srrg_projective_icp;
 using namespace srrg_nicp;
-using namespace srrg_core_map;
+using namespace srrg_core;
 using srrg_nicp::BaseAligner;
 
 int main(int argc, char** argv) {

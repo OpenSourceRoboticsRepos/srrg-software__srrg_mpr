@@ -6,7 +6,7 @@
 #include "srrg_projective_icp/utils.h"
 
 #include "opencv2/imgproc/imgproc.hpp"
-#include <srrg_core_map/cloud.h>
+#include <srrg_types/cloud.h>
 #include <srrg_core_map/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 

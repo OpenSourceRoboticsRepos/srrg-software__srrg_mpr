@@ -8,7 +8,7 @@
 namespace srrg_projective_icp {
 
 using srrg_nicp::ProjectiveAligner;
-using srrg_core_map::Cloud;
+using srrg_core::Cloud;
 using srrg_nicp::shrinkDepth;
 
 PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
@@ -37,11 +37,11 @@ void PDPAligner::setStaticImages(const RawDepthImage& static_depth,
   _projector->unproject(_static_cloud, static_depth, static_color);
 }
 
-void PDPAligner::setCurrentModel(const srrg_core_map::Cloud* cloud) {
+void PDPAligner::setCurrentModel(const srrg_core::Cloud* cloud) {
   _moving_cloud = *cloud;
 }
 
-void PDPAligner::setReferenceModel(const srrg_core_map::Cloud* cloud) {
+void PDPAligner::setReferenceModel(const srrg_core::Cloud* cloud) {
   _static_cloud = *cloud;
 }
 

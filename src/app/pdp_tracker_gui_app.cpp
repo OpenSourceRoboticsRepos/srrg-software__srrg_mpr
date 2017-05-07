@@ -36,7 +36,7 @@ using namespace std;
 using namespace TCLAP;
 using namespace srrg_core;
 
-using srrg_core_map::Cloud;
+using srrg_core::Cloud;
 
 using srrg_nicp::ProjectiveAligner;
 using srrg_nicp::BaseAligner;
@@ -143,7 +143,7 @@ public:
     if (good_ones.size()) {
       cerr << "checking candidate " << count << endl;
       Cloud current_model(_tracker->currentModel());
-      voxelize(current_model, 0.025);
+      current_model.voxelize(0.025);
       aligner->setReferenceModel(&current_model);
       for (CloudAndPose* cwp:good_ones) {
 	aligner->setCurrentModel(cwp->cloud);
@@ -203,7 +203,7 @@ public:
 
   void saveNewCloud(CloudAndPose* cwp){
     Cloud saved_cloud=*cwp->cloud;
-    voxelize(saved_cloud, 0.025);
+    saved_cloud.voxelize(0.025);
     saved_cloud.transformInPlace(_tracker->globalT());
     char buf[1024];
     sprintf(buf, "anchor-%03d.cloud", count);
