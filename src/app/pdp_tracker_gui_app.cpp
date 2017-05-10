@@ -12,7 +12,7 @@
 #include <srrg_nicp_tracker_viewers/tracker_viewer.h>
 #include <srrg_system_utils/system_utils.h>
 #include <srrg_txt_io/message_reader.h>
-#include <srrg_txt_io/message_seq_synchronizer.h>
+#include <srrg_txt_io/message_timestamp_synchronizer.h>
 #include <srrg_txt_io/message_writer.h>
 #include <srrg_txt_io/pinhole_image_message.h>
 #include <srrg_txt_io/spherical_image_message.h>
@@ -333,7 +333,7 @@ int main(int argc, char** argv) {
   float damping = damping_arg.getValue();
   bool cam_only = cam_only_arg.getValue();
 
-  std::vector<MessageSeqSynchronizer> synchronizers(depth_topics.size());
+  std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
   if (rgb_topics.size() > 0) {
     for (size_t i = 0; i < depth_topics.size(); i++) {
       std::vector<string> depth_plus_rgb_topic;
