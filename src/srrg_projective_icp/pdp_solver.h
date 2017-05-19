@@ -8,6 +8,16 @@
 
 namespace srrg_projective_icp {
 
+  
+typedef Eigen::Matrix<float, 3, 6> Matrix3_6f;
+typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
+typedef Eigen::Matrix<float, 2, 3> Matrix2_3f;
+typedef Eigen::Matrix<float, 5, 2> Matrix5_2f;
+typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
+typedef Eigen::Matrix<float, 6, 1> Vector6f;
+typedef Eigen::Matrix<float, 5, 1> Vector5f;
+
+
 class PDPSolver : public srrg_nicp::BaseSolver {
   using Cloud = srrg_core::Cloud;
 
@@ -17,9 +27,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   //! ctor
-  explicit PDPSolver(const PDPProjector::ConstPtr projector,
-                     bool show_images = false);
+  explicit PDPSolver(bool show_images = false);
 
+  void setProjector(const PDPProjector* projector);
+  
   void setMovingModel(const Cloud *cloud) override;
   void setStaticModel(const Cloud *cloud) override;
 
@@ -47,6 +58,20 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   inline IntImage &ref_indices() { return _moving_indices; }
   inline IntImage &curr_indices() { return _static_indices; }
 
+  
+  //! computes the interpolated prediction and derivatives
+  //! in the "fixed" image
+  //! at the evaluation coordinated image_point
+  //! @param prediction: the prediction (intensity, depth, normal)'
+  //! @param derivatives: the 5x2 derivative matrix of the error 
+  //! @param image_point: u,v coordinates of point in image 
+  void fetchPredictionAndDerivatives(Vector5f& prediction,
+				     Matrix5_2f& derivatives,
+				     const Eigen::Vector2f image_point);
+
+  bool errorAndJacobian(Vector5f& error,
+			Matrix5_6f& jacobian,
+			const srrg_core::RichPoint& full_point);
  protected:
   using EigenNormalMat =
       Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
@@ -57,6 +82,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   void linearize();
 
+  void rectum();
+  
   void computeStaticSobels();
 
   void computeCvImages(Target target,
@@ -69,7 +96,7 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   EigenNormalMat CvToEigen(const Float3Image &input) const;
 
-  PDPProjector::ConstPtr _projector_ptr = nullptr;
+  const PDPProjector* _projector_ptr;
 
   bool _sobels_computed = false;
   float _kernel_thereshold = 1000.0f;  //< threshold for the kernel
@@ -107,5 +134,17 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   bool _show_images = true;
   bool _converge_faster = true;
+
+  // 19/05/17 tests (from Rome)
+  Cloud sparse_current_model;
+  srrg_core::Float5Image _static_full;
+
+  srrg_core::Float5Image
+    _static_full_derivative_u,
+    _static_full_derivative_v;
+
+  float _min_depth, _max_depth;
+  float _rows, _cols;
+  Eigen::Matrix3f _K; //<camera matrix
 };
 }
