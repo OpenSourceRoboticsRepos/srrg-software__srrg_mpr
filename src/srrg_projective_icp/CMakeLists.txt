@@ -1,6 +1,5 @@
 add_library(projective_icp SHARED
   pdp_solver.cpp
-  points_utils.cpp
   pdp_aligner.cpp
   pdp_tracker.cpp
   pdp_projector.cpp
