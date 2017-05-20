@@ -17,7 +17,7 @@ namespace srrg_projective_icp {
     : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
     _solver = new PDPSolver(show_solver_images);
-    _solver->setMaxError(.0001);
+    _solver->setMaxError(.1);
     _solver->setDamping(100);
     _iterations = 100;
 
@@ -79,6 +79,7 @@ namespace srrg_projective_icp {
     callTriggers(BaseAligner::Initialized);
 
 
+    std::cerr << "parameters: " << _level_parameters.size() << std::endl;
   
     // generate cloud pyramids
     Cloud* static_clouds[_level_parameters.size()];
@@ -98,11 +99,14 @@ namespace srrg_projective_icp {
       _projector->project(zbuffer, indices,
 			  Eigen::Isometry3f::Identity(), moving_pruned_cloud);
       shrinkOnIndices(moving_pruned_cloud, indices);
-
       _projector->project(zbuffer, indices,
 			  Eigen::Isometry3f::Identity(), static_pruned_cloud);
       shrinkOnIndices(static_pruned_cloud, indices);
 
+      std::cerr << "level: " << level_idx
+		<< "static_pts:" <<  static_pruned_cloud.size()
+		<< "moving_pts:" <<  moving_pruned_cloud.size() << std:: endl;
+      
       static_clouds[level_idx] = new Cloud(static_pruned_cloud);
       moving_clouds[level_idx] = new Cloud(moving_pruned_cloud);
       _projector->popState();

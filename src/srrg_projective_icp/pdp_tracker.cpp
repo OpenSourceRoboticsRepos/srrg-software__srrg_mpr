@@ -21,7 +21,6 @@ PDPTracker::PDPTracker(PDPAligner::Ptr aligner_ptr,
 PDPTracker::UniquePtr PDPTracker::makeTracker(Config::Camera config) {
   PDPProjector::Ptr projector_ptr = PDPProjector::makeProjector(config);
   auto aligner_ptr = PDPAligner::Ptr(new PDPAligner(projector_ptr));
-  aligner_ptr->addLevelParam(ProjectiveAligner::LevelParameters(16, 20));
   aligner_ptr->addLevelParam(ProjectiveAligner::LevelParameters(8, 20));
   aligner_ptr->addLevelParam(ProjectiveAligner::LevelParameters(4, 20));
   aligner_ptr->addLevelParam(ProjectiveAligner::LevelParameters(2, 20));

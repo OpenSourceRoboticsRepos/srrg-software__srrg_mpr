@@ -28,6 +28,7 @@ class PDPViewer : public srrg_core_viewers::CloudViewer {
             const RGBImage& static_color,
             bool show_images = false)
       : _aligner(projector_ptr, show_images) {
+    using namespace srrg_nicp;
     _motion.setIdentity();
     _dt = 0.005;
     _dr = 0.005;
@@ -39,6 +40,8 @@ class PDPViewer : public srrg_core_viewers::CloudViewer {
     _projector->unproject(*_static_cloud_ptr, static_depth, static_color);
     this->addCloud(_moved_cloud_ptr.get());
     this->addCloud(_static_cloud_ptr.get());
+    _aligner.addLevelParam(ProjectiveAligner::LevelParameters(2, 1));
+  
     _aligner.setMovingImages(moved_depth, moved_color);
     _aligner.setStaticImages(static_depth, static_color);
     fprintf(stderr, "Created viewer\n");
@@ -52,7 +55,6 @@ class PDPViewer : public srrg_core_viewers::CloudViewer {
     _aligner.align(dt);
     fprintf(stderr, "aligner took %lu ms\n",
             timer.measure(Timer::Units::Milli));
-    std::cerr << "T: \n" << _aligner.T().matrix() << std::endl;
     _clouds[_moved_cloud_ptr.get()] =
         _clouds[_static_cloud_ptr.get()] * _aligner.T();
     updateGL();

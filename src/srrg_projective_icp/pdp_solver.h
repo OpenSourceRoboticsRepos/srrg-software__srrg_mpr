@@ -62,11 +62,11 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! computes the interpolated prediction and derivatives
   //! in the "fixed" image
   //! at the evaluation coordinated image_point
-  //! @param prediction: the prediction (intensity, depth, normal)'
+  //! @param measurement: the prediction (intensity, depth, normal)'
   //! @param derivatives: the 5x2 derivative matrix of the error 
   //! @param image_point: u,v coordinates of point in image 
-  void fetchPredictionAndDerivatives(Vector5f& prediction,
-				     Matrix5_2f& derivatives,
+  void fetchMeasurementAndDerivatives(Vector5f& measurement,
+				      Matrix5_2f& derivatives,
 				     const Eigen::Vector2f image_point);
 
   bool errorAndJacobian(Vector5f& error,
@@ -143,8 +143,8 @@ class PDPSolver : public srrg_nicp::BaseSolver {
     _static_full_derivative_u,
     _static_full_derivative_v;
 
+  int _num_outliers;
   float _min_depth, _max_depth;
   float _rows, _cols;
-  Eigen::Matrix3f _K; //<camera matrix
 };
 }
