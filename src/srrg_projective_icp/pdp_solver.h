@@ -50,6 +50,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! threshold)
   const int numInliers() const { return _num_inliers; }
 
+  //! number of inliers (an inlier is a point whose error is below kernel
+  //! threshold)
+  const int numOutliers() const { return _num_outliers; }
+
   void oneRound(bool keep_outliers = false) override;
 
   inline FloatImage &ref_depth() { return _moving_depth; }

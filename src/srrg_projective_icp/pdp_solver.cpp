@@ -483,7 +483,7 @@ namespace srrg_projective_icp {
     prediction[4]=predicted_normal[2];
 
     // HACKME GENTLY
-    if (fabs(prediction[1]-measurement[1])>0.1)
+    if (fabs(prediction[1]-measurement[1])>0.2)
       return false;
 
     //cerr << "prediction" << prediction.transpose() << endl;
@@ -512,11 +512,13 @@ namespace srrg_projective_icp {
 
   void PDPSolver::oneRound(bool keep_outliers) {
     updateProjections(Target::MOVING);
-    linearize();
-    //rectum();
+    //linearize();
+    rectum();
 
-    if (_num_inliers<10)
+    if (_num_inliers<10) {
+      _T.setIdentity();
       return;
+    }
     
     _H += Matrix6f::Identity() * _damping;
 

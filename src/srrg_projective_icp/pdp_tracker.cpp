@@ -16,7 +16,9 @@ PDPTracker::PDPTracker(PDPAligner::Ptr aligner_ptr,
                        PDPProjector::Ptr projector_ptr)
     : srrg_nicp_tracker::Tracker(aligner_ptr.get(), projector_ptr.get()),
       _aligner_ptr(aligner_ptr),
-      _projector_ptr(projector_ptr) {}
+      _projector_ptr(projector_ptr) {
+  _last_camera=0;
+}
 
 PDPTracker::UniquePtr PDPTracker::makeTracker(Config::Camera config) {
   PDPProjector::Ptr projector_ptr = PDPProjector::makeProjector(config);
