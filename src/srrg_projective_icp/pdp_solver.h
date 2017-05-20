@@ -21,16 +21,14 @@ typedef Eigen::Matrix<float, 5, 1> Vector5f;
 class PDPSolver : public srrg_nicp::BaseSolver {
   using Cloud = srrg_core::Cloud;
 
-  enum class Target { MOVING, STATIC };
-
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-
+  enum class Target {MOVING=0x1, STATIC=0x2};
+  
   //! ctor
   explicit PDPSolver(bool show_images = false);
 
   void setProjector(const PDPProjector* projector);
-  
   void setMovingModel(const Cloud *cloud) override;
   void setStaticModel(const Cloud *cloud) override;
 
@@ -63,7 +61,11 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   inline IntImage &curr_indices() { return _static_indices; }
 
   
-  //! computes the interpolated prediction and derivatives
+ protected:
+  using EigenNormalMat =
+      Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
+
+    //! computes the interpolated prediction and derivatives
   //! in the "fixed" image
   //! at the evaluation coordinated image_point
   //! @param measurement: the prediction (intensity, depth, normal)'
@@ -76,17 +78,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   bool errorAndJacobian(Vector5f& error,
 			Matrix5_6f& jacobian,
 			const srrg_core::RichPoint& full_point);
- protected:
-  using EigenNormalMat =
-      Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
 
   void updateProjections(Target which_cloud);
 
-  bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
-
   void linearize();
-
-  void rectum();
   
   void computeStaticSobels();
 
@@ -131,9 +126,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   Float3Image _normal_sobel_u;
   Float3Image _normal_sobel_v;
 
-  float _chi_inliers = 0.0f;
-  float _chi_outliers = 0.0f;
-
+  float _chi_inliers;
+  float _chi_outliers;
+  UnsignedCharImage _mask;
+  float _depth_derivative_threshold;
   Eigen::Matrix3f _camera_matrix = Eigen::Matrix3f::Zero();
 
   bool _show_images = true;
