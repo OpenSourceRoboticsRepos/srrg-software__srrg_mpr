@@ -182,6 +182,43 @@ namespace srrg_projective_icp {
     showImages(target);
   }
 
+  bool PDPSolver:: getSubpixel(Vec5f& value,
+			       const Float5Image& img,
+			       const Eigen::Vector2f& image_point) const {
+ 
+    int x = (int)image_point.x();
+    int y = (int)image_point.y();
+
+    int x0 = cv::borderInterpolate(x,   img.cols, cv::BORDER_REFLECT_101);
+    int x1 = cv::borderInterpolate(x+1, img.cols, cv::BORDER_REFLECT_101);
+    int y0 = cv::borderInterpolate(y,   img.rows, cv::BORDER_REFLECT_101);
+    int y1 = cv::borderInterpolate(y+1, img.rows, cv::BORDER_REFLECT_101);
+
+    float dx = image_point.x() - (float)x;
+    float dy = image_point.y() - (float)y;
+    
+
+    if (_mask.at<unsigned char>(x0,y0))
+      return false;
+    if (_mask.at<unsigned char>(x0,y1))
+      return false;
+    if (_mask.at<unsigned char>(x1,y0))
+      return false;
+    if (_mask.at<unsigned char>(x1,y1))
+      return false;
+
+    const Vec5f& v00=img.at<Vec5f>(y0,x0);
+    const Vec5f& v01=img.at<Vec5f>(y0,x1);
+    const Vec5f& v10=img.at<Vec5f>(y1,x0);
+    const Vec5f& v11=img.at<Vec5f>(y1,x1);
+
+    value=
+      ( v00*(1.f-dx) + v01 * dx) * (1.f -dy) +
+      ( v10*(1.f-dy) + v11 * dx) *  dy;
+    return true;
+}
+
+  
   void PDPSolver::showImages(Target target) const {
     if (!_show_images) { return; }
     const cv::Mat* grey_image = 0;
@@ -398,17 +435,31 @@ namespace srrg_projective_icp {
     _error = _chi_inliers;
   }
 
-  void PDPSolver::fetchMeasurementAndDerivatives(Vector5f& measurement,
+  bool PDPSolver::fetchMeasurementAndDerivatives(Vector5f& measurement,
 						Matrix5_2f& J_img,
-						const Eigen::Vector2f image_point) {
+						const Eigen::Vector2f& image_point) const  {
     using namespace srrg_core;
     
+    /*
     int row=std::round(image_point.y());
     int col=std::round(image_point.x());
     const Vec5f& dx = _static_full_derivative_u.at<Vec5f>(row,col);
     const Vec5f& dy = _static_full_derivative_v.at<Vec5f>(row,col);
     const Vec5f& val= _static_full.at<Vec5f>(row,col);
+    */
+    Vec5f val;
+    if (! getSubpixel(val, _static_full, image_point))
+      return false;
 
+    Vec5f dx;
+    if (! getSubpixel(dx, _static_full_derivative_u, image_point))
+      return false;
+
+    Vec5f dy;
+    if (! getSubpixel(dy, _static_full_derivative_v, image_point))
+      return false;
+	
+    
     measurement <<
       val[0], val[1], val[2], val[3], val[4];
     J_img <<
@@ -417,7 +468,8 @@ namespace srrg_projective_icp {
       -dx[2], -dy[2],
       -dx[3], -dy[3],
       -dx[4], -dy[4];
-
+    
+    return true;
   }
   
 
@@ -507,9 +559,10 @@ namespace srrg_projective_icp {
     // fetch the image derivatives
     Matrix5_2f image_derivatives;
     Vector5f   measurement;
-    fetchMeasurementAndDerivatives(measurement,
-				   image_derivatives,
-				   image_point);
+    if (! fetchMeasurementAndDerivatives(measurement,
+					 image_derivatives,
+					 image_point))
+      return false;
     
     // subtract the projected value from fetched value to get error
     //cerr << "reference" << error.transpose() << endl;
@@ -550,12 +603,13 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::oneRound(bool keep_outliers) {
-    updateProjections(Target::MOVING);
-    linearize();
+    //updateProjections(Target::MOVING);
+    //linearize();
 
-    //rectum();
-
-    if (_num_inliers<10) {
+    rectum();
+    int min_num_inliers=10;
+    
+    if (_num_inliers<min_num_inliers) {
       _T.setIdentity();
       return;
     }

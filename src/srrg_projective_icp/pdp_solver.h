@@ -8,7 +8,7 @@
 
 namespace srrg_projective_icp {
 
-  
+
 typedef Eigen::Matrix<float, 3, 6> Matrix3_6f;
 typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
 typedef Eigen::Matrix<float, 2, 3> Matrix2_3f;
@@ -69,9 +69,10 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   //! @param measurement: the prediction (intensity, depth, normal)'
   //! @param derivatives: the 5x2 derivative matrix of the error 
   //! @param image_point: u,v coordinates of point in image 
-  void fetchMeasurementAndDerivatives(Vector5f& measurement,
+  //! @returns true on success 
+  bool fetchMeasurementAndDerivatives(Vector5f& measurement,
 				      Matrix5_2f& derivatives,
-				     const Eigen::Vector2f image_point);
+				      const Eigen::Vector2f& image_point) const;
 
   bool errorAndJacobian(Vector5f& error,
 			Matrix5_6f& jacobian,
@@ -80,6 +81,11 @@ class PDPSolver : public srrg_nicp::BaseSolver {
   using EigenNormalMat =
       Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
 
+  // bilinear interpolation
+  bool getSubpixel(srrg_core::Vec5f& value,
+		   const srrg_core::Float5Image& img,
+		   const Eigen::Vector2f& image_point) const;
+    
   void updateProjections(Target which_cloud);
 
   bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);

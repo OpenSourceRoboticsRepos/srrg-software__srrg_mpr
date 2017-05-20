@@ -17,8 +17,8 @@ namespace srrg_projective_icp {
     : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
     _solver = new PDPSolver(show_solver_images);
-    _solver->setMaxError(.001);
-    _solver->setDamping(10);
+    _solver->setMaxError(.01);
+    _solver->setDamping(100);
     _iterations = 100;
 
     _level_parameters.clear();
@@ -134,7 +134,7 @@ namespace srrg_projective_icp {
       float old_error = 1e8f;
       float diff = 1e8f;
       bool converged = false;
-      while (iteration < level_param.iterations/* &&!converged*/) {
+      while (iteration < level_param.iterations &&!converged ) {
 	iteration++;
 	diff = fabs(_solver->error() - old_error);
 	converged = diff < _threshold;
