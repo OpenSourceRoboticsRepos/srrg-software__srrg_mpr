@@ -4,10 +4,13 @@
 #include <iostream>
 #include <opencv2/core/eigen.hpp>
 #include <vector>
+#include <iostream>
 
 namespace srrg_projective_icp {
   using namespace srrg_core_map;
-
+  using namespace srrg_core;
+  using namespace std; // evaffanculo
+  
   PDPSolver::PDPSolver(bool show_images)
     : _show_images(show_images) {
     _projector_ptr=0;
@@ -19,12 +22,10 @@ namespace srrg_projective_icp {
     _rows=_projector_ptr->imageRows();
     _min_depth=_projector_ptr->minDistance();
     _max_depth=_projector_ptr->maxDistance();
-    _depth_derivative_threshold=0.2;
     _camera_matrix=_projector_ptr->K();
   }
   
   void PDPSolver::updateProjections(Target which_cloud) {
-    using namespace srrg_core;
     switch (which_cloud) {
     case Target::STATIC:
       if (!this->staticModel()) throw std::runtime_error("no static model");
@@ -44,15 +45,14 @@ namespace srrg_projective_icp {
 	srrg_core::Vec5f* datum_ptr=_static_full.ptr<srrg_core::Vec5f>(r);
 	unsigned char* mask_ptr=_mask.ptr<unsigned char>(r);
 	int* indices_ptr=_static_indices.ptr<int>(r);
-	const Vec5f& datum=*datum_ptr;
-	const int index=*indices_ptr;
 	for (int c=0; c<_static_full.cols; ++c,  ++datum_ptr, ++mask_ptr, ++indices_ptr) {
-	  
+	  const Vec5f& datum=*datum_ptr;
+	  const int index=*indices_ptr;
 	  if(datum[1] > _max_depth || index<0 )
 	    *mask_ptr=1;
 	}
       }
-	
+
       //      computeCvImages(Target::STATIC, _static_indices, *_reference);
       computeStaticSobels();
 
@@ -68,9 +68,9 @@ namespace srrg_projective_icp {
                               *_current);
 
       _moving_depth.setTo(0.0f, _moving_depth > 1e8f);
-      //computeCvImages(Target::MOVING, _moving_indices, *_current);
+      computeCvImages(Target::MOVING, _moving_indices, *_current);
 
-      //showProjectionDifference();
+      showProjectionDifference();
       break;
     }
   }
@@ -112,13 +112,13 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::computeStaticSobels() {
-    using namespace srrg_core;
+
     cv::Sobel(_static_full, _static_full_derivative_u, CV_32F, 1, 0, 3, 1, 0,
 	      cv::BORDER_DEFAULT);
     cv::Sobel(_static_full, _static_full_derivative_v, CV_32F, 0, 1, 3, 1, 0,
 	      cv::BORDER_DEFAULT);
-    float depth_derivative_threshold=0.1;
-    
+
+    float depth_derivative_threshold=.1;
     // here we need to clear all the entries of sobel
     // where the gradient in depth is too high
     for (int r=0; r<_static_full.rows; ++r){
@@ -205,8 +205,155 @@ namespace srrg_projective_icp {
     cv::imshow(prefix + "normal_image", *normal_image);
   }
 
+  bool PDPSolver::errorAndJacobian(Vector5f& error,
+				   Matrix5_6f& jacobian,
+				   int u,
+				   int v) {
+    using namespace srrg_core;
+  
+    int idx = _moving_indices.at<int>(u, v);
+    int static_idx = _static_indices.at<int>(u, v);
+    if (idx < 0 || static_idx < 0) { return false; }
+
+    const Vec5f& static_data = _static_full.at<Vec5f>(u,v);
+    const float& static_intensity = static_data[0];
+    const float& static_depth = static_data[1];
+    if (static_depth>1e8)
+      return false;
+  
+    const Eigen::Vector3f static_normal(static_data[2],
+					static_data[3],
+					static_data[4]);
+
+  
+    float moving_color = _moving_gray_image.at<float>(u, v);
+    //  float static_color = _static_gray_image.at<float>(u, v);
+
+    /// normal error
+    cv::Vec3f moving_cv_normal = _moving_cv_normals.at<cv::Vec3f>(u, v);
+    Eigen::Vector3f moving_normal = Eigen::Vector3f(
+						    moving_cv_normal[0], moving_cv_normal[1], moving_cv_normal[2]);
+
+    // /// retrieve sobel terms for J_img
+    // float d_sobel_u = _d_sobel_u.at<float>(u, v);
+    // float d_sobel_v = _d_sobel_v.at<float>(u, v);
+    // float color_sobel_u = _color_sobel_u.at<float>(u, v);
+    // float color_sobel_v = _color_sobel_v.at<float>(u, v);
+
+    /// ****** Computing errors *****
+    /// depth error
+    float depth_error =
+      _moving_depth.at<float>(u, v) - static_depth;
+    if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
+    error(0) = depth_error;
+
+    /// color error
+    error(1) = moving_color - static_intensity;
+
+    /// normal error
+    Eigen::Vector3f normal_error = moving_normal - static_normal;
+    error.tail(3) = normal_error;
+
+    Eigen::Vector3f predicted_point = _T * _current->at(idx).point();
+
+    /// ****** Computing Jone *****
+
+    // projection
+    Eigen::Vector3f phom = _camera_matrix * predicted_point;
+    float iz = 1. / phom.z();
+    float iz2 = iz * iz;
+
+    // Faster way
+    Eigen::Matrix3f Jprojection;
+    Jprojection << iz, 0, -phom.x() * iz2, 0, iz, -phom.y() * iz2, 0, 0, 1;
+    Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
+
+    Matrix6f Jone;
+    Jone.setZero();
+
+    Jone.block<3, 3>(0, 0) = JpK;
+    Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
+    Jone.block<3, 3>(3, 3) = skew(-moving_normal);
+
+    /// ****** Computing Jimg *****
+
+    const Vec5f& du = _static_full_derivative_u.at<Vec5f>(u,v);
+    const Vec5f& dv = _static_full_derivative_v.at<Vec5f>(u,v);
+  
+    Eigen::Matrix<float, 5, 2> J_img;
+    J_img <<
+      -du[1], -dv[1],
+      -du[0], -dv[0],
+      -du[2], -dv[2],
+      -du[3], -dv[3],
+      -du[4], -dv[4];
+    
+  
+    // J_img.setZero();
+    // J_img(0, 0) = -d_sobel_u;
+    // J_img(1, 0) = -color_sobel_u;
+    // J_img.block<3, 1>(2, 0) = -_static_normal_sobel_u(u, v);
+    // J_img(0, 1) = -d_sobel_v;
+    // J_img(1, 1) = -color_sobel_v;
+    // J_img.block<3, 1>(2, 1) = -_static_normal_sobel_v(u, v);
+
+    /// ****** Computing jacobian *****
+
+    jacobian = J_img * Jone.block<2, 6>(0, 0);
+    jacobian.row(0) += Jone.row(0);
+    jacobian.block<3,6>(2,0)+=Jone.block<3,6>(3, 0);
+
+    return true;
+  }
 
   void PDPSolver::linearize() {
+    _H.setZero();
+    _b.setZero();
+    _num_inliers = 0;
+    _num_outliers = 0;
+    _chi_inliers = 0;
+    _chi_outliers = 0;
+    _error = 0;
+    Matrix5f omega;
+    omega.setIdentity();
+    omega(0, 0) = 1;               // depth
+    omega(1, 1) = 1;               // intensity
+    omega.block<3, 3>(2, 2) *= 1;  // normal
+
+    const float max_error = 2;
+    float lambda = 1;
+    Vector5f e;
+    Matrix5_6f J;
+    int call_count=0;
+    for (int r = 0; r < _static_full.rows; ++r) {
+      for (int c = 0; c < _static_full.cols; ++c) {
+	e.setZero();
+	J.setZero();
+
+	if (!errorAndJacobian(e, J, r, c)) { continue; }
+
+	float chi = e.dot(e);
+
+	if(chi > max_error) {
+      	  lambda = sqrt(max_error/chi);
+	  _chi_outliers += chi;
+	  _num_outliers++;
+	} else {
+	  _chi_inliers += chi;
+	  _num_inliers++;
+	}
+      
+	_error += chi;
+	_chi_inliers += chi;
+	_H += J.transpose() * omega * J * lambda;
+	_b += J.transpose() * omega * e * lambda;
+      }
+    }
+    //std::cerr << "chi: " << _error << " num_ inliers: " << _num_inliers << std::endl;
+    _error = _chi_inliers;
+  }
+
+  void PDPSolver::rectum() {
     _H.setZero();
     _b.setZero();
     _num_inliers = 0;
@@ -298,24 +445,26 @@ namespace srrg_projective_icp {
     const int u=std::round(row);
     const int v=std::round(col);
 
+    
     // if outside the image, do nothing
-    if (u<0 || u>=_rows,
+    if (u<0 || u>=_rows ||
 	v<0 || v>=_cols)
       return false;
 
       
     // check if the point in the static image is valid
+
     if (_mask.at<unsigned  char>(u,v))
       return false;
-
+      
+ 
     // compute the rotational part of the pose jacobian, the translation is the identity
     const Eigen::Matrix3f J_pose_R=skew(-robot_point);    
     
     // extract values from hom for readability
     const float iz2=iz*iz;
 
-    /*    
-	  // enable this when confident
+    	  // enable this when confident
     // extract the valiues from camera matrix
     const float& fx=_camera_matrix(0,0);
     const float& fy=_camera_matrix(1,1);
@@ -330,24 +479,30 @@ namespace srrg_projective_icp {
     // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
     J_proj(0,0) = J_proj(0,3) = fx*iz;
     J_proj(1,1) = J_proj(1,4) = fy*iz;
-    J_proj(0,2) = J_proj(0,5) = cx-camera_point.x()*iz2;
-    J_proj(1,2) = J_proj(1,5) = cy-camera_point.y()*iz2;
+    J_proj(0,2) = J_proj(0,5) = cx*iz-camera_point.x()*iz2;
+    J_proj(1,2) = J_proj(1,5) = cy*iz-camera_point.y()*iz2;
 
     // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
-    J_proj.block<2,3>(0,0) *= J_pose_R;
- 
-   */
-    
+    J_proj.block<2,3>(0,3) *= J_pose_R;
+    /*
+       
     Matrix2_3f Jpi;
     Jpi <<
       iz, 0, -camera_point.x()*iz2,
       0, iz, -camera_point.y()*iz2;
 
+    
+
     Matrix3_6f J_transform;
     J_transform.block<3,3>(0,0).setIdentity();
     J_transform.block<3,3>(0,3)=J_pose_R;
 
-    Matrix2_6f J_proj = Jpi*_camera_matrix*J_transform;
+    Matrix2_6f J_proj2 = Jpi*_camera_matrix*J_transform;
+
+    cerr << "XXX" << endl;
+    cerr << Jpi*_camera_matrix << endl;
+    cerr << J_proj2 << endl << J_proj << endl;
+    */
  
     // fetch the image derivatives
     Matrix5_2f image_derivatives;
@@ -366,9 +521,9 @@ namespace srrg_projective_icp {
     prediction[4]=predicted_normal[2];
 
     // HACKME GENTLY
-    if (fabs(prediction[1]-measurement[1])>0.2)
-      return false;
-
+    if (fabs(prediction[1]-measurement[1])>1)
+      prediction[1]=measurement[1]=0;
+    
     //cerr << "prediction" << prediction.transpose() << endl;
     //cerr << "normal" << predicted_normal.transpose() << endl;
 
@@ -385,7 +540,8 @@ namespace srrg_projective_icp {
       jacobian.block<1,3>(1,3)-=J_pose_R.row(2);
       jacobian(1,2)-=1;
     */
-    jacobian.row(1)+=J_transform.row(2);
+    jacobian.block<1,3>(1,3)+=J_pose_R.row(2);
+    jacobian(1,2)+=1;
     
     
     // J_normal/dPert -= -skew(predicted normal)
@@ -394,7 +550,10 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::oneRound(bool keep_outliers) {
+    updateProjections(Target::MOVING);
     linearize();
+
+    //rectum();
 
     if (_num_inliers<10) {
       _T.setIdentity();

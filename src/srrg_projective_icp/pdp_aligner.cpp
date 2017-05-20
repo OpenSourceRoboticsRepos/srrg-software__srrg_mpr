@@ -17,8 +17,8 @@ namespace srrg_projective_icp {
     : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
     _solver = new PDPSolver(show_solver_images);
-    _solver->setMaxError(.1);
-    _solver->setDamping(100);
+    _solver->setMaxError(.001);
+    _solver->setDamping(10);
     _iterations = 100;
 
     _level_parameters.clear();
