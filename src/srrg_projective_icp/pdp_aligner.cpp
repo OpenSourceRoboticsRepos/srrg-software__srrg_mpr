@@ -17,7 +17,7 @@ namespace srrg_projective_icp {
     : ProjectiveAligner(pdp_projector_ptr.get()),
       _projector_shared_ptr(pdp_projector_ptr) {
     _solver = new PDPSolver(show_solver_images);
-    _solver->setMaxError(.01);
+    _solver->setMaxError(.001);
     _solver->setDamping(100);
     _iterations = 100;
 
@@ -87,6 +87,8 @@ namespace srrg_projective_icp {
   
     Cloud static_pruned_cloud = _static_cloud;
     Cloud moving_pruned_cloud = _moving_cloud;
+    PDPSolver* pdp_solver=reinterpret_cast<PDPSolver*>(_solver);
+    
     for (int level_idx=_level_parameters.size()-1; level_idx>=0; --level_idx) {
       const LevelParameters& level_param = _level_parameters[level_idx];
       _projector->pushState();
@@ -99,6 +101,12 @@ namespace srrg_projective_icp {
       _projector->project(zbuffer, indices,
 			  Eigen::Isometry3f::Identity(), moving_pruned_cloud);
       shrinkOnIndices(moving_pruned_cloud, indices);
+      _projector->popState();
+
+      _projector->pushState(); // we double the resolution of the pyramid for static images
+      camera_scaling = 1;//2. / level_param.scale;
+      _projector->setImageSize(camera_scaling * rows, camera_scaling * cols);
+      _projector->scaleCamera(camera_scaling);
       _projector->project(zbuffer, indices,
 			  Eigen::Isometry3f::Identity(), static_pruned_cloud);
       shrinkOnIndices(static_pruned_cloud, indices);
@@ -112,7 +120,9 @@ namespace srrg_projective_icp {
       _projector->popState();
     }
     double alignment_time=srrg_core::getTime();
-  
+    double solver_total_time=0;
+    double solver_total_math_time=0;
+    double solver_total_fetch_time=0;
     for (int level_idx=0; level_idx<_level_parameters.size(); ++level_idx) {
       const LevelParameters& level_param = _level_parameters[level_idx];
       Cloud static_pruned_cloud = _static_cloud;
@@ -125,7 +135,6 @@ namespace srrg_projective_icp {
       Cloud* static_pruned_cloud_ptr=static_clouds[level_idx];
       Cloud* moving_pruned_cloud_ptr=moving_clouds[level_idx];
 
-      PDPSolver* pdp_solver=reinterpret_cast<PDPSolver*>(_solver);
       pdp_solver->setProjector(reinterpret_cast<const PDPProjector*>(_projector)); 
       _solver->setStaticModel(static_pruned_cloud_ptr);
       _solver->setMovingModel(moving_pruned_cloud_ptr);
@@ -134,13 +143,18 @@ namespace srrg_projective_icp {
       float old_error = 1e8f;
       float diff = 1e8f;
       bool converged = false;
-      while (iteration < level_param.iterations &&!converged ) {
+      while (iteration < level_param.iterations/* &&!converged*/ ) {
 	iteration++;
 	diff = fabs(_solver->error() - old_error);
 	converged = diff < _threshold;
 	old_error = _solver->error();
 	callTriggers(BaseAligner::Iteration);
+	double solver_iteration_time=srrg_core::getTime();
 	_solver->oneRound();
+	solver_iteration_time=srrg_core::getTime()-solver_iteration_time;
+	solver_total_fetch_time += pdp_solver->_time_fetch;
+	solver_total_math_time += pdp_solver->_time_math;
+	solver_total_time+=solver_iteration_time;
 	callTriggers(BaseAligner::Optimization);
       }
       fprintf(
@@ -155,6 +169,9 @@ namespace srrg_projective_icp {
     }
     alignment_time = srrg_core::getTime() - alignment_time;
     std::cerr << "alignment [rectal] " << alignment_time << std::endl;
+    std::cerr << "solver    [total] " << solver_total_time << std::endl; //
+    std::cerr << "solver    [math] " << solver_total_math_time << std::endl; // 
+    std::cerr << "solver    [fetch] " << solver_total_fetch_time << std::endl; // 
     _prev_transform = _solver->T();
 
   }
