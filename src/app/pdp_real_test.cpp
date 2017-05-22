@@ -1,7 +1,6 @@
 #include "srrg_projective_icp/pdp_defs.h"
 #include "srrg_projective_icp/pdp_projector.h"
 #include "srrg_projective_icp/pdp_viewer.h"
-#include "srrg_projective_icp/points_utils.h"
 #include "srrg_projective_icp/utils.h"
 
 #include "opencv2/imgproc/imgproc.hpp"
