@@ -14,28 +14,7 @@
 			"path": "."
 		},
 		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_core_map"
-		},
-		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_core_map_gui"
-		},
-		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_core_viewers"
-		},
-		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_core"
-		},
-		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp"
-		},
-		{
 			"path": "/home/igor/Code/catkin_ws/src/kinect_saver"
-		},
-		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_boss"
-		},
-		{
-			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp_tracker"
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp_tracker_gui"
