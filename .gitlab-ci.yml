@@ -3,17 +3,6 @@
   - export TERM=xterm
   - export SHELL=/bin/bash
   - git submodule update --init
-  - apt-get update -yq
-  - apt-get install -yq
-      qtbase5-dev
-      libqglviewer-dev
-      freeglut3-dev
-      python-pip
-      rsync
-      gcovr
-      openssh-client
-      libyaml-cpp-dev
-  - pip install catkin_tools catkin_tools_fetch
 
   # add private ssh key to docker ssh config.
   - eval $(ssh-agent -s)
@@ -40,14 +29,14 @@
 
 build_kinetic:
   <<: *ros_job
-  image: ros:kinetic-perception
+  image: registry.gitlab.com/srrg-software/srrg_projective_icp/ros_kinetic
   stage: build
   script:
   - catkin build --no-status --verbose
 
 build_indigo:
   <<: *ros_job
-  image: ros:indigo-perception
+  image: registry.gitlab.com/srrg-software/srrg_projective_icp/ros_indigo
   stage: build
   script:
   - catkin build --no-status --verbose
