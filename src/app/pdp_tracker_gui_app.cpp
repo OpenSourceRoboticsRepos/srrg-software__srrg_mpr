@@ -26,11 +26,11 @@
 #include <queue>
 #include <vector>
 
+#include "config/config.h"
 #include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_tracker.h"
 #include "srrg_projective_icp/utils.h"
 #include "tclap/CmdLine.h"
-#include "config/config.h"
 
 using namespace std;
 using namespace TCLAP;
@@ -55,154 +55,159 @@ QApplication* app = nullptr;
 void saveCloud(const std::string& prefix, int& num);
 typedef Eigen::Matrix<float, 7, 1> Vector7f;
 Vector7f t2v7(const Eigen::Isometry3f& t);
-void printFullT(const double& timestamp,
-		const Eigen::Isometry3f& T);
+void printFullT(const double& timestamp, const Eigen::Isometry3f& T);
 std::ofstream* eval_writer = nullptr;
 
 class ShowIntermediateCloudTrigger : public BaseAligner::Trigger {
-public:
-  ShowIntermediateCloudTrigger(TrackerViewer* viewer, BaseAligner* _aligner) :
-    BaseAligner::Trigger(_aligner, BaseAligner::Optimization, 0) {
-    _viewer=viewer;
+ public:
+  ShowIntermediateCloudTrigger(TrackerViewer* viewer, BaseAligner* _aligner)
+      : BaseAligner::Trigger(_aligner, BaseAligner::Optimization, 0) {
+    _viewer = viewer;
   }
 
   virtual void action(BaseAligner::TriggerEvent, void* parameters = 0) {
     _viewer->updateGL();
     app->processEvents();
-    //PDPAligner* pdp_aligner = dynamic_cast<ProjectiveAligner*>(aligner());
+    // PDPAligner* pdp_aligner = dynamic_cast<ProjectiveAligner*>(aligner());
     // if(0 && projective_aligner) {
     //   ProjectiveCorrespondenceFinder& finder=projective_aligner->finder();
     //   cv::imshow("reference", finder.referenceZBuffer());
     //   cv::imshow("current", finder.zBuffer());
     //   cv::waitKey();
     // }
-    //cerr << "  Aligner Transform: " << t2v(aligner()->T()).transpose() << endl;
+    // cerr << "  Aligner Transform: " << t2v(aligner()->T()).transpose() <<
+    // endl;
   }
   TrackerViewer* _viewer;
-
 };
-
 
 struct CloudAndPose {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  CloudAndPose(int index_, Cloud* cloud_, const Eigen::Isometry3f& pose_):
-    index(index_),cloud(cloud_), pose(pose_){}
-  ~CloudAndPose(){ if (cloud) delete cloud;}
+  CloudAndPose(int index_, Cloud* cloud_, const Eigen::Isometry3f& pose_)
+      : index(index_), cloud(cloud_), pose(pose_) {}
+  ~CloudAndPose() {
+    if (cloud) delete cloud;
+  }
   int index;
   Cloud* cloud;
   Eigen::Isometry3f pose;
 };
 
-typedef std::list < CloudAndPose* > CloudAndPosePtrList;
+typedef std::list<CloudAndPose*> CloudAndPosePtrList;
 
-class RelocalizerTrigger: public Tracker::Trigger {
-public:
+class RelocalizerTrigger : public Tracker::Trigger {
+ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  RelocalizerTrigger(PDPTracker* tracker, 
-		     int event, 
-		     int priorory):
-    Tracker::Trigger(tracker, event, priorory) {
-    cerr<< " name: RelocalizerTrigger "<< endl;
-   
-    aligner=new PDPAligner(tracker->projectorPtr());
+  RelocalizerTrigger(PDPTracker* tracker, int event, int priorory)
+      : Tracker::Trigger(tracker, event, priorory) {
+    cerr << " name: RelocalizerTrigger " << endl;
+
+    aligner = new PDPAligner(tracker->projectorPtr());
     aligner->setIterations(20);
-    _translation_threshold=0.1;
-    _rotation_threshold=0.25;
+    _translation_threshold = 0.1;
+    _rotation_threshold = 0.25;
     _last_anchor_pose.setIdentity();
     count = 0;
   }
 
-  void action(Tracker::TriggerEvent event ) {
-    float _min_inliers_fraction=0.5;
-    float _min_inliers_ratio=0.9;
-    if (event&Tracker::REFERENCE_FRAME_RESET) {
+  void action(Tracker::TriggerEvent event) {
+    float _min_inliers_fraction = 0.5;
+    float _min_inliers_ratio = 0.9;
+    if (event & Tracker::REFERENCE_FRAME_RESET) {
       cerr << "inserting first frame";
       // for (CloudAndPose* cwp: clouds)
-      // 	  delete cwp;
+      //    delete cwp;
       // clouds.clear();
-      CloudAndPose* cwp=new CloudAndPose(count++, new Cloud(_tracker->currentModel()), _tracker->globalT());
-      _last_anchor_pose=_tracker->globalT();
-      //voxelize(*(cwp->cloud), 0.025);
+      CloudAndPose* cwp = new CloudAndPose(
+          count++, new Cloud(_tracker->currentModel()), _tracker->globalT());
+      _last_anchor_pose = _tracker->globalT();
+      // voxelize(*(cwp->cloud), 0.025);
       clouds.push_back(cwp);
       saveNewCloud(cwp);
       return;
     }
-    if (event&Tracker::TRACKING_DONE) {
-      Eigen::Isometry3f delta=_last_anchor_pose.inverse()*_tracker->globalT();
+    if (event & Tracker::TRACKING_DONE) {
+      Eigen::Isometry3f delta =
+          _last_anchor_pose.inverse() * _tracker->globalT();
       Eigen::AngleAxisf delta_alpha(delta.linear());
-      if  (delta.translation().norm()<_translation_threshold &&
-	   fabs(delta_alpha.angle())<_rotation_threshold)
-	return;
+      if (delta.translation().norm() < _translation_threshold &&
+          fabs(delta_alpha.angle()) < _rotation_threshold)
+        return;
     }
-    
-    cerr << "Relocalization triggered, clouds in pool:" << clouds.size() << endl;
+
+    cerr << "Relocalization triggered, clouds in pool:" << clouds.size()
+         << endl;
     checkForCandidates();
-    CloudAndPose* cap=0;
-    Eigen::Isometry3f transform=Eigen::Isometry3f::Identity();
-    float best_inlier_ratio=0;
+    CloudAndPose* cap = 0;
+    Eigen::Isometry3f transform = Eigen::Isometry3f::Identity();
+    float best_inlier_ratio = 0;
     if (good_ones.size()) {
       cerr << "checking candidate " << count << endl;
       Cloud current_model(_tracker->currentModel());
       current_model.voxelize(0.025);
       aligner->setReferenceModel(&current_model);
-      for (CloudAndPose* cwp:good_ones) {
-	aligner->setCurrentModel(cwp->cloud);
-	Eigen::Isometry3f initial_guess=_tracker->globalT().inverse()*cwp->pose;
-	aligner->align(initial_guess);
-	aligner->setReferenceUnchangedHint(true); // this stays for the subsequent registrations
-	int num_inliers=0;
-	int num_outliers=0;
-	const std::vector<float>& errors=aligner->solver()->errors();
-	float max_error=aligner->solver()->maxError();
-	for (size_t i=0; i<errors.size(); ++i) {
-	  if (errors[i]==-1)
-	    continue;
-	  if (errors[i]<0)
-	    num_outliers++;
-	  else
-	    num_inliers++;
-	}
-	cerr << "id: " << cwp->index << " points: " << current_model.size() << " inliers: " << num_inliers << " outliers:" << num_outliers<< endl;
-	if (num_inliers<_min_inliers_fraction*current_model.size()) {
-	  cerr << "fail [too few inliers]";
-	  continue;
-	}
-	float inliers_ratio=(float) num_inliers/(float)(num_inliers+num_outliers);
-	if (inliers_ratio<_min_inliers_ratio){
-	  cerr << "fail [too bad inlier/outlier ratio]";
-	  continue;
-	}
-	if (inliers_ratio>best_inlier_ratio) {
-	  cap=cwp;
-	  transform=aligner->T().inverse();
-	  best_inlier_ratio=inliers_ratio;
-	}
+      for (CloudAndPose* cwp : good_ones) {
+        aligner->setCurrentModel(cwp->cloud);
+        Eigen::Isometry3f initial_guess =
+            _tracker->globalT().inverse() * cwp->pose;
+        aligner->align(initial_guess);
+        aligner->setReferenceUnchangedHint(
+            true);  // this stays for the subsequent registrations
+        int num_inliers = 0;
+        int num_outliers = 0;
+        const std::vector<float>& errors = aligner->solver()->errors();
+        float max_error = aligner->solver()->maxError();
+        for (size_t i = 0; i < errors.size(); ++i) {
+          if (errors[i] == -1) continue;
+          if (errors[i] < 0)
+            num_outliers++;
+          else
+            num_inliers++;
+        }
+        cerr << "id: " << cwp->index << " points: " << current_model.size()
+             << " inliers: " << num_inliers << " outliers:" << num_outliers
+             << endl;
+        if (num_inliers < _min_inliers_fraction * current_model.size()) {
+          cerr << "fail [too few inliers]";
+          continue;
+        }
+        float inliers_ratio =
+            (float)num_inliers / (float)(num_inliers + num_outliers);
+        if (inliers_ratio < _min_inliers_ratio) {
+          cerr << "fail [too bad inlier/outlier ratio]";
+          continue;
+        }
+        if (inliers_ratio > best_inlier_ratio) {
+          cap = cwp;
+          transform = aligner->T().inverse();
+          best_inlier_ratio = inliers_ratio;
+        }
       }
     }
-    if (! cap) {
+    if (!cap) {
       // get the current position from the tracker, and see
       // if you have a decent pose around;
-      cerr << "New local map: " << count <<  endl;
-      CloudAndPose* cwp=new CloudAndPose(count++, new Cloud( _tracker->currentModel()), _tracker->globalT());
-      //voxelize(*(cwp->cloud), 0.025);
+      cerr << "New local map: " << count << endl;
+      CloudAndPose* cwp = new CloudAndPose(
+          count++, new Cloud(_tracker->currentModel()), _tracker->globalT());
+      // voxelize(*(cwp->cloud), 0.025);
       clouds.push_back(cwp);
       _tracker->setReferenceToCurrent();
-      _last_anchor_pose=_tracker->globalT();
+      _last_anchor_pose = _tracker->globalT();
       saveNewCloud(cwp);
     } else {
       // Relocalizing in old cloud
-      cerr << "Relocalization activated on local map:" << cap->index<< endl;
-      Cloud new_reference=*cap->cloud;
+      cerr << "Relocalization activated on local map:" << cap->index << endl;
+      Cloud new_reference = *cap->cloud;
       new_reference.transformInPlace(transform.inverse());
       _tracker->setReferenceModel(new_reference);
-      _last_anchor_pose=cap->pose;
-      _tracker->setGlobalT(cap->pose*transform);
+      _last_anchor_pose = cap->pose;
+      _tracker->setGlobalT(cap->pose * transform);
     }
   }
 
-
-  void saveNewCloud(CloudAndPose* cwp){
-    Cloud saved_cloud=*cwp->cloud;
+  void saveNewCloud(CloudAndPose* cwp) {
+    Cloud saved_cloud = *cwp->cloud;
     saved_cloud.voxelize(0.025);
     saved_cloud.transformInPlace(_tracker->globalT());
     char buf[1024];
@@ -210,22 +215,22 @@ public:
     ofstream os(buf);
     saved_cloud.write(os);
   }
-  
-  void checkForCandidates(){
+
+  void checkForCandidates() {
     good_ones.clear();
-    Eigen::Isometry3f inverse_global_t=_tracker->globalT().inverse();
-    for (CloudAndPose *cwp: clouds) {
-      const Eigen::Isometry3f& pose=cwp->pose;
-      std::cerr<<inverse_global_t.matrix() << std::endl;
+    Eigen::Isometry3f inverse_global_t = _tracker->globalT().inverse();
+    for (CloudAndPose* cwp : clouds) {
+      const Eigen::Isometry3f& pose = cwp->pose;
+      std::cerr << inverse_global_t.matrix() << std::endl;
       std::cerr << pose.matrix() << std::endl;
-      Eigen::Isometry3f delta=inverse_global_t*pose;
+      Eigen::Isometry3f delta = inverse_global_t * pose;
       Eigen::AngleAxisf delta_angle(delta.linear());
-      if (delta.translation().norm()<_translation_threshold &&
-	  fabs(delta_angle.angle())<_rotation_threshold) {
-	good_ones.push_back(cwp);
+      if (delta.translation().norm() < _translation_threshold &&
+          fabs(delta_angle.angle()) < _rotation_threshold) {
+        good_ones.push_back(cwp);
       }
     }
-    if (good_ones.size()){
+    if (good_ones.size()) {
       cerr << "found " << good_ones.size() << " candidates" << endl;
     } else {
       cerr << " nothing found" << endl;
@@ -234,13 +239,12 @@ public:
   Eigen::Isometry3f _last_anchor_pose;
   CloudAndPosePtrList good_ones;
   CloudAndPosePtrList clouds;
-  PDPAligner *aligner;
+  PDPAligner* aligner;
   int count;
   float _translation_threshold;
   float _rotation_threshold;
   bool relocalizing;
 };
-
 
 int main(int argc, char** argv) {
   CmdLine cmd(
@@ -258,8 +262,8 @@ int main(int argc, char** argv) {
                                    "Where to write the output model.", false,
                                    "", "string");
   ValueArg<string> eval_file_arg("e", "evaluation_file",
-				"Where to write the output tracking result.", false,
-				"", "string");
+                                 "Where to write the output tracking result.",
+                                 false, "", "string");
   MultiArg<string> depth_topic_arg("t", "depth_topic",
                                    "Which image topic to use. Use all if unset",
                                    true, "string");
@@ -280,10 +284,8 @@ int main(int argc, char** argv) {
       "", "cam_only",
       "if set ignores the odometry and operates in the camera frame.", false);
   SwitchArg relocalize_arg(
-      "", "relocalize",
-      "if set enables local map clipping and resume.", false);
+      "", "relocalize", "if set enables local map clipping and resume.", false);
 
-  
   UnlabeledValueArg<string> input_file_arg(
       "input_file", "Input file in txtio format", true, "", "string");
   // add params to cmd
@@ -322,13 +324,12 @@ int main(int argc, char** argv) {
   fprintf(stderr, "[INFO]: reading from %s\n", filename.c_str());
 
   std::string eval_filename = eval_file_arg.getValue();
-  bool eval = (eval_filename != "")? true : false;
-  if(eval) {
+  bool eval = (eval_filename != "") ? true : false;
+  if (eval) {
     eval_writer = new std::ofstream();
     eval_writer->open(eval_filename);
   }
-  
-  
+
   float bad_points_ratio = bad_points_ratio_arg.getValue();
   float damping = damping_arg.getValue();
   bool cam_only = cam_only_arg.getValue();
@@ -356,14 +357,16 @@ int main(int argc, char** argv) {
 
   if (relocalize_arg.getValue()) {
     tracker->enableMerging(false);
-    //tracker->enableAnchoring(anchoring);
+    // tracker->enableAnchoring(anchoring);
     Tracker* tracker_copy = tracker.get();
     PDPTracker* pdp_tracker_copy = dynamic_cast<PDPTracker*>(tracker_copy);
-    new RelocalizerTrigger(pdp_tracker_copy, Tracker::TRACKING_DONE|Tracker::REFERENCE_FRAME_RESET, 2);
-    //new ReplaceAnchorTrigger(tracker, Tracker::NEW_ANCHOR_TOGGLED, 1);
-    //cerr << " anchoring enabled, merging off" << endl;
+    new RelocalizerTrigger(
+        pdp_tracker_copy,
+        Tracker::TRACKING_DONE | Tracker::REFERENCE_FRAME_RESET, 2);
+    // new ReplaceAnchorTrigger(tracker, Tracker::NEW_ANCHOR_TOGGLED, 1);
+    // cerr << " anchoring enabled, merging off" << endl;
   }
-  
+
   app = new QApplication(argc, argv);
 
   auto viewer = ViewerUniquePtr(new TrackerViewer(tracker.get()));
@@ -425,9 +428,8 @@ int main(int argc, char** argv) {
             odom_info);
       }
 
-      if(eval)
-	printFullT(pinhole_depth_img->timestamp(), tracker->globalT());
-      
+      if (eval) printFullT(pinhole_depth_img->timestamp(), tracker->globalT());
+
       if (tracker->isTrackBroken()) {
         saveCloud(output_filename, cloud_count);
         tracker->clearStatus();
@@ -481,8 +483,7 @@ int main(int argc, char** argv) {
   }
   saveCloud(output_filename, cloud_count);
   writer.close();
-  if(eval_writer)
-    eval_writer->close();
+  if (eval_writer) eval_writer->close();
   app->exec();
 
   return 0;
@@ -517,22 +518,16 @@ Vector7f t2v7(const Eigen::Isometry3f& t) {
   return v;
 }
 
-void printFullT(const double& timestamp,
-		const Eigen::Isometry3f& T) {
+void printFullT(const double& timestamp, const Eigen::Isometry3f& T) {
   Vector7f v = t2v7(T);
 
-  if(eval_writer){
+  if (eval_writer) {
     *eval_writer << std::setprecision(std::numeric_limits<double>::digits10)
-		 << timestamp << " ";
+                 << timestamp << " ";
     *eval_writer << std::setprecision(std::numeric_limits<float>::digits10)
-		 << v(0) << " "
-		 << v(1) << " "
-		 << v(2) << " "
-		 << v(3) << " "
-		 << v(4) << " "
-		 << v(5) << " "
-		 << v(6) << std::endl;
+                 << v(0) << " " << v(1) << " " << v(2) << " " << v(3) << " "
+                 << v(4) << " " << v(5) << " " << v(6) << std::endl;
   }
   //  printf("%lf %f %f %f %f %f %f %f %f\n", timestamp, v(0), v(1), v(2), v(3),
-  //	 v(4), v(5), v(6));
-}  
+  //   v(4), v(5), v(6));
+}

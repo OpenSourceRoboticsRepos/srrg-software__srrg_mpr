@@ -10,8 +10,7 @@ namespace srrg_projective_icp {
 
 /**
    This class encapsulates algorithm and parameters to project a 3D model onto
-   an image,
-   through a pinhole model.
+   an image, through a pinhole model.
  */
 class PDPProjector : public srrg_nicp::PinholeProjector {
   using PinholeCameraInfo = srrg_core_map::PinholeCameraInfo;
