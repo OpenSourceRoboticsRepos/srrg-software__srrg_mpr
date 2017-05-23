@@ -66,8 +66,8 @@ PDPProjector::UniquePtr PDPProjector::makeProjector(Config::Camera config) {
       // clang-format off
       camera_matrix <<
           131.25, 0, 80,
-	  0, 131.25, 60,
-	  0, 0, 1;
+          0, 131.25, 60,
+          0, 0, 1;
       // clang-format on
       cols = 160;
       rows = 120;
