@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install --no-install-recommends -yqq \
 
 # install needed software
 RUN apt-get update && apt-get install --no-install-recommends -yqq \
-    qtbase5-dev libqglviewer-dev freeglut3-dev libyaml-cpp-dev gcovr
+    qtbase5-dev libqt5opengl5-dev libqglviewer-dev freeglut3-dev libyaml-cpp-dev
 
 # install catkin-tools
 RUN apt-get update && apt-get install -yqq python-pip python-empy \
