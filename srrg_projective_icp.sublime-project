@@ -18,6 +18,9 @@
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp_tracker_gui"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp"
 		}
 	],
 	"settings":
