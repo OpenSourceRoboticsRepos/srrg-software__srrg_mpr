@@ -5,6 +5,7 @@ add_library(projective_icp SHARED
   pdp_projector.cpp
   config.cpp
   utils.cpp
+  pyramid_calculator.cpp
   )
 
 target_link_libraries(projective_icp

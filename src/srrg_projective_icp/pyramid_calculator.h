@@ -1,0 +1,80 @@
+#pragma once
+#include <iostream>
+#include <srrg_nicp/projective_aligner.h>
+#include <srrg_nicp/base_projector.h>
+#include <vector>
+
+namespace srrg_projective_icp {
+
+struct LevelParameters {
+  LevelParameters(int s = 1, int it = 10) {
+    scale = s;
+    iterations = it;
+  }
+  int scale;
+  int iterations;
+};
+
+typedef std::vector<srrg_core::Float5Image> Float5ImageVector;
+typedef std::vector<LevelParameters> LevelParametersVector;
+typedef std::vector<Eigen::Matrix3f> CameraMatrixVector;
+using srrg_core::Float3Image;
+
+class PyramidCalculator {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+
+ public:
+  // c_tors
+  PyramidCalculator();
+  PyramidCalculator(const Eigen::Matrix3f& K);
+  // d_tors
+  ~PyramidCalculator() {}
+
+  // set
+  inline void setCameraMatrix(const Eigen::Matrix3f& K_) { _K = K_; }
+  inline void setRowsCols(const int rows, const int cols) {
+    _rows = rows;
+    _cols = cols;
+  }
+  inline void setImages(srrg_core::RawDepthImage* depth_image,
+                        srrg_core::RGBImage* rgb_image) {
+    _depth_image = depth_image;
+    _rgb_image = rgb_image;
+  }
+
+  // get
+  inline Eigen::Matrix3f K() { return _K; }
+  inline Float5ImageVector fullImageVector() { return _full_image_vector; }
+  inline Float5ImageVector fullImageDerivativeRowVector() {
+    return _full_image_derivative_r_vector;
+  }
+  inline Float5ImageVector fullImageDerivativeColVector() {
+    return _full_image_derivative_c_vector;
+  }
+
+  // do stuff
+  void addLevelParameter(const int scale, const int iterations);
+  inline void addLevelParameterVector(const LevelParametersVector& l_p_v) {
+    _level_parameter_vector = l_p_v;
+  }
+  void computeDirectionVectorsImage();
+  void scaleCameraMatrixVector();
+  void compute();
+
+ private:
+  Eigen::Matrix3f _K;  // camera_matrix
+  int _rows;
+  int _cols;
+  srrg_core::RawDepthImage* _depth_image;
+  srrg_core::RGBImage* _rgb_image;
+
+  Float5ImageVector _full_image_vector;
+  Float5ImageVector _full_image_derivative_r_vector;
+  Float5ImageVector _full_image_derivative_c_vector;
+  CameraMatrixVector _K_vec;
+  bool _k_vec_computed;
+  Float3Image _direction_vectors_image;
+
+  LevelParametersVector _level_parameter_vector;
+};
+}
