@@ -39,6 +39,18 @@ target_link_libraries(pdp_tracker_gui_app
   ${YAMLCPP_LIBRARY}
  )
 
+add_executable(pdp_refuck_app pdp_refac_test.cpp)
+target_link_libraries(pdp_refuck_app
+  projective_icp
+  ${OpenCV_LIBS}
+  ${OPENGL_gl_LIBRARY}
+  ${OPENGL_glu_LIBRARY}
+  ${QGLVIEWER_LIBRARY}
+  ${catkin_LIBRARIES}
+  ${YAMLCPP_LIBRARY}
+ )
+
+
 if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
   set(PROJECTIVE_ICP_QT_LIBS
       Qt5::Core

@@ -19,7 +19,8 @@ typedef std::vector<srrg_core::Float5Image> Float5ImageVector;
 typedef std::vector<LevelParameters> LevelParametersVector;
 typedef std::vector<Eigen::Matrix3f> CameraMatrixVector;
 using srrg_core::Float3Image;
-
+using srrg_core::RawDepthImage;
+ 
 class PyramidCalculator {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
@@ -31,17 +32,24 @@ class PyramidCalculator {
   ~PyramidCalculator() {}
 
   // set
-  inline void setCameraMatrix(const Eigen::Matrix3f& K_) { _K = K_; }
+  inline void setCameraMatrix(const Eigen::Matrix3f& K_) {
+    _K = K_;
+    if(_debug)
+      std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
+  }
   inline void setRowsCols(const int rows, const int cols) {
     _rows = rows;
     _cols = cols;
+    if(_debug)
+      std::cerr << "|PyramidCalculator|setRowsCols|" << std::endl;
   }
   inline void setImages(srrg_core::RawDepthImage* depth_image,
                         srrg_core::RGBImage* rgb_image) {
     _depth_image = depth_image;
     _rgb_image = rgb_image;
   }
-
+  void setDebug(const bool debug);
+  
   // get
   inline Eigen::Matrix3f K() { return _K; }
   inline Float5ImageVector fullImageVector() { return _full_image_vector; }
@@ -60,6 +68,9 @@ class PyramidCalculator {
   void computeDirectionVectorsImage();
   void scaleCameraMatrixVector();
   void compute();
+  void computePointsImage(Float3Image& points_image,
+                          const Float3Image& direction_vectors_image,
+                          const RawDepthImage& depth_image);
 
  private:
   Eigen::Matrix3f _K;  // camera_matrix
@@ -76,5 +87,7 @@ class PyramidCalculator {
   Float3Image _direction_vectors_image;
 
   LevelParametersVector _level_parameter_vector;
+
+  bool _debug;
 };
 }

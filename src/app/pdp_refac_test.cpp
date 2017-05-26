@@ -1,0 +1,137 @@
+#include <Eigen/Core>
+
+#include <opencv/cv.h>
+#include <opencv/highgui.h>
+
+#include <srrg_nicp/base_aligner.h>
+#include <srrg_nicp_tracker/base_triggers.h>
+#include <srrg_nicp_tracker/multi_tracker.h>
+#include <srrg_nicp_tracker_viewers/tracker_viewer.h>
+#include <srrg_system_utils/system_utils.h>
+#include <srrg_txt_io/message_reader.h>
+#include <srrg_txt_io/message_timestamp_synchronizer.h>
+#include <srrg_txt_io/message_writer.h>
+#include <srrg_txt_io/pinhole_image_message.h>
+#include <srrg_txt_io/spherical_image_message.h>
+#include <srrg_txt_io/static_transform_tree.h>
+
+#include <iostream>
+#include <vector>
+
+#include "srrg_projective_icp/pyramid_calculator.h"
+
+using namespace std;
+using namespace srrg_core;
+using namespace srrg_projective_icp;
+
+const char* banner[] = {
+    "\n\nUsage:   "
+    "\n",
+    "Example:   ", "Options:\n", "------------------------------------------\n",
+    "-t <string>                 depth image topic name, as in the txtio file",
+    "-rgbt <string>              rgb image topic name, as in the txtio file",
+    "-h                          this help\n", 0};
+
+int main(int argc, char** argv) {
+  std::string depth_topic = "";
+  std::string rgb_topic = "";
+  std::string filename = "";
+
+  std::vector<std::string> depth_topics;
+  std::vector<std::string> rgb_topics;
+
+  int c = 1;
+  while (c < argc) {
+    if (!strcmp(argv[c], "-h")) {
+      printBanner(banner);
+      return 1;
+    } else if (!strcmp(argv[c], "-t")) {
+      c++;
+      depth_topic = argv[c];
+      depth_topics.push_back(depth_topic);
+    } else if (!strcmp(argv[c], "-rgbt")) {
+      c++;
+      rgb_topic = argv[c];
+      rgb_topics.push_back(rgb_topic);
+    } else {
+      filename = argv[c];
+    }
+    c++;
+  }
+
+  std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
+  if (rgb_topics.size() > 0) {
+    for (size_t i = 0; i < depth_topics.size(); i++) {
+      std::vector<string> depth_plus_rgb_topic;
+      depth_plus_rgb_topic.push_back(depth_topics[i]);
+      depth_plus_rgb_topic.push_back(rgb_topics[i]);
+      synchronizers[i].setTopics(depth_plus_rgb_topic);
+    }
+  } else {
+    for (size_t i = 0; i < depth_topics.size(); i++) {
+      std::vector<string> depth_topic;
+      depth_topic.push_back(depth_topics[i]);
+      synchronizers[i].setTopics(depth_topic);
+    }
+  }
+
+
+  /// Pyramid Calculator
+  ///
+  PyramidCalculator pyramid_calculator;
+  pyramid_calculator.setDebug(true);
+  // add levels (scale, iterations)
+  pyramid_calculator.addLevelParameter(16,1);
+  pyramid_calculator.addLevelParameter(8,1);
+  pyramid_calculator.addLevelParameter(4,1);
+  pyramid_calculator.addLevelParameter(2,1);
+
+  
+  bool pyramid_initialized = false;
+  
+  
+  MessageReader reader;
+  reader.open(filename);  
+  
+  while (reader.good()) {
+    BaseMessage* msg = reader.readMessage();
+    if (!msg) { continue; }
+    BaseImageMessage* base_img = dynamic_cast<BaseImageMessage*>(msg);
+    if (!base_img) { continue; }
+
+    BaseImageMessage *base_depth_img = 0, *base_rgb_img = 0;
+    size_t i;
+    for (i = 0; i < synchronizers.size(); i++) {
+      synchronizers[i].putMessage(base_img);
+      if (synchronizers[i].messagesReady()) {
+        base_depth_img = dynamic_cast<BaseImageMessage*>(
+            synchronizers[i].messages()[0].get());
+        if (synchronizers[i].messages().size() > 1) {
+          base_rgb_img = dynamic_cast<BaseImageMessage*>(
+              synchronizers[i].messages()[1].get());
+        }
+        break;
+      }
+    }
+    if (!base_depth_img) { continue; }
+    RGBImage rgb_image;
+    if (base_rgb_img) { rgb_image = base_rgb_img->image(); }
+
+    PinholeImageMessage* pinhole_depth_img =
+        dynamic_cast<PinholeImageMessage*>(base_depth_img);
+
+    if (pinhole_depth_img) {
+      if(!pyramid_initialized) {
+	//set camera matrix, rows, cols
+	pyramid_calculator.setCameraMatrix(pinhole_depth_img->cameraMatrix());
+	pyramid_calculator.setRowsCols(rgb_image.rows, rgb_image.cols);
+	pyramid_initialized = true;
+      }
+      RawDepthImage depth_image = pinhole_depth_img->image();
+      pyramid_calculator.setImages(&depth_image, &rgb_image);
+      pyramid_calculator.compute();
+    }
+  }
+
+  return 0;
+}

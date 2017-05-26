@@ -2,6 +2,8 @@
 
 namespace srrg_projective_icp {
 
+#define DEBUG_MODE true
+  
 using srrg_core::Float5Image;
 
 // from srrg_nicp
@@ -10,6 +12,9 @@ inline void computeSimpleNormals(Float3Image& normalImage,
                                  int xgap,
                                  int ygap,
                                  float max_distance = 0.1) {
+  if(DEBUG_MODE) {
+    std::cerr << "|computeSimpleNormals|";
+  }
   normalImage.create(pointImage.rows, pointImage.cols);
   normalImage = cv::Vec3f(0, 0, 0);
   max_distance *= max_distance;
@@ -35,6 +40,9 @@ inline void computeSimpleNormals(Float3Image& normalImage,
       normalImage.at<cv::Vec3f>(r, c) = cv::Vec3f(n.x(), n.y(), n.z());
     }
   }
+  if(DEBUG_MODE) {
+    std::cerr << "done|" << std::endl;
+  }
 }
 
 // from srrg_nicp
@@ -42,6 +50,9 @@ inline void normalBlur(Float3Image& dest,
                        const Float3Image& src,
                        int window,
                        int start) {
+  if(DEBUG_MODE) {
+    std::cerr << "|normalBlur|";
+  }
   dest.create(src.rows, src.cols);
   dest = cv::Vec3f(0, 0, 0);
   for (int r = start + window; r < dest.rows - start - window; r++) {
@@ -57,6 +68,9 @@ inline void normalBlur(Float3Image& dest,
       dest.at<cv::Vec3f>(r, c) = n;
     }
   }
+  if(DEBUG_MODE) {
+    std::cerr << "done|" << std::endl;
+  }
 }
 
 PyramidCalculator::PyramidCalculator() {
@@ -71,6 +85,7 @@ PyramidCalculator::PyramidCalculator() {
   _level_parameter_vector.clear();
   _K_vec.clear();
   _k_vec_computed = false;
+  _debug = false;
 }
 
 PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K) {
@@ -78,23 +93,35 @@ PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K) {
   setCameraMatrix(K);
 }
 
+void PyramidCalculator::setDebug(const bool debug) {
+  _debug = debug;
+}
+
 void PyramidCalculator::addLevelParameter(const int s, const int it) {
   _level_parameter_vector.push_back(LevelParameters(s, it));
   _k_vec_computed = false;
+  if(_debug){
+    std::cerr << "|PyramidCalculator|addLevelParameter(" << s << ", " << it
+              << ")|" << std::endl;
+  }
 }
 
 void PyramidCalculator::computeDirectionVectorsImage() {
+  if(_debug){
+    std::cerr << "|PyramidCalculator|computeDirectionVectorsImage|";
+  }
   _direction_vectors_image.create(_rows, _cols);
   const Eigen::Matrix3f Ki = _K.inverse();
   for (int r = 0; r < _rows; ++r) {
     cv::Vec3f* row_ptr = _direction_vectors_image.ptr<cv::Vec3f>(r);
-    for (int c = 0; r < _cols; ++c, ++row_ptr) {
-      cv::Vec3f& image_pixel = *row_ptr;
+    for (int c = 0; c < _cols; ++c, ++row_ptr) {
+      //cv::Vec3f& image_pixel = *row_ptr;
       const Eigen::Vector3f direction = Ki * Eigen::Vector3f(c, r, 1);
-      image_pixel[0] = direction(0);
-      image_pixel[1] = direction(1);
-      image_pixel[2] = direction(2);
+      *row_ptr = cv::Vec3f(direction(0), direction(1), direction(2));
     }
+  }
+  if(_debug){
+    std::cerr << "done|" << std::endl;
   }
 }
 
@@ -108,6 +135,10 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   if (_K == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0)
     throw std::runtime_error("Leona', nun capisc nient!");
 
+  if(_debug){
+    std::cerr << "|PyramidCalculator|scaleCameraMatrixVector|";
+  }
+  
   // compute image directions
   computeDirectionVectorsImage();
 
@@ -124,19 +155,16 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   LevelParametersVector::iterator lp_it;
   for (lp_it = _level_parameter_vector.begin();
        lp_it != _level_parameter_vector.end(); ++lp_it) {
-    const int& camera_scaling = 1. / (*lp_it).scale;
+    const float& camera_scaling = 1. / (float)(*lp_it).scale;
 
     const float rows = camera_scaling * (float)_rows;
     const float cols = camera_scaling * (float)_cols;
 
     full_image.create(rows, cols);
-    full_image = 0;
     _full_image_vector.push_back(full_image);
     full_image_derivative_row.create(rows, cols);
-    full_image_derivative_row = 0;
     _full_image_derivative_r_vector.push_back(full_image_derivative_row);
     full_image_derivative_col.create(rows, cols);
-    full_image_derivative_col = 0;
     _full_image_derivative_c_vector.push_back(full_image_derivative_col);
 
     Eigen::Matrix3f scaled_K = _K;
@@ -149,6 +177,34 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   }
 
   _k_vec_computed = true;
+  if(_debug){
+    std::cerr << "done|" << std::endl;
+  }
+}
+
+void PyramidCalculator::computePointsImage(
+    Float3Image& points_image,
+    const Float3Image& direction_vectors_image,
+    const RawDepthImage& depth_image) {
+  if(_debug){
+    std::cerr << "|PyramidCalculator|computePointsImage|";
+  }
+
+  points_image.create(_rows, _cols);
+  for (int r = 0; r < _rows; ++r) {
+    cv::Vec3f* points_image_ptr = points_image.ptr<cv::Vec3f>(r);
+    const cv::Vec3f* direction_ptr = direction_vectors_image.ptr<cv::Vec3f>(r);
+    const unsigned short* depth_ptr = depth_image.ptr<unsigned short>(r);
+    for (int c = 0; c < _cols;
+         ++c, ++points_image_ptr, ++direction_ptr, ++depth_ptr) {
+      // cv::Vec3f& image_pixel = *row_ptr;
+      *points_image_ptr = (*direction_ptr) * (*depth_ptr);
+    }
+  }
+
+  if(_debug){
+    std::cerr << "done|" << std::endl;
+  }
 }
 
 void PyramidCalculator::compute() {
@@ -158,7 +214,7 @@ void PyramidCalculator::compute() {
   // convert RGB to grayscale
   cv::Mat gray_image;
   cv::cvtColor(*_rgb_image, gray_image, CV_RGB2GRAY);
-
+ 
   _full_image_vector.clear();
   _full_image_derivative_r_vector.clear();
   _full_image_derivative_c_vector.clear();
@@ -168,8 +224,12 @@ void PyramidCalculator::compute() {
   // compute Points_Image, i.e. Float3Image containing for each pixel
   // a 3d vector with the 3d point coordinates
   Float3Image points_image;
-  cv::multiply(_direction_vectors_image, *_depth_image, points_image);
 
+  /// FOLLOWING OPTIMIZED WAYS SEEM TO BE NOT SUPPORTED IN OPENCV
+  //  cv::multiply(_direction_vectors_image, *_depth_image, points_image);
+  //  points_image = (*_depth_image).mul(_direction_vectors_image);
+  computePointsImage(points_image, _direction_vectors_image, *_depth_image);
+  
   // compute Normal Image, i.e. Float3Image containing the normals for every
   // pixel
   Float3Image normals_image;
@@ -199,28 +259,60 @@ void PyramidCalculator::compute() {
     //split
     cv::split(full_image, full_image_split);
 
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|fullImageSplit|done|" << std::endl;
+    }
+
+    //    std::cerr << "fullImage size:  " << full_image_split.size() << std::endl;
+    
     // it uses BILINEAR INTERPOLATION by default
     // intensity
+    std::cerr << "gray image size:     " << gray_image.size() << std::endl;
+    std::cerr << "corresponding size:  " << full_image_split[0].size() << std::endl;
+    
     cv::resize(gray_image, full_image_split[0], full_image_split[0].size(), fx,
                fy);
+
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|grayResize|done|" << std::endl;
+    }
+
     // depth
     cv::resize(*_depth_image, full_image_split[1], full_image_split[1].size(),
                fx, fy);
+
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|depthResize|done|" << std::endl;
+    }
+
     // normals
     Float3Image resized_normals;
     cv::resize(smoothed_normals_image, resized_normals,
                full_image_split[1].size(), fx, fy);
 
-    std::vector<cv::Mat> resized_normals_split;
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|normalsResize|done|" << std::endl;
+    }
+
+    
+    cv::Mat resized_normals_split[3];
     cv::split(resized_normals, resized_normals_split);
     full_image_split[2] = resized_normals_split[0];
     full_image_split[3] = resized_normals_split[1];
     full_image_split[4] = resized_normals_split[2];
+
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|normalsSplit|done|" << std::endl;
+    }
+
     
     // merge
-    cv::Mat merged;
-    cv::merge(full_image_split, merged);
-    full_image = merged;
+    cv::merge(&full_image_split[0], full_image_split.size(), full_image);
+
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
+    }
+
     
     //compute Derivatives
     // (u == r) (v == c)
@@ -228,6 +320,11 @@ void PyramidCalculator::compute() {
 	      cv::BORDER_DEFAULT);
     cv::Sobel(full_image,(*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
 	      cv::BORDER_DEFAULT);
+
+    if(_debug){
+      std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
+    }
+
     
   }
 }
