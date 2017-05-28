@@ -210,15 +210,11 @@ void PyramidCalculator::computePointsImage(
 void PyramidCalculator::compute() {
   if (!_rgb_image || !_depth_image)
     throw std::runtime_error("brother, remember you are gonna die!");
-
+  
   // convert RGB to grayscale
   cv::Mat gray_image;
   cv::cvtColor(*_rgb_image, gray_image, CV_RGB2GRAY);
- 
-  _full_image_vector.clear();
-  _full_image_derivative_r_vector.clear();
-  _full_image_derivative_c_vector.clear();
-
+  
   scaleCameraMatrixVector();
 
   // compute Points_Image, i.e. Float3Image containing for each pixel
@@ -246,6 +242,7 @@ void PyramidCalculator::compute() {
   Float5ImageVector::iterator full_img_der_c_it =
       _full_image_derivative_c_vector.begin();
   CameraMatrixVector::iterator k_it = _K_vec.begin();
+
   for (lp_it; lp_it != _level_parameter_vector.end();
        ++lp_it, ++full_img_it, ++full_img_der_r_it, ++full_img_der_c_it,
        ++k_it) {
@@ -278,6 +275,7 @@ void PyramidCalculator::compute() {
     }
 
     // depth
+    //have a look at shrinkDepth method
     cv::resize(*_depth_image, full_image_split[1], full_image_split[1].size(),
                fx, fy);
 
@@ -305,25 +303,46 @@ void PyramidCalculator::compute() {
       std::cerr << "|PyramidCalculator|compute|normalsSplit|done|" << std::endl;
     }
 
+
+    std::cerr << "full_image channels: " << full_image.channels() << std::endl;
+
+    std::cerr << "channel 0: " << full_image_split[0].depth() << std::endl;
+    std::cerr << "channel 1: " << full_image_split[1].depth() << std::endl;
+    std::cerr << "channel 2: " << full_image_split[2].depth() << std::endl;
+    std::cerr << "channel 3: " << full_image_split[3].depth() << std::endl;
+    std::cerr << "channel 4: " << full_image_split[4].depth() << std::endl;
+    std::cerr << "FULL IMG depth: " << full_image.depth() << std::endl;
+
+    cv::imshow("intensity", full_image_split[0]);
+    cv::imshow("depth", full_image_split[1]*5);
+
+    std::vector<cv::Mat> normals_splitted;
+    normals_splitted.push_back(full_image_split[2]);
+    normals_splitted.push_back(full_image_split[3]);
+    normals_splitted.push_back(full_image_split[4]);
+    cv::Mat normal_merge;
+    cv::merge(normals_splitted, normal_merge);
+    cv::imshow("normals", normal_merge);
     
-    // merge
-    cv::merge(&full_image_split[0], full_image_split.size(), full_image);
+    cv::waitKey(0);
+    // // merge
+    // cv::merge(full_image_split/*, full_image_split.size()*/, full_image);
 
-    if(_debug){
-      std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
-    }
+    // if(_debug){
+    //   std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
+    // }
 
     
-    //compute Derivatives
-    // (u == r) (v == c)
-    cv::Sobel(full_image,(*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
-	      cv::BORDER_DEFAULT);
-    cv::Sobel(full_image,(*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
-	      cv::BORDER_DEFAULT);
+    // //compute Derivatives
+    // // (u == r) (v == c)
+    // cv::Sobel(full_image,(*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
+    // 	      cv::BORDER_DEFAULT);
+    // cv::Sobel(full_image,(*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
+    // 	      cv::BORDER_DEFAULT);
 
-    if(_debug){
-      std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
-    }
+    // if(_debug){
+    //   std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
+    // }
 
     
   }
