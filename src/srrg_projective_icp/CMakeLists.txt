@@ -6,6 +6,7 @@ add_library(projective_icp SHARED
   config.cpp
   utils.cpp
   pyramid_calculator.cpp
+  cloud_sparsifier.cpp
   )
 
 target_link_libraries(projective_icp

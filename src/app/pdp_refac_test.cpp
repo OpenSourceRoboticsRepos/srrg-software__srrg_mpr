@@ -79,12 +79,12 @@ int main(int argc, char** argv) {
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
-  pyramid_calculator.setDebug(true);
+  pyramid_calculator.setDebug(false);
   // add levels (scale, iterations)
-  pyramid_calculator.addLevelParameter(16,1);
-  pyramid_calculator.addLevelParameter(8,1);
-  pyramid_calculator.addLevelParameter(4,1);
   pyramid_calculator.addLevelParameter(2,1);
+  pyramid_calculator.addLevelParameter(4,1);
+  pyramid_calculator.addLevelParameter(8,1);
+  pyramid_calculator.addLevelParameter(16,1);
 
   
   bool pyramid_initialized = false;

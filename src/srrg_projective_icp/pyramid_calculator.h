@@ -54,6 +54,8 @@ class PyramidCalculator {
   
   // get
   inline Eigen::Matrix3f K() { return _K; }
+  inline LevelParametersVector levelParametersVector(){return _level_parameter_vector;}
+  inline CameraMatrixVector cameraMatrixVector() {return _K_vec;}
   inline Float5ImageVector fullImageVector() { return _full_image_vector; }
   inline Float5ImageVector fullImageDerivativeRowVector() {
     return _full_image_derivative_r_vector;
