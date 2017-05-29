@@ -43,7 +43,8 @@ namespace srrg_projective_icp {
     CameraMatrixVector::iterator k_it = _K_vec.begin();
     for(; cloud_vec_it != _clouds_vector.end(); ++cloud_vec_it, ++lev_par_it, ++k_it) {
       const Eigen::Matrix3f& scaledK = (*k_it);
-      _projector->setK(scaledK);
+      //      _projector->setK(scaledK);
+      // a cameraInfo is needed
       
     }   
   }
