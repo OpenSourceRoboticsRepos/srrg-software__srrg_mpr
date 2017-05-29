@@ -2,7 +2,6 @@
 
 namespace srrg_projective_icp {
   
-  using srrg_core::Float5Image;
 
   // from srrg_nicp
   inline void computeSimpleNormals(Float3Image& normalImage,
@@ -192,7 +191,7 @@ namespace srrg_projective_icp {
   void PyramidCalculator::computePointsImage(
 					     Float3Image& points_image,
 					     const Float3Image& direction_vectors_image,
-					     const RawDepthImage& depth_image) {
+					     const FloatImage& depth_image) {
     if(_debug){
       std::cerr << "|PyramidCalculator|computePointsImage|";
     }
@@ -201,11 +200,10 @@ namespace srrg_projective_icp {
     for (int r = 0; r < _rows; ++r) {
       cv::Vec3f* points_image_ptr = points_image.ptr<cv::Vec3f>(r);
       const cv::Vec3f* direction_ptr = direction_vectors_image.ptr<cv::Vec3f>(r);
-      const unsigned short* depth_ptr = depth_image.ptr<unsigned short>(r);
+      const float* depth_ptr = depth_image.ptr<float>(r); // now float, before unsigned short
       for (int c = 0; c < _cols;
 	   ++c, ++points_image_ptr, ++direction_ptr, ++depth_ptr) {
-	//depth image contains millimiters, than divide by 1e3
-	*points_image_ptr = (*direction_ptr) * (float)(*depth_ptr)/1000; 
+	*points_image_ptr = (*direction_ptr) * (*depth_ptr); 
       }
     }
 
@@ -219,15 +217,20 @@ namespace srrg_projective_icp {
       throw std::runtime_error("brother, remember you are gonna die!");
   
     // convert RGB to grayscale
-    cv::Mat gray_image;
-    cv::cvtColor(*_rgb_image, gray_image, CV_RGB2GRAY);
-  
+    cv::Mat gray_image_tmp;
+    cv::cvtColor(*_rgb_image, gray_image_tmp, CV_RGB2GRAY);
+
+    //convert intensity and depth in FloatImage (openCV does it implicitly)
+    srrg_core::FloatImage gray_image = gray_image_tmp;
+    srrg_core::FloatImage depth_image = (*_depth_image);
+    depth_image /= 1e3; //millimiters to meters
+    
     prepareContainers();
 
     // compute Points_Image, i.e. Float3Image containing for each pixel
     // a 3d vector with the 3d point coordinates
     Float3Image points_image;
-    computePointsImage(points_image, _direction_vectors_image, *_depth_image);
+    computePointsImage(points_image, _direction_vectors_image, depth_image);
   
     // compute Normal Image, i.e. Float3Image containing the normals for every
     // pixel
@@ -274,7 +277,7 @@ namespace srrg_projective_icp {
 
       // depth
       //have a look at shrinkDepth method
-      cv::resize(*_depth_image, full_image_split[1], full_image_split[1].size(),
+      cv::resize(depth_image, full_image_split[1], full_image_split[1].size(),
 		 fx, fy);
 
       if(_debug){
@@ -300,14 +303,7 @@ namespace srrg_projective_icp {
 	std::cerr << "|PyramidCalculator|compute|normalsSplit|done|" << std::endl;
       }
 
-      //Here there is the depth(aka type) problem that does not allow cv::merge
-      std::cerr << "channel 0: " << full_image_split[0].depth() << std::endl;
-      std::cerr << "channel 1: " << full_image_split[1].depth() << std::endl;
-      std::cerr << "channel 2: " << full_image_split[2].depth() << std::endl;
-      std::cerr << "channel 3: " << full_image_split[3].depth() << std::endl;
-      std::cerr << "channel 4: " << full_image_split[4].depth() << std::endl;
-      std::cerr << "FULL IMG depth: " << full_image.depth() << std::endl;
-
+      //due to the FloatImage conversion you may not see anything here
       cv::imshow("intensity", full_image_split[0]);
       cv::imshow("depth", full_image_split[1]*5);
 
@@ -320,26 +316,26 @@ namespace srrg_projective_icp {
       cv::merge(normals_splitted, normal_merge);
       cv::imshow("normals", normal_merge);
     
-      cv::waitKey(0);
-      // // merge
-      // cv::merge(full_image_split/*, full_image_split.size()*/, full_image);
+      // merge
+      cv::merge(full_image_split/*, full_image_split.size()*/, full_image);
 
-      // if(_debug){
-      //   std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
-      // }
+      if(_debug){
+        std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
+      }
 
     
-      // //compute Derivatives
-      // // (u == r) (v == c)
-      // cv::Sobel(full_image,(*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
-      // 	      cv::BORDER_DEFAULT);
-      // cv::Sobel(full_image,(*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
-      // 	      cv::BORDER_DEFAULT);
+      //compute Derivatives
+      // (u == r) (v == c)
+      cv::Sobel(full_image,(*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
+      	      cv::BORDER_DEFAULT);
+      cv::Sobel(full_image,(*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
+      	      cv::BORDER_DEFAULT);
 
-      // if(_debug){
-      //   std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
-      // }
+      if(_debug){
+        std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
+      }
 
+      cv::waitKey(1);
     
     }
   }

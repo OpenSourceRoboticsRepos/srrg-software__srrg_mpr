@@ -20,6 +20,8 @@ typedef std::vector<LevelParameters> LevelParametersVector;
 typedef std::vector<Eigen::Matrix3f> CameraMatrixVector;
 using srrg_core::Float3Image;
 using srrg_core::RawDepthImage;
+using srrg_core::Float5Image;
+using srrg_core::FloatImage;
  
 class PyramidCalculator {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -71,7 +73,7 @@ class PyramidCalculator {
   void compute();
   void computePointsImage(Float3Image& points_image,
                           const Float3Image& direction_vectors_image,
-                          const RawDepthImage& depth_image);
+                          const FloatImage& depth_image);
 
  private:
   Eigen::Matrix3f _K;  // camera_matrix
