@@ -80,6 +80,77 @@ TEST(PyramidCalculatorTest, SimpleContentCheckBeforeCompute) {
   }
 }
 
+TEST(PyramidCalculatorTest, SimpleRowDerivativeCheckBeforeCompute) {
+  Eigen::Matrix3f K;
+  // clang-format off
+  K <<
+    285.171, 0, 160,
+    0, 285.171, 120,
+    0, 0, 1;
+  // clang-format on
+  PyramidCalculator pyramid_calculator;
+  int cols = 320;
+  int rows = 240;
+  RawDepthImage depth_image(rows, cols);
+  const int constant_value = 100;
+  depth_image.setTo(constant_value);
+  RGBImage rgb_image(rows, cols);
+  rgb_image.setTo(cv::Vec3b(100, 100, 100));
+  pyramid_calculator.setCameraMatrix(K);
+  pyramid_calculator.setImages(&depth_image, &rgb_image);
+  pyramid_calculator.addLevelParameter(1, 1);
+  pyramid_calculator.prepareContainers();
+  Float5ImageVector images = pyramid_calculator.fullImageDerivativeRowVector();
+  EXPECT_EQ(240, images[0].rows);
+  EXPECT_EQ(320, images[0].cols);
+  for (int r = 0; r < images[0].rows; ++r) {
+    for (int c = 0; c < images[0].cols; ++c) {
+      Vec5f pixel = images[0].at<Vec5f>(r, c);
+      ASSERT_EQ(0, pixel[0]) << "depth row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[1]) << "rgb row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[4]) << "normal z row " << r << " col " << c;
+    }
+  }
+}
+
+TEST(PyramidCalculatorTest, SimpleColDerivativeCheckBeforeCompute) {
+  Eigen::Matrix3f K;
+  // clang-format off
+  K <<
+    285.171, 0, 160,
+    0, 285.171, 120,
+    0, 0, 1;
+  // clang-format on
+  PyramidCalculator pyramid_calculator;
+  int cols = 320;
+  int rows = 240;
+  RawDepthImage depth_image(rows, cols);
+  const int constant_value = 100;
+  depth_image.setTo(constant_value);
+  RGBImage rgb_image(rows, cols);
+  rgb_image.setTo(cv::Vec3b(100, 100, 100));
+  pyramid_calculator.setCameraMatrix(K);
+  pyramid_calculator.setImages(&depth_image, &rgb_image);
+  pyramid_calculator.addLevelParameter(1, 1);
+  pyramid_calculator.prepareContainers();
+  Float5ImageVector images = pyramid_calculator.fullImageDerivativeRowVector();
+  EXPECT_EQ(240, images[0].rows);
+  EXPECT_EQ(320, images[0].cols);
+  for (int r = 0; r < images[0].rows; ++r) {
+    for (int c = 0; c < images[0].cols; ++c) {
+      Vec5f pixel = images[0].at<Vec5f>(r, c);
+      ASSERT_EQ(0, pixel[0]) << "depth row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[1]) << "rgb row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[4]) << "normal z row " << r << " col " << c;
+    }
+  }
+}
+
+
 TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
   Eigen::Matrix3f K;
   // clang-format off
@@ -119,6 +190,78 @@ TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
       } else {
         ASSERT_EQ(-1, pixel[4]) << "normal z row " << r << " col " << c;
       }
+    }
+  }
+}
+
+TEST(PyramidCalculatorTest, SimpleRowDerivativeCheck) {
+  Eigen::Matrix3f K;
+  // clang-format off
+  K <<
+    285.171, 0, 160,
+    0, 285.171, 120,
+    0, 0, 1;
+  // clang-format on
+  PyramidCalculator pyramid_calculator;
+  int cols = 320;
+  int rows = 240;
+  RawDepthImage depth_image(rows, cols);
+  const int constant_value = 100;
+  depth_image.setTo(constant_value);
+  RGBImage rgb_image(rows, cols);
+  rgb_image.setTo(cv::Vec3b(100, 100, 100));
+  pyramid_calculator.setCameraMatrix(K);
+  pyramid_calculator.setImages(&depth_image, &rgb_image);
+  pyramid_calculator.addLevelParameter(1, 1);
+  pyramid_calculator.prepareContainers();
+  pyramid_calculator.compute();
+  Float5ImageVector images = pyramid_calculator.fullImageDerivativeRowVector();
+  EXPECT_EQ(240, images[0].rows);
+  EXPECT_EQ(320, images[0].cols);
+  for (int r = 0; r < images[0].rows; ++r) {
+    for (int c = 0; c < images[0].cols; ++c) {
+      Vec5f pixel = images[0].at<Vec5f>(r, c);
+      ASSERT_EQ(0, pixel[0]) << "rgb row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[1]) << "depth row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[4]) << "normal z row " << r << " col " << c;
+    }
+  }
+}
+
+TEST(PyramidCalculatorTest, SimpleColDerivativeCheck) {
+  Eigen::Matrix3f K;
+  // clang-format off
+  K <<
+    285.171, 0, 160,
+    0, 285.171, 120,
+    0, 0, 1;
+  // clang-format on
+  PyramidCalculator pyramid_calculator;
+  int cols = 320;
+  int rows = 240;
+  RawDepthImage depth_image(rows, cols);
+  const int constant_value = 100;
+  depth_image.setTo(constant_value);
+  RGBImage rgb_image(rows, cols);
+  rgb_image.setTo(cv::Vec3b(100, 100, 100));
+  pyramid_calculator.setCameraMatrix(K);
+  pyramid_calculator.setImages(&depth_image, &rgb_image);
+  pyramid_calculator.addLevelParameter(1, 1);
+  pyramid_calculator.prepareContainers();
+  pyramid_calculator.compute();
+  Float5ImageVector images = pyramid_calculator.fullImageDerivativeColVector();
+  EXPECT_EQ(240, images[0].rows);
+  EXPECT_EQ(320, images[0].cols);
+  for (int r = 0; r < images[0].rows; ++r) {
+    for (int c = 0; c < images[0].cols; ++c) {
+      Vec5f pixel = images[0].at<Vec5f>(r, c);
+      ASSERT_EQ(0, pixel[0]) << "rgb row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[1]) << "depth row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
+      ASSERT_EQ(0, pixel[4]) << "normal z row " << r << " col " << c;
     }
   }
 }
