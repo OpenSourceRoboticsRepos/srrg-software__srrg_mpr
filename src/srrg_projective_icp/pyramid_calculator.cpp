@@ -151,7 +151,7 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   LevelParametersVector::iterator lp_it;
   for (lp_it = _level_parameter_vector.begin();
        lp_it != _level_parameter_vector.end(); ++lp_it) {
-    const float& camera_scaling = 1. / (float)(*lp_it).scale;
+    const float& camera_scaling = 1. / (float)lp_it->scale;
 
     const float rows = camera_scaling * (float)_rows;
     const float cols = camera_scaling * (float)_cols;
@@ -220,8 +220,7 @@ void PyramidCalculator::compute() {
   // compute Normal Image, i.e. Float3Image containing the normals for every
   // pixel
   Float3Image normals_image;
-  computeSimpleNormals(normals_image, points_image, 3, 3,
-                       0.3);  // default values
+  computeSimpleNormals(normals_image, points_image, 3, 3, 0.3);
   Float3Image smoothed_normals_image;
   normalBlur(smoothed_normals_image, normals_image, 3, 3);
 
@@ -234,9 +233,9 @@ void PyramidCalculator::compute() {
       _full_image_derivative_c_vector.begin();
   CameraMatrixVector::iterator k_it = _K_vec.begin();
 
-  for (lp_it; lp_it != _level_parameter_vector.end();
-       ++lp_it, ++full_img_it, ++full_img_der_r_it, ++full_img_der_c_it,
-       ++k_it) {
+  for (; lp_it != _level_parameter_vector.end(); ++lp_it, ++full_img_it,
+                                                 ++full_img_der_r_it,
+                                                 ++full_img_der_c_it, ++k_it) {
     const Eigen::Matrix3f& k = (*k_it);
     const float& fx = k(0, 0);
     const float& fy = k(1, 1);
@@ -261,8 +260,7 @@ void PyramidCalculator::compute() {
       std::cerr << "|PyramidCalculator|compute|grayResize|done|" << std::endl;
     }
 
-    // depth
-    // have a look at shrinkDepth method
+    // depth have a look at shrinkDepth method
     cv::resize(depth_image, full_image_split[1], full_image_split[1].size(), fx,
                fy);
 
@@ -304,7 +302,7 @@ void PyramidCalculator::compute() {
     cv::imshow("normals", normal_merge);
 
     // merge
-    cv::merge(full_image_split /*, full_image_split.size()*/, full_image);
+    cv::merge(full_image_split, full_image);
 
     if (_debug) {
       std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
