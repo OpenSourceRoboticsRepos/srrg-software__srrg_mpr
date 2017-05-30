@@ -1,7 +1,7 @@
 #pragma once
 #include <iostream>
-#include <srrg_nicp/projective_aligner.h>
 #include <srrg_nicp/base_projector.h>
+#include <srrg_nicp/projective_aligner.h>
 #include <vector>
 
 namespace srrg_projective_icp {
@@ -22,7 +22,7 @@ using srrg_core::Float3Image;
 using srrg_core::RawDepthImage;
 using srrg_core::Float5Image;
 using srrg_core::FloatImage;
- 
+
 class PyramidCalculator {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
@@ -36,14 +36,12 @@ class PyramidCalculator {
   // set
   inline void setCameraMatrix(const Eigen::Matrix3f& K_) {
     _K = K_;
-    if(_debug)
-      std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
+    if (_debug) std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
   }
   inline void setRowsCols(const int rows, const int cols) {
     _rows = rows;
     _cols = cols;
-    if(_debug)
-      std::cerr << "|PyramidCalculator|setRowsCols|" << std::endl;
+    if (_debug) std::cerr << "|PyramidCalculator|setRowsCols|" << std::endl;
   }
   inline void setImages(srrg_core::RawDepthImage* depth_image,
                         srrg_core::RGBImage* rgb_image) {
@@ -51,11 +49,13 @@ class PyramidCalculator {
     _rgb_image = rgb_image;
   }
   void setDebug(const bool debug);
-  
+
   // get
   inline Eigen::Matrix3f K() { return _K; }
-  inline LevelParametersVector levelParametersVector(){return _level_parameter_vector;}
-  inline CameraMatrixVector cameraMatrixVector() {return _K_vec;}
+  inline LevelParametersVector levelParametersVector() {
+    return _level_parameter_vector;
+  }
+  inline CameraMatrixVector cameraMatrixVector() { return _K_vec; }
   inline Float5ImageVector fullImageVector() { return _full_image_vector; }
   inline Float5ImageVector fullImageDerivativeRowVector() {
     return _full_image_derivative_r_vector;
