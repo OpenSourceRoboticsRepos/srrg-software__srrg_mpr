@@ -75,24 +75,21 @@ int main(int argc, char** argv) {
     }
   }
 
-
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
   // add levels (scale, iterations)
-  pyramid_calculator.addLevelParameter(2,1);
-  pyramid_calculator.addLevelParameter(4,1);
-  pyramid_calculator.addLevelParameter(8,1);
-  pyramid_calculator.addLevelParameter(16,1);
+  pyramid_calculator.addLevelParameter(2, 1);
+  pyramid_calculator.addLevelParameter(4, 1);
+  pyramid_calculator.addLevelParameter(8, 1);
+  pyramid_calculator.addLevelParameter(16, 1);
 
-  
   bool pyramid_initialized = false;
-  
-  
+
   MessageReader reader;
-  reader.open(filename);  
-  
+  reader.open(filename);
+
   while (reader.good()) {
     BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -121,11 +118,11 @@ int main(int argc, char** argv) {
         dynamic_cast<PinholeImageMessage*>(base_depth_img);
 
     if (pinhole_depth_img) {
-      if(!pyramid_initialized) {
-	//set camera matrix, rows, cols
-	pyramid_calculator.setCameraMatrix(pinhole_depth_img->cameraMatrix());
-	pyramid_calculator.setRowsCols(rgb_image.rows, rgb_image.cols);
-	pyramid_initialized = true;
+      if (!pyramid_initialized) {
+        // set camera matrix, rows, cols
+        pyramid_calculator.setCameraMatrix(pinhole_depth_img->cameraMatrix());
+        pyramid_calculator.setRowsCols(rgb_image.rows, rgb_image.cols);
+        pyramid_initialized = true;
       }
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(&depth_image, &rgb_image);
