@@ -52,6 +52,10 @@ namespace srrg_projective_icp {
       throw std::runtime_error("I'm a creep, I'm a weirdo");
     if(_rows == 0 || _cols == 0)
       throw std::runtime_error("setup rows and cols, burp");
+
+    Cloud pruned_cloud = _cloud;
+    // from here on the scaling HAS TO be from highest resolution to lowest
+    // since the pruned_cloud will be reused step by step
     
     CloudsVector::iterator cloud_vec_it = _clouds_vector.begin();
     LevelParametersVector::iterator lev_par_it = _level_parameters_vector.begin();
@@ -66,7 +70,12 @@ namespace srrg_projective_icp {
       // here we should project with the scaled projector
       // call the shrinkOnIndices, and unproject to obtain
       // sparser clouds to be stored in CloudsVector
+      FloatImage zbuffer;
+      IntImage indices;
+      _projector->project(zbuffer, indices, Eigen::Isometry3f::Identity(), pruned_cloud);
+      shrinkOnIndices(pruned_cloud, indices);
 
+      (*cloud_vec_it) = new Cloud(pruned_cloud);
       //---------------------
       
       _projector->popState();
