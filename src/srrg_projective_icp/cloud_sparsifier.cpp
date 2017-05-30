@@ -5,15 +5,25 @@ namespace srrg_projective_icp {
   CloudSparsifier::CloudSparsifier() {
     _preparation_done = false;
     _projector = 0;
+    _camera_matrix = Eigen::Matrix3f::Identity();\
+    _camera_info = 0;
+    _rows = 0;
+    _cols = 0;
   }
 
   void CloudSparsifier::prepareContainers() {
     if(_preparation_done)
       return;
-    if(!_level_parameters_vector.size() || !_cloud.size())
-      throw std::runtime_error("bring us the baby, and wipe out your debt");
+    if(!_level_parameters_vector.size() || !_cloud.size() || _camera_matrix == Eigen::Matrix3f::Identity())
+      throw std::runtime_error("bring us the girl, and wipe away the debt");
 
+    _camera_info = new PinholeCameraInfo();
+    _camera_info->setCameraMatrix(_camera_matrix);
+    _camera_info->setDepthScale(1.f); //we want meters
+    
     _projector = new PinholeProjector();
+    _projector->setCameraInfo(_camera_info);
+    
     _clouds_vector.resize(_level_parameters_vector.size());
     _preparation_done = true;
     
@@ -38,13 +48,28 @@ namespace srrg_projective_icp {
   void CloudSparsifier::compute() {
     prepareContainers();
 
+    if(_clouds_vector.size() != _level_parameters_vector.size())
+      throw std::runtime_error("I'm a creep, I'm a weirdo");
+    if(_rows == 0 || _cols == 0)
+      throw std::runtime_error("setup rows and cols, burp");
+    
     CloudsVector::iterator cloud_vec_it = _clouds_vector.begin();
     LevelParametersVector::iterator lev_par_it = _level_parameters_vector.begin();
-    CameraMatrixVector::iterator k_it = _K_vec.begin();
-    for(; cloud_vec_it != _clouds_vector.end(); ++cloud_vec_it, ++lev_par_it, ++k_it) {
-      const Eigen::Matrix3f& scaledK = (*k_it);
-      //      _projector->setK(scaledK);
-      // a cameraInfo is needed
+    for(; cloud_vec_it != _clouds_vector.end(); ++cloud_vec_it, ++lev_par_it) {
+      const LevelParameters& level_param = (*lev_par_it); 
+      float camera_scaling = 1. / level_param.scale;
+      _projector->pushState();
+      _projector->setImageSize(camera_scaling * _rows, camera_scaling * _cols);
+      _projector->scaleCamera(camera_scaling);
+
+      // TODO
+      // here we should project with the scaled projector
+      // call the shrinkOnIndices, and unproject to obtain
+      // sparser clouds to be stored in CloudsVector
+
+      //---------------------
+      
+      _projector->popState();
       
     }   
   }

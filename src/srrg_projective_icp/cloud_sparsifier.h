@@ -2,6 +2,7 @@
 #include <iostream>
 #include <vector>
 #include <srrg_nicp/pinhole_projector.h>
+#include <srrg_core_map/pinhole_camera_info.h>
 
 #include "pyramid_calculator.h"
 
@@ -11,6 +12,7 @@ namespace srrg_projective_icp {
   typedef std::vector<Cloud*> CloudsVector;
   using srrg_nicp::PinholeProjector;
   using srrg_core::IntImage;
+  using srrg_core_map::PinholeCameraInfo;
   
   class CloudSparsifier {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -28,6 +30,13 @@ namespace srrg_projective_icp {
     inline void setCloud(const Cloud& cloud_){
       _cloud = cloud_;
     }
+    inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix_) {
+      _camera_matrix = camera_matrix_;
+    }
+    inline void setRowsCols(const int rows, const int cols) {
+      _rows = rows;
+      _cols = cols;
+    }
     
     //get
     inline CloudsVector cloudsVector(){return _clouds_vector;}
@@ -44,8 +53,12 @@ namespace srrg_projective_icp {
     CameraMatrixVector _K_vec;
     CloudsVector _clouds_vector;
     bool _preparation_done;
+    Eigen::Matrix3f _camera_matrix;
+    int _rows;
+    int _cols;
     
     PinholeProjector* _projector;
+    PinholeCameraInfo* _camera_info;
   };
   
 
