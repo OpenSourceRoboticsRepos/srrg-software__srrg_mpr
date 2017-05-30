@@ -36,6 +36,8 @@ class PyramidCalculator {
   // set
   inline void setCameraMatrix(const Eigen::Matrix3f& K_) {
     _K = K_;
+    _cols = 2 * _K(0, 2);
+    _rows = 2 * _K(1, 2);
     if (_debug) std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
   }
   inline void setRowsCols(const int rows, const int cols) {
@@ -83,7 +85,7 @@ class PyramidCalculator {
   }
 
  private:
-  Eigen::Matrix3f _K;  // camera_matrix
+  Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix
   int _rows = 0;
   int _cols = 0;
   srrg_core::RawDepthImage* _depth_image = nullptr;

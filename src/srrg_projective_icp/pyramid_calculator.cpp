@@ -60,20 +60,7 @@ inline void normalBlur(Float3Image& dest,
 /*
   base ctor
 */
-PyramidCalculator::PyramidCalculator() {
-  _K = Eigen::Matrix3f::Identity();
-  _rows = 0;
-  _cols = 0;
-  _depth_image = 0;
-  _rgb_image = 0;
-  _full_image_vector.clear();
-  _full_image_derivative_r_vector.clear();
-  _full_image_derivative_c_vector.clear();
-  _level_parameter_vector.clear();
-  _K_vec.clear();
-  _k_vec_computed = false;
-  _debug = false;
-}
+PyramidCalculator::PyramidCalculator() {}
 
 /*
   another ctor
@@ -125,7 +112,7 @@ void PyramidCalculator::computeDirectionVectorsImage() {
 void PyramidCalculator::prepareContainers() {
   if (_k_vec_computed) return;
   if (_K == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0)
-    throw std::runtime_error("Leona', nun capisc nient!");
+    throw std::runtime_error("Cannot prepare containers.");
 
   // compute image directions
   computeDirectionVectorsImage();
