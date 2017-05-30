@@ -77,22 +77,27 @@ class PyramidCalculator {
                           const Float3Image& direction_vectors_image,
                           const FloatImage& depth_image);
 
+  bool inline valid() const {
+    return _rows > 0 && _cols > 0 && _depth_image && _rgb_image &&
+           _k_vec_computed;
+  }
+
  private:
   Eigen::Matrix3f _K;  // camera_matrix
-  int _rows;
-  int _cols;
-  srrg_core::RawDepthImage* _depth_image;
-  srrg_core::RGBImage* _rgb_image;
+  int _rows = 0;
+  int _cols = 0;
+  srrg_core::RawDepthImage* _depth_image = nullptr;
+  srrg_core::RGBImage* _rgb_image = nullptr;
 
   Float5ImageVector _full_image_vector;
   Float5ImageVector _full_image_derivative_r_vector;
   Float5ImageVector _full_image_derivative_c_vector;
   CameraMatrixVector _K_vec;
-  bool _k_vec_computed;
+  bool _k_vec_computed = false;
   Float3Image _direction_vectors_image;
 
   LevelParametersVector _level_parameter_vector;
 
-  bool _debug;
+  bool _debug = false;
 };
 }
