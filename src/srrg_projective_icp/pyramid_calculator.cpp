@@ -78,8 +78,8 @@ PyramidCalculator::PyramidCalculator() {
 /*
   another ctor
 */
-PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K) {
-  PyramidCalculator();
+PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K)
+    : PyramidCalculator() {
   setCameraMatrix(K);
 }
 
