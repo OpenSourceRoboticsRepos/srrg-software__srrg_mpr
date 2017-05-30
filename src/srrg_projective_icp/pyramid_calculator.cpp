@@ -275,8 +275,10 @@ void PyramidCalculator::compute() {
     }
 
     // due to the FloatImage conversion you may not see anything here
-    cv::imshow("intensity", full_image_split[0]);
-    cv::imshow("depth", full_image_split[1] * 5);
+    if (_debug) {
+      cv::imshow("intensity", full_image_split[0]);
+      cv::imshow("depth", full_image_split[1] * 5);
+    }
 
     // only for visualization
     std::vector<cv::Mat> normals_splitted;
@@ -285,8 +287,7 @@ void PyramidCalculator::compute() {
     normals_splitted.push_back(full_image_split[4]);
     cv::Mat normal_merge;
     cv::merge(normals_splitted, normal_merge);
-    cv::imshow("normals", normal_merge);
-
+    if (_debug) { cv::imshow("normals", normal_merge); }
     // merge
     cv::merge(full_image_split, full_image);
 
@@ -305,7 +306,7 @@ void PyramidCalculator::compute() {
       std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
     }
 
-    cv::waitKey(1);
+    if (_debug) { cv::waitKey(1); }
   }
 }
 
