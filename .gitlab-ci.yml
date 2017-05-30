@@ -33,6 +33,9 @@ build_kinetic:
   stage: build
   script:
   - catkin build --no-status --verbose
+  - catkin run_tests --no-status --verbose
+  - catkin test --no-status --verbose
+
 
 build_indigo:
   <<: *ros_job
@@ -40,3 +43,5 @@ build_indigo:
   stage: build
   script:
   - catkin build --no-status --verbose
+  - catkin run_tests --no-status --verbose
+  - catkin test --no-status --verbose
