@@ -21,6 +21,9 @@
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_boss"
 		}
 	],
 	"settings":
