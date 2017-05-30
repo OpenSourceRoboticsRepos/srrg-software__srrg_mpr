@@ -150,7 +150,6 @@ TEST(PyramidCalculatorTest, SimpleColDerivativeCheckBeforeCompute) {
   }
 }
 
-
 TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
   Eigen::Matrix3f K;
   // clang-format off
