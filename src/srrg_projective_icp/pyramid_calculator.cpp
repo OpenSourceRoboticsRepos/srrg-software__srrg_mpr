@@ -142,7 +142,6 @@ void PyramidCalculator::scaleCameraMatrixVector() {
 
     const float rows = camera_scaling * (float)_rows;
     const float cols = camera_scaling * (float)_cols;
-
     full_image.create(rows, cols);
     _full_image_vector.push_back(full_image);
     full_image_derivative_row.create(rows, cols);

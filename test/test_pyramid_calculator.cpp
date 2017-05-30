@@ -20,7 +20,7 @@ TEST(PyramidCalculatorTest, FailCompute) {
   }
 }
 
-TEST(PyramidCalculatorTest, SetImages) {
+TEST(PyramidCalculatorTest, SimpleNumberOfImages) {
   Eigen::Matrix3f K;
   // clang-format off
   K <<
@@ -37,5 +37,10 @@ TEST(PyramidCalculatorTest, SetImages) {
   rgb_image.setTo(cv::Vec3b(100, 100, 100));
   pyramid_calculator.setCameraMatrix(K);
   pyramid_calculator.setImages(&depth_image, &rgb_image);
+  pyramid_calculator.addLevelParameter(1, 1);
   pyramid_calculator.prepareContainers();
+  EXPECT_EQ(1, pyramid_calculator.fullImageVector().size());
+  EXPECT_EQ(1, pyramid_calculator.cameraMatrixVector().size());
+  EXPECT_EQ(1, pyramid_calculator.fullImageDerivativeRowVector().size());
+  EXPECT_EQ(1, pyramid_calculator.fullImageDerivativeColVector().size());
 }
