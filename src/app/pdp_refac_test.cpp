@@ -97,15 +97,14 @@ int main(int argc, char** argv) {
     if (!base_img) { continue; }
 
     BaseImageMessage *base_depth_img = 0, *base_rgb_img = 0;
-    size_t i;
-    for (i = 0; i < synchronizers.size(); i++) {
-      synchronizers[i].putMessage(base_img);
-      if (synchronizers[i].messagesReady()) {
+    for (MessageTimestampSynchronizer& synchronizer : synchronizers) {
+      synchronizer.putMessage(base_img);
+      if (synchronizer.messagesReady()) {
         base_depth_img = dynamic_cast<BaseImageMessage*>(
-            synchronizers[i].messages()[0].get());
-        if (synchronizers[i].messages().size() > 1) {
+            synchronizer.messages()[0].get());
+        if (synchronizer.messages().size() > 1) {
           base_rgb_img = dynamic_cast<BaseImageMessage*>(
-              synchronizers[i].messages()[1].get());
+              synchronizer.messages()[1].get());
         }
         break;
       }
