@@ -32,16 +32,16 @@ void MinimalSolver::compute() {
     std::cerr
         << "You leave the damping to 0.f by default\nMay the force be with you";
 
-  // this solver reset each time the (_T)ransform
-  _T.setIdentity();
-
   linearize();
   _H += Matrix6f::Identity() * _damping;
 
+  std::cerr << std::endl << _H << std::endl;
+  std::cerr << std::endl << _b.transpose() << std::endl;
+  
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
 
-  _T = v2tEuler(dx) /* *_T */;
+  _T = v2tEuler(dx)  *_T ;
 
   // ensure that the computed linear part of _T
   // is a rotation matrix
@@ -72,6 +72,21 @@ void MinimalSolver::linearize() {
 
     float chi = e.dot(e);
 
+    for(size_t l = 0; l < 5; ++l){
+      if(std::isnan(e(l))){
+	std::cerr << std::endl << e.transpose() << std::endl;
+	throw std::runtime_error("BATMAAAAANAnAnA");
+      }
+    }
+
+    for(int r = 0; r < 5; ++r)
+      for(int c = 0; c < 6; ++c){
+      if(std::isnan(J(r,c))){
+	std::cerr << std::endl << J << std::endl;
+	throw std::runtime_error("BATMAAAAANAnAnA");
+      }
+    }
+    
     if (chi > max_error) {
       lambda = sqrt(max_error / chi);
     } else {
@@ -89,7 +104,7 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
                                      const RichPoint& full_point) {
   using namespace std;
   // remap the point
-  const float intensity = full_point.rgb().norm();
+  const float intensity = full_point.rgb().norm(); //rectalPain
   const Eigen::Vector3f robot_point = _T * full_point.point();
   const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
 
@@ -121,6 +136,15 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
     -dx[3], -dy[3],
     -dx[4], -dy[4];
   // clang-format on
+
+  for(int i = 0; i < 5; ++i){
+    for(int j = 0; j < 2; ++j){
+      if(std::isnan(image_derivatives(i,j))){
+	std::cerr << "\nimage derivative "<< i+1 << " " << j+1 << "\n" << image_derivatives << std::endl;
+	throw std::runtime_error("Naaaananana");
+      }
+    }
+  }
 
   // compute the rotational part of the pose jacobian, the translation is the
   // identity

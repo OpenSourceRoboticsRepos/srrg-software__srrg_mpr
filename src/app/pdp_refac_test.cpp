@@ -23,6 +23,7 @@
 
 #include "srrg_projective_icp/cloud_sparsifier.h"
 #include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/minimal_solver.h"
 
 using namespace std;
 using namespace srrg_core;
@@ -104,6 +105,12 @@ int main(int argc, char** argv) {
   CloudSparsifier cloud_sparsifier;
   cloud_sparsifier.setLevelParametersVector(level_parameter_vector);
 
+  /// Minimal Solver
+  ///
+  MinimalSolver solver;
+  solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  solver.setDamping(100);
+  
   bool pyramid_and_sparsifier_init = false;
 
   /// Stats
@@ -163,13 +170,45 @@ int main(int argc, char** argv) {
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(&depth_image, &rgb_image);
       pyramid_calculator.compute();
-
+      // get data
+      const Float5ImageVector& full_image_vector = pyramid_calculator.fullImageVector();
+      const Float5ImageVector& full_image_derivative_row_vector = pyramid_calculator.fullImageDerivativeRowVector();
+      const Float5ImageVector& full_image_derivative_col_vector = pyramid_calculator.fullImageDerivativeColVector();
+      const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
+      
       // compute a test on CloudSparsifier
       Cloud cloud;
       projector->unproject(cloud, depth_image);
+      Vector6f test_v;
+      test_v << 0.05f, 0.05f, 0.f, 0.f, 0.f, 0.f;
+      const Eigen::Isometry3f test_T = v2t(Vector6f(test_v));
+      cloud.transformInPlace(test_T);
       cloud_sparsifier.setCloud(cloud);
       cloud_sparsifier.compute();
+      // get data
+      const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
 
+      if(full_image_vector.size() != full_image_derivative_col_vector.size() ||
+	 full_image_vector.size() != full_image_derivative_row_vector.size() ||
+	 full_image_vector.size() != clouds_ptr_vector.size())
+	throw std::runtime_error("size mismatch between Float5ImageVectors AND/OR CloudsVector");
+      
+      CameraMatrixVector::const_iterator k_it = k_vec.begin();
+      int idx = 0;
+      for(; k_it != k_vec.end(); ++k_it, ++idx) {
+
+	solver.setCameraMatrix(*k_it);
+	solver.setFullImage(full_image_vector[idx]);
+	solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
+	solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+	solver.setCloud(*clouds_ptr_vector[idx]);
+
+	solver.compute();
+	const Eigen::Isometry3f& T = solver.T();
+	std::cerr << t2v(T).transpose() << std::endl;
+	
+      }
+      
       ++number_of_frames_current_window;
     }
 
