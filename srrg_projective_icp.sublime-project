@@ -24,6 +24,9 @@
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/srrg_boss"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core"
 		}
 	],
 	"settings":

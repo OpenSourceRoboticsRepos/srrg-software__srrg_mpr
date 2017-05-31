@@ -183,12 +183,7 @@ TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
       ASSERT_EQ(exp_depth, pixel[1]) << "depth row " << r << " col " << c;
       ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
       ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
-      if (r < 6 || r >= images[0].rows - 6 || c < 6 ||
-          c >= images[0].cols - 6) {
-        ASSERT_EQ(0, pixel[4]) << "normal z row " << r << " col " << c;
-      } else {
-        ASSERT_EQ(-1, pixel[4]) << "normal z row " << r << " col " << c;
-      }
+      ASSERT_EQ(-1, pixel[4]) << "normal z row " << r << " col " << c;
     }
   }
 }

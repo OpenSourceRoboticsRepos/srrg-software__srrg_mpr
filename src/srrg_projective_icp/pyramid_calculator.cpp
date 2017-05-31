@@ -1,58 +1,7 @@
 #include "pyramid_calculator.h"
+#include "normal_computer.h"
 
 namespace srrg_projective_icp {
-
-// from srrg_nicp
-inline void computeSimpleNormals(Float3Image& normalImage,
-                                 const Float3Image& pointImage,
-                                 int xgap,
-                                 int ygap,
-                                 float max_distance = 0.1) {
-  normalImage.create(pointImage.rows, pointImage.cols);
-  normalImage = cv::Vec3f(0, 0, 0);
-  max_distance *= max_distance;
-  for (int r = ygap; r < normalImage.rows - ygap; r++) {
-    for (int c = xgap; c < normalImage.cols - xgap; c++) {
-      const cv::Vec3f& p = pointImage.at<cv::Vec3f>(r - ygap, c - xgap);
-      if (norm(p) == 0) { continue; }
-      const cv::Vec3f& px = pointImage.at<cv::Vec3f>(r - ygap, c + xgap);
-      if (norm(px) == 0) { continue; }
-      const cv::Vec3f& py = pointImage.at<cv::Vec3f>(r + ygap, c - xgap);
-      if (norm(py) == 0) { continue; }
-      cv::Vec3f dx = px - p;
-      cv::Vec3f dy = py - p;
-      if (norm(dx) > max_distance || norm(dy) > max_distance) { continue; }
-
-      cv::Vec3f n = dy.cross(dx);
-      n = normalize(n);
-      if (n.dot(p) > 0) { n = -n; }
-      normalImage.at<cv::Vec3f>(r, c) = n;
-    }
-  }
-}
-
-// from srrg_nicp
-inline void normalBlur(Float3Image& dest,
-                       const Float3Image& src,
-                       int window,
-                       int start) {
-  dest.create(src.rows, src.cols);
-  dest = cv::Vec3f(0, 0, 0);
-  for (int r = start + window; r < dest.rows - start - window; r++) {
-    for (int c = start + window; c < dest.cols - start - window; c++) {
-      cv::Vec3f n(0, 0, 0);
-      for (int rr = -window; rr <= window; rr++) {
-        for (int cc = -window; cc <= window; cc++) {
-          n += src.at<cv::Vec3f>(r + rr, c + cc);
-        }
-      }
-      float norm = n.dot(n);
-      if (norm > 0) { n *= (1. / sqrt(norm)); }
-      dest.at<cv::Vec3f>(r, c) = n;
-    }
-  }
-}
-
 /*
   base ctor
 */
@@ -201,10 +150,11 @@ void PyramidCalculator::compute() {
 
   // compute Normal Image, i.e. Float3Image containing the normals for every
   // pixel
-  Float3Image normals_image;
-  computeSimpleNormals(normals_image, points_image, 3, 3, 0.3);
-  Float3Image smoothed_normals_image;
-  normalBlur(smoothed_normals_image, normals_image, 3, 3);
+  int window_size = 3;
+  float max_normal_dist_threshold = 0.3f;
+  NormalComputer normal_computer(points_image, window_size, window_size,
+                                 window_size, max_normal_dist_threshold);
+  Float3Image smoothed_normals_image = normal_computer.computeNormals();
 
   // iterate over _level_parameter_vector
   LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
