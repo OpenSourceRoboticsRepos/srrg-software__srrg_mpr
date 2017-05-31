@@ -1,0 +1,176 @@
+#include "minimal_solver.h"
+#include "pdp_defs.h"
+
+namespace srrg_projective_icp {
+
+MinimalSolver::MinimalSolver() {
+  _T = Eigen::Isometry3f::Identity();
+  _camera_matrix = Eigen::Matrix3f::Identity();
+  _H = Matrix6f::Identity();
+  _b = Vector6f::Zero();
+  _rows = 0;
+  _cols = 0;
+  _max_depth = 0.f;  // usually taken from projector->MaxDistance()
+  _min_depth = 0.f;
+  _damping = 0.f;
+}
+
+void MinimalSolver::compute() {
+  if (_rows == 0 || _cols == 0)
+    throw std::runtime_error("You forgot to setup image!");
+  if(_rows != _derivative_rows.rows || _cols != _derivative_rows.cols)
+    throw std::runtime_error(
+        "Mismatch between image size and derivative(rows) image size!");
+  if(_rows != _derivative_cols.rows || _cols != _derivative_cols.cols)
+    throw std::runtime_error(
+        "Mismatch between image size and derivative(cols) image size!");
+  if (_camera_matrix == Eigen::Matrix3f::Identity())
+    throw std::runtime_error("You forgot to setup camera matrix!");
+  if (_max_depth == 0.f || _min_depth == 0.f)
+    throw std::runtime_error("You forgot to setup min&max depth!");
+  if (_damping == 0.f)
+    std::cerr
+        << "You leave the damping to 0.f by default\nMay the force be with you";
+
+  // this solver reset each time the (_T)ransform
+  _T.setIdentity();
+
+  linearize();
+  _H += Matrix6f::Identity() * _damping;
+
+  // compute a solution
+  Vector6f dx = _H.ldlt().solve(-_b);
+
+  _T = v2tEuler(dx) /* *_T */;
+
+  // ensure that the computed linear part of _T
+  // is a rotation matrix
+  Eigen::Matrix3f R = _T.linear();
+  Eigen::Matrix3f E = R.transpose() * R;
+  E.diagonal().array() -= 1;
+  _T.linear() -= 0.5 * R * E;
+}
+
+void MinimalSolver::linearize() {
+  _H.setZero();
+  _b.setZero();
+  Matrix5f omega;
+  omega.setIdentity();
+  omega(0, 0) = 1;               // depth
+  omega(1, 1) = 1;               // intensity
+  omega.block<3, 3>(2, 2) *= 1;  // normal
+  int error = 0;
+  const float max_error = 2;
+  float lambda = 1;
+  Vector5f e;
+  Matrix5_6f J;
+  int num_inliers = 0;
+  for (size_t i = 0; i < _cloud.size(); ++i) {
+    e.setZero();
+    J.setZero();
+    if (!errorAndJacobian(e, J, _cloud[i])) { continue; }
+
+    float chi = e.dot(e);
+
+    if (chi > max_error) {
+      lambda = sqrt(max_error / chi);
+    } else {
+      num_inliers++;
+    }
+    error += chi;
+    _H.noalias() += J.transpose() * /*omega * */ J * lambda;
+    _b.noalias() += J.transpose() * /*omega * */ e * lambda;
+  }
+  std::cerr << "chi2:\t" << error / _cloud.size() << std::endl;
+}
+
+bool MinimalSolver::errorAndJacobian(Vector5f& error,
+                                     Matrix5_6f& jacobian,
+                                     const RichPoint& full_point) {
+  using namespace std;
+  // remap the point
+  const float intensity = full_point.rgb().norm();
+  const Eigen::Vector3f robot_point = _T * full_point.point();
+  const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
+
+  // if behind or too far, do nothing
+  const float z = robot_point.z();
+  if (z < _min_depth || z > _max_depth) return false;
+
+  // project the point
+  const float iz = 1.0f / z;
+  const Eigen::Vector3f camera_point = _camera_matrix * robot_point;
+  const Eigen::Vector2f image_point(camera_point.x() * iz,
+                                    camera_point.y() * iz);
+  const float& row = image_point.y();
+  const float& col = image_point.x();
+
+  // fetch the image measurement and derivatives
+  const Vec5f& cv_measurement = _full_image.at<Vec5f>(round(row), round(col));
+  const Vec5f& dx = _derivative_rows.at<Vec5f>(round(row), round(col));
+  const Vec5f& dy = _derivative_cols.at<Vec5f>(round(row), round(col));
+  Vector5f measurement;
+  measurement << cv_measurement[0], cv_measurement[1], cv_measurement[2],
+      cv_measurement[3], cv_measurement[4];
+  Matrix5_2f image_derivatives;  // with the '-' sign already
+  // clang-format off
+  image_derivatives <<
+    -dx[0], -dy[0],
+    -dx[1], -dy[1],
+    -dx[2], -dy[2],
+    -dx[3], -dy[3],
+    -dx[4], -dy[4];
+  // clang-format on
+
+  // compute the rotational part of the pose jacobian, the translation is the
+  // identity
+  const Eigen::Matrix3f J_pose_R = skew(-robot_point);
+
+  // extract values from hom for readability
+  const float iz2 = iz * iz;
+
+  // enable this when confident
+  // extract the valiues from camera matrix
+  const float& fx = _camera_matrix(0, 0);
+  const float& fy = _camera_matrix(1, 1);
+  const float& cx = _camera_matrix(0, 2);
+  const float& cy = _camera_matrix(1, 2);
+
+  // computes J_hom*K explicitly to avoid matrix multiplication
+  // and stores it in the right part of J_proj
+  Matrix2_6f J_proj;
+  J_proj.setZero();
+  // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
+  J_proj(0, 0) = J_proj(0, 3) = fx * iz;
+  J_proj(1, 1) = J_proj(1, 4) = fy * iz;
+  J_proj(0, 2) = J_proj(0, 5) = cx * iz - camera_point.x() * iz2;
+  J_proj(1, 2) = J_proj(1, 5) = cy * iz - camera_point.y() * iz2;
+
+  // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
+  J_proj.block<2, 3>(0, 3) *= J_pose_R;
+
+  // subtract the projected value from fetched value to get error
+  // cerr << "reference" << error.transpose() << endl;
+  Vector5f prediction;
+  prediction[0] = intensity;
+  prediction[1] = z;
+  prediction[2] = predicted_normal[0];
+  prediction[3] = predicted_normal[1];
+  prediction[4] = predicted_normal[2];
+
+  error = prediction - measurement;
+
+  // chain rule to get the jacobian
+  jacobian = image_derivatives * J_proj;
+
+  // massage the jacobian by subtracting the derivatives of the projected
+  // quantities
+  jacobian.block<1, 3>(1, 3) += J_pose_R.row(2);
+  jacobian(1, 2) += 1;
+
+  // J_normal/dPert -= -skew(predicted normal)
+  jacobian.block<3, 3>(2, 3) += skew(-predicted_normal);
+
+  return true;
+}
+}

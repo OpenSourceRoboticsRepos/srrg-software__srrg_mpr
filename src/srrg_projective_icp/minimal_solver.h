@@ -1,0 +1,79 @@
+#pragma once
+#include "cloud_sparsifier.h"
+#include "pyramid_calculator.h"
+#include <iostream>
+
+namespace srrg_projective_icp {
+
+using srrg_core::RichPoint;
+typedef Eigen::Matrix<float, 5, 1> Vector5f;
+typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
+typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
+typedef Eigen::Matrix<float, 5, 2> Matrix5_2f;
+using srrg_core::Matrix6f;
+using srrg_core::Vector6f;
+using srrg_core::Vec5f;
+
+class MinimalSolver {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+
+ public:
+  MinimalSolver();
+  ~MinimalSolver() {}
+
+  // set
+  inline void setFullImage(const Float5Image& full_image) {
+    _full_image = full_image;
+    _rows = _full_image.rows;
+    _cols = _full_image.cols;
+  }
+  inline void setDerivativeRows(const Float5Image& derivative_rows) {
+    _derivative_rows = derivative_rows;
+  }
+  inline void setDerivativeCols(const Float5Image& derivative_cols) {
+    _derivative_cols = derivative_cols;
+  }
+  inline void setCloud(const Cloud& cloud) { _cloud = cloud; }
+  inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
+    _camera_matrix = camera_matrix;
+  }
+  inline void setMinMaxDepth(const float& min_depth, const float& max_depth) {
+    _min_depth = min_depth;
+    _max_depth = max_depth;
+  }
+  inline void setDamping(const float& damping) {
+    _damping = damping;
+  }
+  
+  // get
+  inline Eigen::Isometry3f T() { return _T; }
+
+  // do stuff
+  void compute();
+
+ protected:
+  void linearize();
+  bool errorAndJacobian(Vector5f& error,
+                        Matrix5_6f& jacobian,
+                        const RichPoint& full_point);
+  
+ private:
+  Eigen::Isometry3f _T;
+
+  int _rows;
+  int _cols;
+  Eigen::Matrix3f _camera_matrix;
+
+  Matrix6f _H;
+  Vector6f _b;
+  
+  float _max_depth;
+  float _min_depth;
+  float _damping;
+
+  Float5Image _full_image;
+  Float5Image _derivative_rows;
+  Float5Image _derivative_cols;
+  Cloud _cloud;
+};
+}
