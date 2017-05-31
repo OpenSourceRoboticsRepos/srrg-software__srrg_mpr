@@ -21,8 +21,8 @@
 #include <iostream>
 #include <vector>
 
-#include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/cloud_sparsifier.h"
+#include "srrg_projective_icp/pyramid_calculator.h"
 
 using namespace std;
 using namespace srrg_core;
@@ -84,9 +84,9 @@ int main(int argc, char** argv) {
 
   /// Projector
   ///
-  PinholeCameraInfo *camera_info = new PinholeCameraInfo();
-  PinholeProjector *projector = new PinholeProjector();
-  
+  PinholeCameraInfo* camera_info = new PinholeCameraInfo();
+  PinholeProjector* projector = new PinholeProjector();
+
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
@@ -98,15 +98,18 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
-  
+
   /// Cloud Sparsifier
   ///
   CloudSparsifier cloud_sparsifier;
   cloud_sparsifier.setLevelParametersVector(level_parameter_vector);
 
-
-  
   bool pyramid_and_sparsifier_init = false;
+
+  /// Stats
+  double start_time = srrg_core::getTime();
+  int number_of_frames_current_window = 0;
+  const double measurement_interval_seconds = 2.0;
 
   MessageReader reader;
   reader.open(filename);
@@ -140,19 +143,19 @@ int main(int argc, char** argv) {
     if (pinhole_depth_img) {
       if (!pyramid_and_sparsifier_init) {
         // set camera matrix, rows, cols
-	const Eigen::Matrix3f& K = pinhole_depth_img->cameraMatrix();
-	const int rows = rgb_image.rows;
-	const int cols = rgb_image.cols;
-	// setup pyramid_calculator
+        const Eigen::Matrix3f& K = pinhole_depth_img->cameraMatrix();
+        const int rows = rgb_image.rows;
+        const int cols = rgb_image.cols;
+        // setup pyramid_calculator
         pyramid_calculator.setCameraMatrix(K);
         pyramid_calculator.setRowsCols(rows, cols);
-	//setup cloud_sparsifier
-	cloud_sparsifier.setCameraMatrix(K);
-	cloud_sparsifier.setRowsCols(rows, cols);
-	// setup projector
-	camera_info->setCameraMatrix(K);
-	projector->setCameraInfo(camera_info);
-	
+        // setup cloud_sparsifier
+        cloud_sparsifier.setCameraMatrix(K);
+        cloud_sparsifier.setRowsCols(rows, cols);
+        // setup projector
+        camera_info->setCameraMatrix(K);
+        projector->setCameraInfo(camera_info);
+
         pyramid_and_sparsifier_init = true;
       }
 
@@ -167,7 +170,17 @@ int main(int argc, char** argv) {
       cloud_sparsifier.setCloud(cloud);
       cloud_sparsifier.compute();
 
-      std::cerr << ".";
+      ++number_of_frames_current_window;
+    }
+
+    // show timing stats
+    const double total_duration_seconds_current =
+        srrg_core::getTime() - start_time;
+    if (total_duration_seconds_current > measurement_interval_seconds) {
+      printf("current fps: %5.2f\n", (double)number_of_frames_current_window /
+                                         total_duration_seconds_current);
+      number_of_frames_current_window = 0;
+      start_time = srrg_core::getTime();
     }
   }
 
