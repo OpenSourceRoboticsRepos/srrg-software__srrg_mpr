@@ -13,24 +13,20 @@ inline void computeSimpleNormals(Float3Image& normalImage,
   max_distance *= max_distance;
   for (int r = ygap; r < normalImage.rows - ygap; r++) {
     for (int c = xgap; c < normalImage.cols - xgap; c++) {
-      const cv::Vec3f& _p = pointImage.at<cv::Vec3f>(r - ygap, c - xgap);
-      if (norm(_p) == 0) continue;
-      Eigen::Vector3f p(_p[0], _p[1], _p[2]);
-      const cv::Vec3f& _px = pointImage.at<cv::Vec3f>(r - ygap, c + xgap);
-      if (norm(_px) == 0) continue;
-      Eigen::Vector3f px(_px[0], _px[1], _px[2]);
-      const cv::Vec3f& _py = pointImage.at<cv::Vec3f>(r + ygap, c - xgap);
-      if (norm(_py) == 0) continue;
-      Eigen::Vector3f py(_py[0], _py[1], _py[2]);
-      Eigen::Vector3f dx = px - p;
-      Eigen::Vector3f dy = py - p;
-      if (dx.squaredNorm() > max_distance || dy.squaredNorm() > max_distance)
-        continue;
+      const cv::Vec3f& p = pointImage.at<cv::Vec3f>(r - ygap, c - xgap);
+      if (norm(p) == 0) { continue; }
+      const cv::Vec3f& px = pointImage.at<cv::Vec3f>(r - ygap, c + xgap);
+      if (norm(px) == 0) { continue; }
+      const cv::Vec3f& py = pointImage.at<cv::Vec3f>(r + ygap, c - xgap);
+      if (norm(py) == 0) { continue; }
+      cv::Vec3f dx = px - p;
+      cv::Vec3f dy = py - p;
+      if (norm(dx) > max_distance || norm(dy) > max_distance) { continue; }
 
-      Eigen::Vector3f n = dy.cross(dx);
-      n.normalize();
-      if (n.dot(p) > 0) n = -n;
-      normalImage.at<cv::Vec3f>(r, c) = cv::Vec3f(n.x(), n.y(), n.z());
+      cv::Vec3f n = dy.cross(dx);
+      n = normalize(n);
+      if (n.dot(p) > 0) { n = -n; }
+      normalImage.at<cv::Vec3f>(r, c) = n;
     }
   }
 }
