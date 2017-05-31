@@ -59,6 +59,6 @@ void NormalComputer::initMirroredPointImage(const Float3Image& points_image) {
   _points_image_border.create(points_image.rows + 2 * _row_gap,
                               points_image.cols + 2 * _col_gap);
   copyMakeBorder(points_image, _points_image_border, _row_gap, _row_gap,
-                 _col_gap, _col_gap, CV_HAL_BORDER_REFLECT);
+                 _col_gap, _col_gap, cv::BORDER_REFLECT);
 }
 }  // namespace srrg_projective_icp
