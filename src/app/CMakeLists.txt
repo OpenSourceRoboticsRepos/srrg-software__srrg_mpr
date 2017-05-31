@@ -8,6 +8,7 @@ target_link_libraries(pdp_real_test
   ${OPENGL_glu_LIBRARY}
   ${QGLVIEWER_LIBRARY}
   ${catkin_LIBRARIES}
+  ${Boost_LIBRARIES}
  )
 
 add_executable(pdp_TUM_test pdp_TUM_test.cpp)
@@ -19,6 +20,7 @@ target_link_libraries(pdp_TUM_test
   ${QGLVIEWER_LIBRARY}
   ${catkin_LIBRARIES}
   ${YAMLCPP_LIBRARY}
+  ${Boost_LIBRARIES}
  )
 
 add_executable(pdp_perf_test pdp_perf_test.cpp)
@@ -26,6 +28,7 @@ target_link_libraries(pdp_perf_test
   projective_icp
   ${OpenCV_LIBS}
   ${catkin_LIBRARIES}
+  ${Boost_LIBRARIES}
   )
 
 add_executable(pdp_tracker_gui_app pdp_tracker_gui_app.cpp)
@@ -37,6 +40,7 @@ target_link_libraries(pdp_tracker_gui_app
   ${QGLVIEWER_LIBRARY}
   ${catkin_LIBRARIES}
   ${YAMLCPP_LIBRARY}
+  ${Boost_LIBRARIES}
  )
 
 add_executable(pdp_refuck_app pdp_refac_test.cpp)
@@ -48,6 +52,7 @@ target_link_libraries(pdp_refuck_app
   ${QGLVIEWER_LIBRARY}
   ${catkin_LIBRARIES}
   ${YAMLCPP_LIBRARY}
+  ${Boost_LIBRARIES}
  )
 
 
