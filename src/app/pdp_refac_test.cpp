@@ -15,14 +15,21 @@
 #include <srrg_txt_io/spherical_image_message.h>
 #include <srrg_txt_io/static_transform_tree.h>
 
+#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_nicp/pinhole_projector.h>
+
 #include <iostream>
 #include <vector>
 
 #include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/cloud_sparsifier.h"
 
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
+using srrg_nicp::PinholeProjector;
+using srrg_core_map::PinholeCameraInfo;
+using srrg_core::Cloud;
 
 const char* banner[] = {
     "\n\nUsage:   "
@@ -75,6 +82,11 @@ int main(int argc, char** argv) {
     }
   }
 
+  /// Projector
+  ///
+  PinholeCameraInfo *camera_info = new PinholeCameraInfo();
+  PinholeProjector *projector = new PinholeProjector();
+  
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
@@ -84,8 +96,17 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(4, 1);
   pyramid_calculator.addLevelParameter(8, 1);
   pyramid_calculator.addLevelParameter(16, 1);
+  const LevelParametersVector& level_parameter_vector =
+      pyramid_calculator.levelParametersVector();
+  
+  /// Cloud Sparsifier
+  ///
+  CloudSparsifier cloud_sparsifier;
+  cloud_sparsifier.setLevelParametersVector(level_parameter_vector);
 
-  bool pyramid_initialized = false;
+
+  
+  bool pyramid_and_sparsifier_init = false;
 
   MessageReader reader;
   reader.open(filename);
@@ -100,11 +121,11 @@ int main(int argc, char** argv) {
     for (MessageTimestampSynchronizer& synchronizer : synchronizers) {
       synchronizer.putMessage(base_img);
       if (synchronizer.messagesReady()) {
-        base_depth_img = dynamic_cast<BaseImageMessage*>(
-            synchronizer.messages()[0].get());
+        base_depth_img =
+            dynamic_cast<BaseImageMessage*>(synchronizer.messages()[0].get());
         if (synchronizer.messages().size() > 1) {
-          base_rgb_img = dynamic_cast<BaseImageMessage*>(
-              synchronizer.messages()[1].get());
+          base_rgb_img =
+              dynamic_cast<BaseImageMessage*>(synchronizer.messages()[1].get());
         }
         break;
       }
@@ -117,15 +138,36 @@ int main(int argc, char** argv) {
         dynamic_cast<PinholeImageMessage*>(base_depth_img);
 
     if (pinhole_depth_img) {
-      if (!pyramid_initialized) {
+      if (!pyramid_and_sparsifier_init) {
         // set camera matrix, rows, cols
-        pyramid_calculator.setCameraMatrix(pinhole_depth_img->cameraMatrix());
-        pyramid_calculator.setRowsCols(rgb_image.rows, rgb_image.cols);
-        pyramid_initialized = true;
+	const Eigen::Matrix3f& K = pinhole_depth_img->cameraMatrix();
+	const int rows = rgb_image.rows;
+	const int cols = rgb_image.cols;
+	// setup pyramid_calculator
+        pyramid_calculator.setCameraMatrix(K);
+        pyramid_calculator.setRowsCols(rows, cols);
+	//setup cloud_sparsifier
+	cloud_sparsifier.setCameraMatrix(K);
+	cloud_sparsifier.setRowsCols(rows, cols);
+	// setup projector
+	camera_info->setCameraMatrix(K);
+	projector->setCameraInfo(camera_info);
+	
+        pyramid_and_sparsifier_init = true;
       }
+
+      // compute a test on PyramidCalculator
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(&depth_image, &rgb_image);
       pyramid_calculator.compute();
+
+      // compute a test on CloudSparsifier
+      Cloud cloud;
+      projector->unproject(cloud, depth_image);
+      cloud_sparsifier.setCloud(cloud);
+      cloud_sparsifier.compute();
+
+      std::cerr << ".";
     }
   }
 

@@ -38,10 +38,12 @@ class CloudSparsifier {
   inline CloudsVector cloudsVector() { return _clouds_vector; }
 
   // do stuff
-  void shrinkOnIndices(Cloud& cloud, IntImage& indices);
   void prepareContainers();
   void compute();
 
+ protected:
+  void shrinkOnIndices(Cloud& cloud, IntImage& indices);
+    
  private:
   Cloud _cloud;
   LevelParametersVector _level_parameters_vector;
