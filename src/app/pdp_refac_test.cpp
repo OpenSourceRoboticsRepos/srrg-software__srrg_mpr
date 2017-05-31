@@ -15,14 +15,22 @@
 #include <srrg_txt_io/spherical_image_message.h>
 #include <srrg_txt_io/static_transform_tree.h>
 
+#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_nicp/pinhole_projector.h>
+
 #include <iostream>
 #include <vector>
 
+#include "srrg_projective_icp/cloud_sparsifier.h"
 #include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/minimal_solver.h"
 
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
+using srrg_nicp::PinholeProjector;
+using srrg_core_map::PinholeCameraInfo;
+using srrg_core::Cloud;
 
 const char* banner[] = {
     "\n\nUsage:   "
@@ -75,6 +83,11 @@ int main(int argc, char** argv) {
     }
   }
 
+  /// Projector
+  ///
+  PinholeCameraInfo* camera_info = new PinholeCameraInfo();
+  PinholeProjector* projector = new PinholeProjector();
+
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
@@ -84,8 +97,26 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(4, 1);
   pyramid_calculator.addLevelParameter(8, 1);
   pyramid_calculator.addLevelParameter(16, 1);
+  const LevelParametersVector& level_parameter_vector =
+      pyramid_calculator.levelParametersVector();
 
-  bool pyramid_initialized = false;
+  /// Cloud Sparsifier
+  ///
+  CloudSparsifier cloud_sparsifier;
+  cloud_sparsifier.setLevelParametersVector(level_parameter_vector);
+
+  /// Minimal Solver
+  ///
+  MinimalSolver solver;
+  solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  solver.setDamping(100);
+  
+  bool pyramid_and_sparsifier_init = false;
+
+  /// Stats
+  double start_time = srrg_core::getTime();
+  int number_of_frames_current_window = 0;
+  const double measurement_interval_seconds = 2.0;
 
   MessageReader reader;
   reader.open(filename);
@@ -100,11 +131,11 @@ int main(int argc, char** argv) {
     for (MessageTimestampSynchronizer& synchronizer : synchronizers) {
       synchronizer.putMessage(base_img);
       if (synchronizer.messagesReady()) {
-        base_depth_img = dynamic_cast<BaseImageMessage*>(
-            synchronizer.messages()[0].get());
+        base_depth_img =
+            dynamic_cast<BaseImageMessage*>(synchronizer.messages()[0].get());
         if (synchronizer.messages().size() > 1) {
-          base_rgb_img = dynamic_cast<BaseImageMessage*>(
-              synchronizer.messages()[1].get());
+          base_rgb_img =
+              dynamic_cast<BaseImageMessage*>(synchronizer.messages()[1].get());
         }
         break;
       }
@@ -117,15 +148,78 @@ int main(int argc, char** argv) {
         dynamic_cast<PinholeImageMessage*>(base_depth_img);
 
     if (pinhole_depth_img) {
-      if (!pyramid_initialized) {
+      if (!pyramid_and_sparsifier_init) {
         // set camera matrix, rows, cols
-        pyramid_calculator.setCameraMatrix(pinhole_depth_img->cameraMatrix());
-        pyramid_calculator.setRowsCols(rgb_image.rows, rgb_image.cols);
-        pyramid_initialized = true;
+        const Eigen::Matrix3f& K = pinhole_depth_img->cameraMatrix();
+        const int rows = rgb_image.rows;
+        const int cols = rgb_image.cols;
+        // setup pyramid_calculator
+        pyramid_calculator.setCameraMatrix(K);
+        pyramid_calculator.setRowsCols(rows, cols);
+        // setup cloud_sparsifier
+        cloud_sparsifier.setCameraMatrix(K);
+        cloud_sparsifier.setRowsCols(rows, cols);
+        // setup projector
+        camera_info->setCameraMatrix(K);
+        projector->setCameraInfo(camera_info);
+
+        pyramid_and_sparsifier_init = true;
       }
+
+      // compute a test on PyramidCalculator
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(&depth_image, &rgb_image);
       pyramid_calculator.compute();
+      // get data
+      const Float5ImageVector& full_image_vector = pyramid_calculator.fullImageVector();
+      const Float5ImageVector& full_image_derivative_row_vector = pyramid_calculator.fullImageDerivativeRowVector();
+      const Float5ImageVector& full_image_derivative_col_vector = pyramid_calculator.fullImageDerivativeColVector();
+      const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
+      
+      // compute a test on CloudSparsifier
+      Cloud cloud;
+      projector->unproject(cloud, depth_image);
+      Vector6f test_v;
+      test_v << 0.05f, 0.05f, 0.f, 0.f, 0.f, 0.f;
+      const Eigen::Isometry3f test_T = v2t(Vector6f(test_v));
+      cloud.transformInPlace(test_T);
+      cloud_sparsifier.setCloud(cloud);
+      cloud_sparsifier.compute();
+      // get data
+      const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
+
+      if(full_image_vector.size() != full_image_derivative_col_vector.size() ||
+	 full_image_vector.size() != full_image_derivative_row_vector.size() ||
+	 full_image_vector.size() != clouds_ptr_vector.size())
+	throw std::runtime_error("size mismatch between Float5ImageVectors AND/OR CloudsVector");
+      
+      CameraMatrixVector::const_iterator k_it = k_vec.begin();
+      int idx = 0;
+      for(; k_it != k_vec.end(); ++k_it, ++idx) {
+
+	solver.setCameraMatrix(*k_it);
+	solver.setFullImage(full_image_vector[idx]);
+	solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
+	solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+	solver.setCloud(*clouds_ptr_vector[idx]);
+
+	solver.compute();
+	const Eigen::Isometry3f& T = solver.T();
+	std::cerr << t2v(T).transpose() << std::endl;
+	
+      }
+      
+      ++number_of_frames_current_window;
+    }
+
+    // show timing stats
+    const double total_duration_seconds_current =
+        srrg_core::getTime() - start_time;
+    if (total_duration_seconds_current > measurement_interval_seconds) {
+      printf("current fps: %5.2f\n", (double)number_of_frames_current_window /
+                                         total_duration_seconds_current);
+      number_of_frames_current_window = 0;
+      start_time = srrg_core::getTime();
     }
   }
 

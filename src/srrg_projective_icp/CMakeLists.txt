@@ -8,6 +8,7 @@ add_library(projective_icp SHARED
   pyramid_calculator.cpp
   normal_computer.cpp
   cloud_sparsifier.cpp
+  minimal_solver.cpp
   )
 
 target_link_libraries(projective_icp
