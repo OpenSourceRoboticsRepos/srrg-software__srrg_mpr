@@ -24,9 +24,8 @@ using srrg_core::Float5Image;
 using srrg_core::FloatImage;
 
 class PyramidCalculator {
-  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   // c_tors
   PyramidCalculator();
   PyramidCalculator(const Eigen::Matrix3f& K);
@@ -45,11 +44,18 @@ class PyramidCalculator {
     _cols = cols;
     if (_debug) std::cerr << "|PyramidCalculator|setRowsCols|" << std::endl;
   }
-  inline void setImages(srrg_core::RawDepthImage* depth_image,
-                        srrg_core::RGBImage* rgb_image) {
-    _depth_image = depth_image;
-    _rgb_image = rgb_image;
+  inline void setImages(const srrg_core::RawDepthImage& depth_image,
+                        const srrg_core::RGBImage& rgb_image) {
+    assertImageSizes(depth_image, rgb_image);
+    // transform millimeters to meters
+    _depth_image = depth_image / 1000.0f;
+    // Convert rgb image to grayscale. First convert uint8_t to 1 channel,
+    // then convert the 1 channel image to float type.
+    cv::Mat gray_image;
+    cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
+    _gray_image = gray_image;
   }
+
   void setDebug(const bool debug);
 
   // get
@@ -80,16 +86,47 @@ class PyramidCalculator {
                           const FloatImage& depth_image);
 
   bool inline valid() const {
-    return _rows > 0 && _cols > 0 && _depth_image && _rgb_image &&
-           _k_vec_computed;
+    return _rows > 0 && _cols > 0 && _k_vec_computed;
+  }
+
+  inline void assertImageSizes(const srrg_core::RawDepthImage& depth_image,
+                  const srrg_core::RGBImage& rgb_image) {
+    if (depth_image.rows != _rows) {
+      std::string error_msg =
+          "depth image rows: " + std::to_string(depth_image.rows) +
+          " do not correspond to the rows of pyramid calculator: " +
+          std::to_string(_rows);
+      throw std::runtime_error(error_msg);
+    }
+    if (depth_image.cols != _cols) {
+      std::string error_msg =
+          "depth image rows: " + std::to_string(depth_image.cols) +
+          " do not correspond to the rows of pyramid calculator: " +
+          std::to_string(_cols);
+      throw std::runtime_error(error_msg);
+    }
+    if (rgb_image.rows != _rows) {
+      std::string error_msg =
+          "rgb image rows: " + std::to_string(rgb_image.rows) +
+          " do not correspond to the rows of pyramid calculator: " +
+          std::to_string(_rows);
+      throw std::runtime_error(error_msg);
+    }
+    if (rgb_image.cols != _cols) {
+      std::string error_msg =
+          "rgb image rows: " + std::to_string(rgb_image.cols) +
+          " do not correspond to the rows of pyramid calculator: " +
+          std::to_string(_cols);
+      throw std::runtime_error(error_msg);
+    }
   }
 
  private:
   Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix
   int _rows = 0;
   int _cols = 0;
-  srrg_core::RawDepthImage* _depth_image = nullptr;
-  srrg_core::RGBImage* _rgb_image = nullptr;
+  srrg_core::FloatImage _depth_image;
+  srrg_core::FloatImage _gray_image;
 
   Float5ImageVector _full_image_vector;
   Float5ImageVector _full_image_derivative_r_vector;

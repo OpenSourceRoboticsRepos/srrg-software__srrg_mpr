@@ -55,15 +55,13 @@ void PyramidCalculator::computeDirectionVectorsImage() {
 }
 
 void PyramidCalculator::prepareContainers() {
-  if (_k_vec_computed) return;
-  if (_K == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0)
+  if (_k_vec_computed) { return; }
+  if (_K == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0) {
     throw std::runtime_error("Cannot prepare containers.");
-
+  }
   // compute image directions
   computeDirectionVectorsImage();
-
-  // compute cameraMatrix scaling
-  // and alloc images space
+  // compute cameraMatrix scaling and alloc images space
   scaleCameraMatrixVector();
 }
 
@@ -129,24 +127,16 @@ void PyramidCalculator::computePointsImage(
 }
 
 void PyramidCalculator::compute() {
-  if (!_rgb_image || !_depth_image)
+  if (!_rows || !_cols) {
     throw std::runtime_error("brother, remember you are gonna die!");
-
-  // convert RGB to grayscale
-  cv::Mat gray_image_tmp;
-  cv::cvtColor(*_rgb_image, gray_image_tmp, CV_RGB2GRAY);
-
-  // convert intensity and depth in FloatImage (openCV does it implicitly)
-  srrg_core::FloatImage gray_image = gray_image_tmp;
-  srrg_core::FloatImage depth_image = (*_depth_image);
-  depth_image /= 1e3;  // millimiters to meters
+  }
 
   prepareContainers();
 
   // compute Points_Image, i.e. Float3Image containing for each pixel
   // a 3d vector with the 3d point coordinates
   Float3Image points_image;
-  computePointsImage(points_image, _direction_vectors_image, depth_image);
+  computePointsImage(points_image, _direction_vectors_image, _depth_image);
 
   // compute Normal Image, i.e. Float3Image containing the normals for every
   // pixel
@@ -185,7 +175,7 @@ void PyramidCalculator::compute() {
 
     // The resize uses BILINEAR INTERPOLATION by default
     // intensity
-    cv::resize(gray_image, full_image_split[0], full_image_split[0].size(), fx,
+    cv::resize(_gray_image, full_image_split[0], full_image_split[0].size(), fx,
                fy);
 
     if (_debug) {
@@ -193,8 +183,8 @@ void PyramidCalculator::compute() {
     }
 
     // depth have a look at shrinkDepth method
-    cv::resize(depth_image, full_image_split[1], full_image_split[1].size(), fx,
-               fy);
+    cv::resize(_depth_image, full_image_split[1], full_image_split[1].size(),
+               fx, fy);
 
     if (_debug) {
       std::cerr << "|PyramidCalculator|compute|depthResize|done|" << std::endl;

@@ -46,10 +46,10 @@ void visualizeImages(const Float5Image& image) {
   normal_splitted[2] = splitted_img[4];
   cv::Mat normal_image;
   cv::merge(normal_splitted, normal_image);
-  
+
   cv::imshow("channel #3~#5", normal_image);
   cv::waitKey(0);
-  
+
 }
 
 
@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
   solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
   solver.setDamping(100);
   const int iterations = 10;
-  
+
   bool pyramid_and_sparsifier_init = false;
 
   /// Stats
@@ -190,14 +190,14 @@ int main(int argc, char** argv) {
 
       // compute a test on PyramidCalculator
       RawDepthImage depth_image = pinhole_depth_img->image();
-      pyramid_calculator.setImages(&depth_image, &rgb_image);
+      pyramid_calculator.setImages(depth_image, rgb_image);
       pyramid_calculator.compute();
       // get data
       const Float5ImageVector& full_image_vector = pyramid_calculator.fullImageVector();
       const Float5ImageVector& full_image_derivative_row_vector = pyramid_calculator.fullImageDerivativeRowVector();
       const Float5ImageVector& full_image_derivative_col_vector = pyramid_calculator.fullImageDerivativeColVector();
       const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
-      
+
       // compute a test on CloudSparsifier
       Cloud cloud;
       projector->unproject(cloud, depth_image);
@@ -217,14 +217,14 @@ int main(int argc, char** argv) {
 
       //reset the Solver transform to identity() (since here we are testing 1 vs 1 data)
       solver.resetT();
-      
+
       int idx = k_vec.size() - 1;
 
       //from lower resolution to higher
       for(; idx >= 0; --idx) {
 
 	//visualizeImages(full_image_vector[idx]);
-	
+
 	solver.setCameraMatrix(k_vec[idx]);
 	solver.setFullImage(full_image_vector[idx]);
 	solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
@@ -233,12 +233,12 @@ int main(int argc, char** argv) {
 	for(size_t iteration = 0; iteration < iterations; ++iteration) {
 	  solver.compute();
 	}
-	
+
       }
       const Eigen::Isometry3f& T = solver.T();
       std::cerr << t2v(T).transpose() << std::endl;
 
-      
+
       ++number_of_frames_current_window;
     }
 
