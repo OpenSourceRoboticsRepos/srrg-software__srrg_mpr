@@ -32,6 +32,27 @@ using srrg_nicp::PinholeProjector;
 using srrg_core_map::PinholeCameraInfo;
 using srrg_core::Cloud;
 
+void visualizeImages(const Float5Image& image) {
+  std::vector<cv::Mat> splitted_img;
+  cv::split(image, splitted_img);
+
+  cv::imshow("channel #1", splitted_img[0]);
+  cv::imshow("channel #2", splitted_img[1]);
+
+  std::vector<cv::Mat> normal_splitted;
+  normal_splitted.resize(3);
+  normal_splitted[0] = splitted_img[2];
+  normal_splitted[1] = splitted_img[3];
+  normal_splitted[2] = splitted_img[4];
+  cv::Mat normal_image;
+  cv::merge(normal_splitted, normal_image);
+  
+  cv::imshow("channel #3~#5", normal_image);
+  cv::waitKey(0);
+  
+}
+
+
 const char* banner[] = {
     "\n\nUsage:   "
     "\n",
@@ -96,7 +117,7 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(2, 1);
   pyramid_calculator.addLevelParameter(4, 1);
   pyramid_calculator.addLevelParameter(8, 1);
-  pyramid_calculator.addLevelParameter(16, 1);
+  //pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
 
@@ -110,6 +131,7 @@ int main(int argc, char** argv) {
   MinimalSolver solver;
   solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
   solver.setDamping(100);
+  const int iterations = 10;
   
   bool pyramid_and_sparsifier_init = false;
 
@@ -180,7 +202,7 @@ int main(int argc, char** argv) {
       Cloud cloud;
       projector->unproject(cloud, depth_image);
       Vector6f test_v;
-      test_v << 0.05f, 0.05f, 0.f, 0.f, 0.f, 0.f;
+      test_v << 0.0f, 0.0f, 0.f, 0.f, 0.f, 0.f;
       const Eigen::Isometry3f test_T = v2t(Vector6f(test_v));
       cloud.transformInPlace(test_T);
       cloud_sparsifier.setCloud(cloud);
@@ -192,22 +214,30 @@ int main(int argc, char** argv) {
 	 full_image_vector.size() != full_image_derivative_row_vector.size() ||
 	 full_image_vector.size() != clouds_ptr_vector.size())
 	throw std::runtime_error("size mismatch between Float5ImageVectors AND/OR CloudsVector");
-      
-      CameraMatrixVector::const_iterator k_it = k_vec.begin();
-      int idx = 0;
-      for(; k_it != k_vec.end(); ++k_it, ++idx) {
 
-	solver.setCameraMatrix(*k_it);
+      //reset the Solver transform to identity() (since here we are testing 1 vs 1 data)
+      solver.resetT();
+      
+      int idx = k_vec.size() - 1;
+
+      //from lower resolution to higher
+      for(; idx >= 0; --idx) {
+
+	//visualizeImages(full_image_vector[idx]);
+	
+	solver.setCameraMatrix(k_vec[idx]);
 	solver.setFullImage(full_image_vector[idx]);
 	solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
 	solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
 	solver.setCloud(*clouds_ptr_vector[idx]);
-
-	solver.compute();
-	const Eigen::Isometry3f& T = solver.T();
-	std::cerr << t2v(T).transpose() << std::endl;
+	for(size_t iteration = 0; iteration < iterations; ++iteration) {
+	  solver.compute();
+	}
 	
       }
+      const Eigen::Isometry3f& T = solver.T();
+      std::cerr << t2v(T).transpose() << std::endl;
+
       
       ++number_of_frames_current_window;
     }

@@ -35,8 +35,8 @@ void MinimalSolver::compute() {
   linearize();
   _H += Matrix6f::Identity() * _damping;
 
-  std::cerr << std::endl << _H << std::endl;
-  std::cerr << std::endl << _b.transpose() << std::endl;
+  //std::cerr << std::endl << _H << std::endl;
+  //std::cerr << std::endl << _b.transpose() << std::endl;
   
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
@@ -96,7 +96,7 @@ void MinimalSolver::linearize() {
     _H.noalias() += J.transpose() * /*omega * */ J * lambda;
     _b.noalias() += J.transpose() * /*omega * */ e * lambda;
   }
-  std::cerr << "chi2:\t" << error / _cloud.size() << std::endl;
+  //std::cerr << "chi2:\t" << error / _cloud.size() << std::endl;
 }
 
 bool MinimalSolver::errorAndJacobian(Vector5f& error,

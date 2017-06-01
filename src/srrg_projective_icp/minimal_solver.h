@@ -44,6 +44,9 @@ class MinimalSolver {
   inline void setDamping(const float& damping) {
     _damping = damping;
   }
+  inline void resetT() {
+    _T = Eigen::Isometry3f::Identity();
+  }
   
   // get
   inline Eigen::Isometry3f T() { return _T; }
