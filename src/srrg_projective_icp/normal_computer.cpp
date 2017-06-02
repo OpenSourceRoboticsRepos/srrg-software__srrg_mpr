@@ -5,9 +5,7 @@ namespace srrg_projective_icp {
 
 void NormalComputer::compute() {
   computeSimpleNormals();
-
   blurNormals(_blur_window, 0);
-
   _normal_image = srrg_core::Float3Image::zeros(_rows, _cols);
   // copy only the relevant part without borders into a new image
   _normal_image_smooth(cv::Rect(_col_gap, _row_gap, _cols, _rows))
@@ -16,9 +14,8 @@ void NormalComputer::compute() {
 
 void NormalComputer::computeSimpleNormals() {
   _normal_image_border = Float3Image::zeros(_points_image_border.size());
-  _normal_image_border = cv::Vec3f(0, 0, 0);
   float sq_thresh = _max_distance * _max_distance;
-  for (int r = _row_gap; r < _points_image_border.rows - _row_gap; r++) {
+  for (int r = _row_gap; r < _points_image_border.rows - _row_gap; ++r) {
     const cv::Vec3f* up_row_ptr =
         _points_image_border.ptr<const cv::Vec3f>(r - _row_gap);
     const cv::Vec3f* row_ptr = _points_image_border.ptr<const cv::Vec3f>(r);
