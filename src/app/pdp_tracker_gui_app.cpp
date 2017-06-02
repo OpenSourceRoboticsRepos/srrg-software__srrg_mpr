@@ -462,7 +462,7 @@ int main(int argc, char** argv) {
           break;
         case Qt::Key_P: running = !running; break;
         case Qt::Key_B:
-          reader = MessageReader();
+          //reader = MessageReader();
           reader.open(filename);
           tracker->clearStatus();
           break;
