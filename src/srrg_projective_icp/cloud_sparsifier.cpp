@@ -90,6 +90,6 @@ void CloudSparsifier::compute() {
     _projector->popState();
   }
   double total_time = getTime() - start_time;
-  cerr << "il tenpo: " << total_time << " anale" << endl;
+  //cerr << "il tenpo: " << total_time << " anale" << endl;
 }
 }

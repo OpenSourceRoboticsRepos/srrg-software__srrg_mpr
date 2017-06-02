@@ -140,12 +140,28 @@ void MinimalSolver::linearize(Matrix6f& H,
   // std::cerr << "chi2:\t" << error / _cloud.size() << std::endl;
 }
 
+
+/*
+According to openCV documentation, these constant are used to
+perform rgb2gray conversion, see
+https://github.com/opencv/opencv/blob/master/modules/imgproc/src/color.cpp#L109
+*/
+const float B2YF = 0.114f;
+const float G2YF = 0.587f;
+const float R2YF = 0.299f;
+// for the formula used, see
+// http://docs.opencv.org/2.4/modules/imgproc/doc/miscellaneous_transformations.html#void%20cvtColor%28InputArray%20src,%20OutputArray%20dst,%20int%20code,%20int%20dstCn%29
+float pointRgb2Gray(const Eigen::Vector3f& rgb) {
+  //assuming that the order is RGB
+  return R2YF*rgb(0) + G2YF*rgb(1) + R2YF*rgb(2);
+}
+
 bool MinimalSolver::errorAndJacobian(Vector5f& error,
                                      Matrix5_6f& jacobian,
                                      const RichPoint& full_point) {
   using namespace std;
   // remap the point
-  const float intensity = full_point.rgb().norm();  // rectalPain
+  const float intensity = pointRgb2Gray(full_point.rgb());
   const Eigen::Vector3f robot_point = _T * full_point.point();
   const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
 

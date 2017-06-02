@@ -25,6 +25,9 @@
 #include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/minimal_solver.h"
 
+//uncomment for timing stats
+//#define __ANALE__
+
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
@@ -57,12 +60,15 @@ const char* banner[] = {
     "Example:   ", "Options:\n", "------------------------------------------\n",
     "-t <string>                 depth image topic name, as in the txtio file",
     "-rgbt <string>              rgb image topic name, as in the txtio file",
+    "-o <string>                 output dump file with odometry computed by "
+    "projective_icp",
     "-h                          this help\n", 0};
 
 int main(int argc, char** argv) {
   std::string depth_topic = "";
   std::string rgb_topic = "";
   std::string filename = "";
+  std::string output_filename = "";
 
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
@@ -80,6 +86,9 @@ int main(int argc, char** argv) {
       c++;
       rgb_topic = argv[c];
       rgb_topics.push_back(rgb_topic);
+    } else if (!strcmp(argv[c], "-o")) {
+      c++;
+      output_filename = argv[c];
     } else {
       filename = argv[c];
     }
@@ -112,9 +121,9 @@ int main(int argc, char** argv) {
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
   // add levels (scale, iterations)
-  pyramid_calculator.addLevelParameter(2, 1);
-  pyramid_calculator.addLevelParameter(4, 1);
-  pyramid_calculator.addLevelParameter(8, 1);
+  pyramid_calculator.addLevelParameter(2, 5);
+  pyramid_calculator.addLevelParameter(4, 10);
+  pyramid_calculator.addLevelParameter(8, 20);  
   // pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
@@ -129,7 +138,6 @@ int main(int argc, char** argv) {
   MinimalSolver solver;
   solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
   solver.setDamping(100);
-  const int iterations = 10;
 
   bool pyramid_and_sparsifier_init = false;
 
@@ -141,6 +149,21 @@ int main(int argc, char** argv) {
   MessageReader reader;
   reader.open(filename);
 
+  MessageWriter writer;
+  bool writing = false;
+  if (!output_filename.empty()) {
+    writer.open(output_filename);
+    writing = true;
+  }
+
+  // The transform
+  Eigen::Isometry3f odom;
+  odom.setIdentity();
+
+  // The Cloud
+  Cloud cloud;
+
+  
   while (reader.good()) {
     BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -199,8 +222,10 @@ int main(int argc, char** argv) {
           pyramid_calculator.fullImageDerivativeColVector();
       const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
 
-      Cloud cloud;
-      projector->unproject(cloud, depth_image, rgb_image);
+      if(cloud.size() == 0){ // i.e. first image
+	projector->unproject(cloud, depth_image, rgb_image);
+	continue;
+      }
 
       // Vector6f test_v;
       // test_v << 0.0f, 0.0f, 0.f, 0.f, 0.f, 0.f;
@@ -225,11 +250,12 @@ int main(int argc, char** argv) {
       solver.resetT();
 
       int idx = k_vec.size() - 1;
-
+#ifdef __ANALE__
       double il_cazzo_solver_start_anale = getTime();
+#endif // __ANALE__
       // //from lower resolution to higher
       for (; idx >= 0; --idx) {
-        cerr << "cloud size: " << clouds_ptr_vector[idx]->size() << endl;
+        //cerr << "cloud size: " << clouds_ptr_vector[idx]->size() << endl;
 
         //	visualizeImages(full_image_vector[idx]);
         solver.setCameraMatrix(k_vec[idx]);
@@ -237,19 +263,33 @@ int main(int argc, char** argv) {
         solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
         solver.setCloud(*clouds_ptr_vector[idx]);
-        for (size_t iteration = 0; iteration < iterations; ++iteration) {
+        for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
           solver.compute();
         }
       }
+
+#ifdef  __ANALE__
       double il_cazzo_solver_total_anale =
           getTime() - il_cazzo_solver_start_anale;
       std::cerr << "il_cazzo_solver_total_anale: "
                 << il_cazzo_solver_total_anale << " anale" << endl;
-
+#endif // __ANALE__
+      
       const Eigen::Isometry3f& T = solver.T();
-      std::cerr << t2v(T).transpose() << std::endl;
+      odom = odom * T;
+      std::cerr << t2v(odom).transpose() << std::endl;
 
+      // compute new cloud (to be compared with next image)
+      projector->unproject(cloud, depth_image, rgb_image);
+      
       ++number_of_frames_current_window;
+    }
+
+    if (writing) {
+      base_rgb_img->setOdometry(odom);
+      pinhole_depth_img->setOdometry(odom);
+      writer.writeMessage(*base_rgb_img);
+      writer.writeMessage(*pinhole_depth_img);
     }
 
     // show timing stats
@@ -263,6 +303,14 @@ int main(int argc, char** argv) {
       start_time = srrg_core::getTime();
     }
   }
+
+  cerr << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
+          "the output of the projective_icp reconstruction typing:\n"
+       << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app -config "
+          "do_nothing -bpr 10 -t "
+       << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
+       << endl
+       << endl;
 
   return 0;
 }

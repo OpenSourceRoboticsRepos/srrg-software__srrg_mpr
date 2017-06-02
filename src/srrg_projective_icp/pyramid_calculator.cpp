@@ -202,7 +202,7 @@ void PyramidCalculator::compute() {
   }
 
   double end_method = srrg_core::getTime();
-  printf("sfaccimme time: %lf\n", end_method - start_method);
+  //printf("sfaccimme time: %lf\n", end_method - start_method);
 
   // double end_time = srrg_core::getTime();
   // printf("scaling time: %lf\n", end_time-start_time);
