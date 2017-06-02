@@ -127,9 +127,12 @@ void PyramidCalculator::computePointsImage(
 }
 
 void PyramidCalculator::compute() {
+  using namespace std;
+
   if (!_rows || !_cols) {
     throw std::runtime_error("brother, remember you are gonna die!");
   }
+  double start_method = srrg_core::getTime();
 
   prepareContainers();
 
@@ -142,9 +145,27 @@ void PyramidCalculator::compute() {
   // pixel
   int window_size = 3;
   float max_normal_dist_threshold = 0.3f;
-  NormalComputer normal_computer(points_image, window_size, window_size,
-                                 window_size, max_normal_dist_threshold);
-  Float3Image smoothed_normals_image = normal_computer.computeNormals();
+
+  // gg move to the constructor or to an init method??
+  _normal_computer.setup(window_size, window_size, window_size,
+                         max_normal_dist_threshold);
+
+  _normal_computer.init(points_image);
+  _normal_computer.compute();
+  const Float3Image& computed_normals = _normal_computer.normalImage();
+
+  std::vector<cv::Mat> splitted_normals;
+  cv::split(computed_normals, splitted_normals);
+
+  std::vector<cv::Mat> to_merge;
+  to_merge.resize(5);
+  to_merge[0] = _gray_image;
+  to_merge[1] = _depth_image;
+  to_merge[2] = splitted_normals[0];
+  to_merge[3] = splitted_normals[1];
+  to_merge[4] = splitted_normals[2];
+  cv::Mat source_full_image;
+  cv::merge(to_merge, source_full_image);
 
   // iterate over _level_parameter_vector
   LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
@@ -155,6 +176,7 @@ void PyramidCalculator::compute() {
       _full_image_derivative_c_vector.begin();
   CameraMatrixVector::iterator k_it = _K_vec.begin();
 
+  // double start_time = srrg_core::getTime();
   for (; lp_it != _level_parameter_vector.end(); ++lp_it, ++full_img_it,
                                                  ++full_img_der_r_it,
                                                  ++full_img_der_c_it, ++k_it) {
@@ -163,73 +185,7 @@ void PyramidCalculator::compute() {
     const float& fy = k(1, 1);
     Float5Image& full_image = (*full_img_it);
 
-    // split the 5 channel image to fill it with
-    // intensity, depth, normals
-    std::vector<cv::Mat> full_image_split;
-    cv::split(full_image, full_image_split);
-
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|fullImageSplit|done|"
-                << std::endl;
-    }
-
-    // The resize uses BILINEAR INTERPOLATION by default
-    // intensity
-    cv::resize(_gray_image, full_image_split[0], full_image_split[0].size(), fx,
-               fy);
-
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|grayResize|done|" << std::endl;
-    }
-
-    // depth have a look at shrinkDepth method
-    cv::resize(_depth_image, full_image_split[1], full_image_split[1].size(),
-               fx, fy);
-
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|depthResize|done|" << std::endl;
-    }
-
-    // normals
-    Float3Image resized_normals;
-    cv::resize(smoothed_normals_image, resized_normals,
-               full_image_split[1].size(), fx, fy);
-
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|normalsResize|done|"
-                << std::endl;
-    }
-
-    cv::Mat resized_normals_split[3];
-    cv::split(resized_normals, resized_normals_split);
-    full_image_split[2] = resized_normals_split[0];
-    full_image_split[3] = resized_normals_split[1];
-    full_image_split[4] = resized_normals_split[2];
-
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|normalsSplit|done|" << std::endl;
-    }
-
-    // due to the FloatImage conversion you may not see anything here
-    if (_debug) {
-      cv::imshow("intensity", full_image_split[0]);
-      cv::imshow("depth", full_image_split[1] * 5);
-    }
-
-    // only for visualization
-    std::vector<cv::Mat> normals_splitted;
-    normals_splitted.push_back(full_image_split[2]);
-    normals_splitted.push_back(full_image_split[3]);
-    normals_splitted.push_back(full_image_split[4]);
-    cv::Mat normal_merge;
-    cv::merge(normals_splitted, normal_merge);
-    if (_debug) { cv::imshow("normals", normal_merge); }
-    // merge
-    cv::merge(full_image_split, full_image);
-
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|merge|done|" << std::endl;
-    }
+    cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
 
     // compute Derivatives
     // (u == r) (v == c)
@@ -244,6 +200,12 @@ void PyramidCalculator::compute() {
 
     if (_debug) { cv::waitKey(1); }
   }
+
+  double end_method = srrg_core::getTime();
+  printf("sfaccimme time: %lf\n", end_method - start_method);
+
+  // double end_time = srrg_core::getTime();
+  // printf("scaling time: %lf\n", end_time-start_time);
 }
 
 }  // namespace srrg_projective_icp

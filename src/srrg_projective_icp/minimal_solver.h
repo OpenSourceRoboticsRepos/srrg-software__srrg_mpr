@@ -41,13 +41,9 @@ class MinimalSolver {
     _min_depth = min_depth;
     _max_depth = max_depth;
   }
-  inline void setDamping(const float& damping) {
-    _damping = damping;
-  }
-  inline void resetT() {
-    _T = Eigen::Isometry3f::Identity();
-  }
-  
+  inline void setDamping(const float& damping) { _damping = damping; }
+  inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
+
   // get
   inline Eigen::Isometry3f T() { return _T; }
 
@@ -56,10 +52,12 @@ class MinimalSolver {
 
  protected:
   void linearize();
+  void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
+
   bool errorAndJacobian(Vector5f& error,
                         Matrix5_6f& jacobian,
                         const RichPoint& full_point);
-  
+
  private:
   Eigen::Isometry3f _T;
 
@@ -69,7 +67,7 @@ class MinimalSolver {
 
   Matrix6f _H;
   Vector6f _b;
-  
+
   float _max_depth;
   float _min_depth;
   float _damping;

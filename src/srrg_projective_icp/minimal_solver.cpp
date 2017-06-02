@@ -1,7 +1,14 @@
 #include "minimal_solver.h"
 #include "pdp_defs.h"
+#include <omp.h>
 
+using namespace std;  // evaffangulo
+
+//#define _GO_PARALLEL_
 namespace srrg_projective_icp {
+
+// uncomment this  to enable the nan check
+// #define __NAN_CHECK__
 
 MinimalSolver::MinimalSolver() {
   _T = Eigen::Isometry3f::Identity();
@@ -18,10 +25,10 @@ MinimalSolver::MinimalSolver() {
 void MinimalSolver::compute() {
   if (_rows == 0 || _cols == 0)
     throw std::runtime_error("You forgot to setup image!");
-  if(_rows != _derivative_rows.rows || _cols != _derivative_rows.cols)
+  if (_rows != _derivative_rows.rows || _cols != _derivative_rows.cols)
     throw std::runtime_error(
         "Mismatch between image size and derivative(rows) image size!");
-  if(_rows != _derivative_cols.rows || _cols != _derivative_cols.cols)
+  if (_rows != _derivative_cols.rows || _cols != _derivative_cols.cols)
     throw std::runtime_error(
         "Mismatch between image size and derivative(cols) image size!");
   if (_camera_matrix == Eigen::Matrix3f::Identity())
@@ -35,13 +42,13 @@ void MinimalSolver::compute() {
   linearize();
   _H += Matrix6f::Identity() * _damping;
 
-  //std::cerr << std::endl << _H << std::endl;
-  //std::cerr << std::endl << _b.transpose() << std::endl;
-  
+  // std::cerr << std::endl << _H << std::endl;
+  // std::cerr << std::endl << _b.transpose() << std::endl;
+
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
 
-  _T = v2tEuler(dx)  *_T ;
+  _T = v2tEuler(dx) * _T;
 
   // ensure that the computed linear part of _T
   // is a rotation matrix
@@ -54,6 +61,38 @@ void MinimalSolver::compute() {
 void MinimalSolver::linearize() {
   _H.setZero();
   _b.setZero();
+  size_t num_points = _cloud.size();
+#ifdef _GO_PARALLEL_
+  int this_num_threads = omp_get_max_threads();
+  int points_per_thread = num_points / this_num_threads;
+  Matrix6f tH[this_num_threads];
+  Vector6f tb[this_num_threads];
+
+#pragma omp parallel num_threads(this_num_threads)
+  {
+    int thread_id = omp_get_thread_num();
+    int imin = points_per_thread * thread_id;
+    int imax = imin + points_per_thread;
+    linearize(tH[thread_id], tb[thread_id], imin, imax);
+  }
+
+  for (int thread_id = 0; thread_id < this_num_threads; thread_id++) {
+    _H.noalias() += tH[thread_id];
+    _b.noalias() += tb[thread_id];
+  }
+
+#else  // _GO_PARALLEL_
+  linearize(_H, _b, 0, num_points);
+
+#endif  // _GO_PARALLEL_
+}
+
+void MinimalSolver::linearize(Matrix6f& H,
+                              Vector6f& b,
+                              size_t min_index,
+                              size_t max_index) {
+  H.setZero();
+  b.setZero();
   Matrix5f omega;
   omega.setIdentity();
   omega(0, 0) = 1;               // depth
@@ -65,38 +104,40 @@ void MinimalSolver::linearize() {
   Vector5f e;
   Matrix5_6f J;
   int num_inliers = 0;
-  for (size_t i = 0; i < _cloud.size(); ++i) {
+  for (size_t i = min_index; i < max_index; ++i) {
     e.setZero();
     J.setZero();
     if (!errorAndJacobian(e, J, _cloud[i])) { continue; }
 
     float chi = e.dot(e);
 
-    for(size_t l = 0; l < 5; ++l){
-      if(std::isnan(e(l))){
-	std::cerr << std::endl << e.transpose() << std::endl;
-	throw std::runtime_error("BATMAAAAANAnAnA");
+#ifdef __NAN_CHECK__
+    for (size_t l = 0; l < 5; ++l) {
+      if (std::isnan(e(l))) {
+        std::cerr << std::endl << e.transpose() << std::endl;
+        throw std::runtime_error("BATMAAAAANAnAnA");
       }
     }
 
-    for(int r = 0; r < 5; ++r)
-      for(int c = 0; c < 6; ++c){
-      if(std::isnan(J(r,c))){
-	std::cerr << std::endl << J << std::endl;
-	throw std::runtime_error("BATMAAAAANAnAnA");
+    for (int r = 0; r < 5; ++r)
+      for (int c = 0; c < 6; ++c) {
+        if (std::isnan(J(r, c))) {
+          std::cerr << std::endl << J << std::endl;
+          throw std::runtime_error("BATMAAAAANAnAnA");
+        }
       }
-    }
-    
+#endif  // __NAN_CHECK__
+
     if (chi > max_error) {
       lambda = sqrt(max_error / chi);
     } else {
       num_inliers++;
     }
     error += chi;
-    _H.noalias() += J.transpose() * /*omega * */ J * lambda;
-    _b.noalias() += J.transpose() * /*omega * */ e * lambda;
+    H.noalias() += J.transpose() * /*omega * */ J * lambda;
+    b.noalias() += J.transpose() * /*omega * */ e * lambda;
   }
-  //std::cerr << "chi2:\t" << error / _cloud.size() << std::endl;
+  // std::cerr << "chi2:\t" << error / _cloud.size() << std::endl;
 }
 
 bool MinimalSolver::errorAndJacobian(Vector5f& error,
@@ -104,7 +145,7 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
                                      const RichPoint& full_point) {
   using namespace std;
   // remap the point
-  const float intensity = full_point.rgb().norm(); //rectalPain
+  const float intensity = full_point.rgb().norm();  // rectalPain
   const Eigen::Vector3f robot_point = _T * full_point.point();
   const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
 
@@ -119,14 +160,22 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
                                     camera_point.y() * iz);
   const float& row = image_point.y();
   const float& col = image_point.x();
+  if (row < 0 || col < 0) return false;
+
+  int irow = cvRound(row);
+  int icol = cvRound(col);
+
+  if (irow >= _rows || icol >= _cols) return false;
 
   // fetch the image measurement and derivatives
-  const Vec5f& cv_measurement = _full_image.at<Vec5f>(round(row), round(col));
-  const Vec5f& dx = _derivative_rows.at<Vec5f>(round(row), round(col));
-  const Vec5f& dy = _derivative_cols.at<Vec5f>(round(row), round(col));
-  Vector5f measurement;
-  measurement << cv_measurement[0], cv_measurement[1], cv_measurement[2],
-      cv_measurement[3], cv_measurement[4];
+  const Vec5f& cv_measurement = _full_image.at<Vec5f>(irow, icol);
+  const Vec5f& dx = _derivative_rows.at<Vec5f>(irow, icol);
+  const Vec5f& dy = _derivative_cols.at<Vec5f>(irow, icol);
+  Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
+  error = -measurement;
+
+  // measurement << cv_measurement[0], cv_measurement[1], cv_measurement[2],
+  //     cv_measurement[3], cv_measurement[4];
   Matrix5_2f image_derivatives;  // with the '-' sign already
   // clang-format off
   image_derivatives <<
@@ -135,16 +184,20 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
     -dx[2], -dy[2],
     -dx[3], -dy[3],
     -dx[4], -dy[4];
-  // clang-format on
+// clang-format on
 
-  for(int i = 0; i < 5; ++i){
-    for(int j = 0; j < 2; ++j){
-      if(std::isnan(image_derivatives(i,j))){
-	std::cerr << "\nimage derivative "<< i+1 << " " << j+1 << "\n" << image_derivatives << std::endl;
-	throw std::runtime_error("Naaaananana");
+#ifdef __NAN_CHECK__
+
+  for (int i = 0; i < 5; ++i) {
+    for (int j = 0; j < 2; ++j) {
+      if (std::isnan(image_derivatives(i, j))) {
+        std::cerr << "\nimage derivative " << i + 1 << " " << j + 1 << "\n"
+                  << image_derivatives << std::endl;
+        throw std::runtime_error("Naaaananana");
       }
     }
   }
+#endif  // __NAN_CHECK__
 
   // compute the rotational part of the pose jacobian, the translation is the
   // identity
@@ -175,14 +228,19 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
 
   // subtract the projected value from fetched value to get error
   // cerr << "reference" << error.transpose() << endl;
-  Vector5f prediction;
-  prediction[0] = intensity;
-  prediction[1] = z;
-  prediction[2] = predicted_normal[0];
-  prediction[3] = predicted_normal[1];
-  prediction[4] = predicted_normal[2];
 
-  error = prediction - measurement;
+  // Vector5f prediction;
+  // prediction[0] = intensity;
+  // prediction[1] = z;
+  // prediction[2] = predicted_normal[0];
+  // prediction[3] = predicted_normal[1];
+  // prediction[4] = predicted_normal[2];
+
+  error[0] += intensity;
+  error[1] += z;
+  error[2] += predicted_normal[0];
+  error[3] += predicted_normal[1];
+  error[4] += predicted_normal[2];
 
   // chain rule to get the jacobian
   jacobian = image_derivatives * J_proj;

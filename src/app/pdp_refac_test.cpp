@@ -49,9 +49,7 @@ void visualizeImages(const Float5Image& image) {
 
   cv::imshow("channel #3~#5", normal_image);
   cv::waitKey(0);
-
 }
-
 
 const char* banner[] = {
     "\n\nUsage:   "
@@ -117,7 +115,7 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(2, 1);
   pyramid_calculator.addLevelParameter(4, 1);
   pyramid_calculator.addLevelParameter(8, 1);
-  //pyramid_calculator.addLevelParameter(16, 1);
+  // pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
 
@@ -193,51 +191,63 @@ int main(int argc, char** argv) {
       pyramid_calculator.setImages(depth_image, rgb_image);
       pyramid_calculator.compute();
       // get data
-      const Float5ImageVector& full_image_vector = pyramid_calculator.fullImageVector();
-      const Float5ImageVector& full_image_derivative_row_vector = pyramid_calculator.fullImageDerivativeRowVector();
-      const Float5ImageVector& full_image_derivative_col_vector = pyramid_calculator.fullImageDerivativeColVector();
+      const Float5ImageVector& full_image_vector =
+          pyramid_calculator.fullImageVector();
+      const Float5ImageVector& full_image_derivative_row_vector =
+          pyramid_calculator.fullImageDerivativeRowVector();
+      const Float5ImageVector& full_image_derivative_col_vector =
+          pyramid_calculator.fullImageDerivativeColVector();
       const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
 
-      // compute a test on CloudSparsifier
       Cloud cloud;
-      projector->unproject(cloud, depth_image);
-      Vector6f test_v;
-      test_v << 0.0f, 0.0f, 0.f, 0.f, 0.f, 0.f;
-      const Eigen::Isometry3f test_T = v2t(Vector6f(test_v));
-      cloud.transformInPlace(test_T);
+      projector->unproject(cloud, depth_image, rgb_image);
+
+      // Vector6f test_v;
+      // test_v << 0.0f, 0.0f, 0.f, 0.f, 0.f, 0.f;
+      // const Eigen::Isometry3f test_T = v2t(Vector6f(test_v));
+      // cloud.transformInPlace(test_T);
       cloud_sparsifier.setCloud(cloud);
       cloud_sparsifier.compute();
       // get data
       const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
+      // double il_cazzo_total_time=getTime()-il_cazzo_start_time;
+      //      std::cerr << "il_cazzo_total_time: " << il_cazzo_total_time << "
+      //      anale" << endl;
 
-      if(full_image_vector.size() != full_image_derivative_col_vector.size() ||
-	 full_image_vector.size() != full_image_derivative_row_vector.size() ||
-	 full_image_vector.size() != clouds_ptr_vector.size())
-	throw std::runtime_error("size mismatch between Float5ImageVectors AND/OR CloudsVector");
+      if (full_image_vector.size() != full_image_derivative_col_vector.size() ||
+          full_image_vector.size() != full_image_derivative_row_vector.size() ||
+          full_image_vector.size() != clouds_ptr_vector.size())
+        throw std::runtime_error(
+            "size mismatch between Float5ImageVectors AND/OR CloudsVector");
 
-      //reset the Solver transform to identity() (since here we are testing 1 vs 1 data)
+      // reset the Solver transform to identity() (since here we are testing 1
+      // vs 1 data)
       solver.resetT();
 
       int idx = k_vec.size() - 1;
 
-      //from lower resolution to higher
-      for(; idx >= 0; --idx) {
+      double il_cazzo_solver_start_anale = getTime();
+      // //from lower resolution to higher
+      for (; idx >= 0; --idx) {
+        cerr << "cloud size: " << clouds_ptr_vector[idx]->size() << endl;
 
-	//visualizeImages(full_image_vector[idx]);
-
-	solver.setCameraMatrix(k_vec[idx]);
-	solver.setFullImage(full_image_vector[idx]);
-	solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
-	solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
-	solver.setCloud(*clouds_ptr_vector[idx]);
-	for(size_t iteration = 0; iteration < iterations; ++iteration) {
-	  solver.compute();
-	}
-
+        //	visualizeImages(full_image_vector[idx]);
+        solver.setCameraMatrix(k_vec[idx]);
+        solver.setFullImage(full_image_vector[idx]);
+        solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
+        solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+        solver.setCloud(*clouds_ptr_vector[idx]);
+        for (size_t iteration = 0; iteration < iterations; ++iteration) {
+          solver.compute();
+        }
       }
+      double il_cazzo_solver_total_anale =
+          getTime() - il_cazzo_solver_start_anale;
+      std::cerr << "il_cazzo_solver_total_anale: "
+                << il_cazzo_solver_total_anale << " anale" << endl;
+
       const Eigen::Isometry3f& T = solver.T();
       std::cerr << t2v(T).transpose() << std::endl;
-
 
       ++number_of_frames_current_window;
     }
@@ -246,8 +256,9 @@ int main(int argc, char** argv) {
     const double total_duration_seconds_current =
         srrg_core::getTime() - start_time;
     if (total_duration_seconds_current > measurement_interval_seconds) {
-      printf("current fps: %5.2f\n", (double)number_of_frames_current_window /
-                                         total_duration_seconds_current);
+      printf("\t\tcurrent fps: %5.2f\n",
+             (double)number_of_frames_current_window /
+                 total_duration_seconds_current);
       number_of_frames_current_window = 0;
       start_time = srrg_core::getTime();
     }

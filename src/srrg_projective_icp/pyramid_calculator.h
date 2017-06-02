@@ -2,7 +2,9 @@
 #include <iostream>
 #include <srrg_nicp/base_projector.h>
 #include <srrg_nicp/projective_aligner.h>
+#include <srrg_system_utils/system_utils.h>
 #include <vector>
+#include "normal_computer.h"
 
 namespace srrg_projective_icp {
 
@@ -24,6 +26,11 @@ using srrg_core::Float5Image;
 using srrg_core::FloatImage;
 
 class PyramidCalculator {
+  struct LevelWorkspace {
+    std::vector<unsigned char> _gray_image_tmp_buffer;
+    std::vector<unsigned char> _gray_image_buffer;
+  };
+
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   // c_tors
@@ -35,8 +42,6 @@ class PyramidCalculator {
   // set
   inline void setCameraMatrix(const Eigen::Matrix3f& K_) {
     _K = K_;
-    _cols = 2 * _K(0, 2);
-    _rows = 2 * _K(1, 2);
     if (_debug) std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
   }
   inline void setRowsCols(const int rows, const int cols) {
@@ -90,7 +95,7 @@ class PyramidCalculator {
   }
 
   inline void assertImageSizes(const srrg_core::RawDepthImage& depth_image,
-                  const srrg_core::RGBImage& rgb_image) {
+                               const srrg_core::RGBImage& rgb_image) {
     if (depth_image.rows != _rows) {
       std::string error_msg =
           "depth image rows: " + std::to_string(depth_image.rows) +
@@ -136,7 +141,7 @@ class PyramidCalculator {
   Float3Image _direction_vectors_image;
 
   LevelParametersVector _level_parameter_vector;
-
+  NormalComputer _normal_computer;
   bool _debug = false;
 };
 }
