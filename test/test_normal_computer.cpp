@@ -51,13 +51,14 @@ TEST(NormalComputerTest, InitHarder) {
   Float3Image image_border = normal_computer.points_image_border();
   EXPECT_EQ(14, image_border.rows);
   EXPECT_EQ(14, image_border.cols);
-  EXPECT_EQ(2, image_border.at<cv::Vec3f>(0, 0)[0]);
-  EXPECT_EQ(1, image_border.at<cv::Vec3f>(0, 1)[0]);
-  EXPECT_EQ(1, image_border.at<cv::Vec3f>(1, 0)[0]);
-  EXPECT_EQ(0, image_border.at<cv::Vec3f>(1, 1)[0]);
+  float eps = std::numeric_limits<float>::epsilon();
+  EXPECT_NEAR(2, image_border.at<cv::Vec3f>(0, 0)[0], eps);
+  EXPECT_NEAR(1, image_border.at<cv::Vec3f>(0, 1)[0], eps);
+  EXPECT_NEAR(1, image_border.at<cv::Vec3f>(1, 0)[0], eps);
+  EXPECT_NEAR(0, image_border.at<cv::Vec3f>(1, 1)[0], eps);
 
-  EXPECT_EQ(16, image_border.at<cv::Vec3f>(13, 13)[0]);
-  EXPECT_EQ(17, image_border.at<cv::Vec3f>(12, 13)[0]);
-  EXPECT_EQ(17, image_border.at<cv::Vec3f>(13, 12)[0]);
-  EXPECT_EQ(18, image_border.at<cv::Vec3f>(12, 12)[0]);
+  EXPECT_NEAR(16, image_border.at<cv::Vec3f>(13, 13)[0], eps);
+  EXPECT_NEAR(17, image_border.at<cv::Vec3f>(12, 13)[0], eps);
+  EXPECT_NEAR(17, image_border.at<cv::Vec3f>(13, 12)[0], eps);
+  EXPECT_NEAR(18, image_border.at<cv::Vec3f>(12, 12)[0], eps);
 }

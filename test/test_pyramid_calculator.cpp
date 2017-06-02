@@ -76,6 +76,7 @@ TEST(PyramidCalculatorTest, SimpleContentCheckBeforeCompute) {
 }
 
 TEST(PyramidCalculatorTest, SimpleRowDerivativeCheckBeforeCompute) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
@@ -87,16 +88,17 @@ TEST(PyramidCalculatorTest, SimpleRowDerivativeCheckBeforeCompute) {
   for (int r = 0; r < images[0].rows; ++r) {
     for (int c = 0; c < images[0].cols; ++c) {
       Vec5f pixel = images[0].at<Vec5f>(r, c);
-      ASSERT_EQ(0, pixel[0]) << "color row " << r << " col " << c;
-      ASSERT_EQ(0, pixel[1]) << "depth row " << r << " col " << c;
-      ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
-      ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
-      ASSERT_EQ(0, pixel[4]) << "normal z row " << r << " col " << c;
+      ASSERT_NEAR(0, pixel[0], eps) << "color row " << r << " col " << c;
+      ASSERT_NEAR(0, pixel[1], eps) << "depth row " << r << " col " << c;
+      ASSERT_NEAR(0, pixel[2], eps) << "normal x row " << r << " col " << c;
+      ASSERT_NEAR(0, pixel[3], eps) << "normal y row " << r << " col " << c;
+      ASSERT_NEAR(0, pixel[4], eps) << "normal z row " << r << " col " << c;
     }
   }
 }
 
 TEST(PyramidCalculatorTest, SimpleColDerivativeCheckBeforeCompute) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
@@ -118,6 +120,7 @@ TEST(PyramidCalculatorTest, SimpleColDerivativeCheckBeforeCompute) {
 }
 
 TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
@@ -141,6 +144,7 @@ TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
 }
 
 TEST(PyramidCalculatorTest, SimpleRowDerivativeCheck) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
@@ -163,6 +167,7 @@ TEST(PyramidCalculatorTest, SimpleRowDerivativeCheck) {
 }
 
 TEST(PyramidCalculatorTest, SimpleColDerivativeCheck) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
@@ -185,6 +190,7 @@ TEST(PyramidCalculatorTest, SimpleColDerivativeCheck) {
 }
 
 TEST(PyramidCalculatorTest, ConstantScaling) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
@@ -238,6 +244,7 @@ TEST(PyramidCalculatorTest, ConstantScaling) {
 }
 
 TEST(PyramidCalculatorTest, ConstantScalingDerivatives) {
+  float eps = std::numeric_limits<float>::epsilon();
   const int depth = 100;
   const int color = 50;
   auto pyramid_calculator = makePyramidCalculator(depth, color);
