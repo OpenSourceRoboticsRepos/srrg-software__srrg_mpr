@@ -7,13 +7,11 @@ using namespace srrg_projective_icp;
 
 class TestNormalcomputer : public NormalComputer {
  public:
-  TestNormalcomputer(const Float3Image& points_image,
-                     int col_gap,
+  TestNormalcomputer(int col_gap,
                      int row_gap,
                      int blur_window,
                      float max_distance)
-      : NormalComputer{points_image, col_gap, row_gap, blur_window,
-                       max_distance} {}
+      : NormalComputer{col_gap, row_gap, blur_window, max_distance} {}
   inline const Float3Image points_image_border() const {
     return _points_image_border;
   }
@@ -28,7 +26,8 @@ class TestNormalcomputer : public NormalComputer {
 TEST(NormalComputerTest, InitUniform) {
   Float3Image image = Float3Image::zeros(10, 10);
   image.setTo(cv::Vec3f(1, 1, 1));
-  TestNormalcomputer normal_computer(image, 2, 2, 2, 0.1);
+  TestNormalcomputer normal_computer(2, 2, 2, 0.1);
+  normal_computer.initPointImage(image);
   Float3Image image_border = normal_computer.points_image_border();
   EXPECT_EQ(14, image_border.rows);
   EXPECT_EQ(14, image_border.cols);
@@ -47,7 +46,8 @@ TEST(NormalComputerTest, InitHarder) {
       image.at<cv::Vec3f>(r, c) = cv::Vec3f(r + c, 0, 0);
     }
   }
-  TestNormalcomputer normal_computer(image, 2, 2, 2, 0.1);
+  TestNormalcomputer normal_computer(2, 2, 2, 0.1);
+  normal_computer.initPointImage(image);
   Float3Image image_border = normal_computer.points_image_border();
   EXPECT_EQ(14, image_border.rows);
   EXPECT_EQ(14, image_border.cols);

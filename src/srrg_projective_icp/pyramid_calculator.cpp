@@ -147,12 +147,12 @@ void PyramidCalculator::compute() {
   float max_normal_dist_threshold = 0.3f;
 
   // gg move to the constructor or to an init method??
-  _normal_computer.setup(window_size, window_size, window_size,
-                         max_normal_dist_threshold);
+  NormalComputer normal_computer(window_size, window_size, window_size,
+                                 max_normal_dist_threshold);
 
-  _normal_computer.init(points_image);
-  _normal_computer.compute();
-  const Float3Image& computed_normals = _normal_computer.normalImage();
+  normal_computer.initPointImage(points_image);
+  normal_computer.compute();
+  const Float3Image& computed_normals = normal_computer.normalImage();
 
   std::vector<cv::Mat> splitted_normals;
   cv::split(computed_normals, splitted_normals);

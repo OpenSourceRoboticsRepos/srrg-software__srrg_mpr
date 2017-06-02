@@ -42,6 +42,8 @@ class PyramidCalculator {
   // set
   inline void setCameraMatrix(const Eigen::Matrix3f& K_) {
     _K = K_;
+    _cols = 2 * _K(0, 2);
+    _rows = 2 * _K(1, 2);
     if (_debug) std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
   }
   inline void setRowsCols(const int rows, const int cols) {
@@ -141,7 +143,6 @@ class PyramidCalculator {
   Float3Image _direction_vectors_image;
 
   LevelParametersVector _level_parameter_vector;
-  NormalComputer _normal_computer;
   bool _debug = false;
 };
 }
