@@ -8,7 +8,6 @@
 #include <iostream>
 
 namespace srrg_projective_icp {
-  using namespace srrg_core_map;
   using namespace srrg_core;
   using namespace std; // evaffanculo
   
@@ -602,7 +601,7 @@ namespace srrg_projective_icp {
 
   bool PDPSolver::errorAndJacobian(Vector5f& error,
 				   Matrix5_6f& jacobian,
-				   const srrg_core::RichPoint& full_point) {
+				   const srrg_core::RichPoint3D& full_point) {
     using namespace std;
     // remap the point
     const float intensity=full_point.rgb().norm();
@@ -729,7 +728,7 @@ namespace srrg_projective_icp {
 
     bool PDPSolver::fatErrorAndJacobian(Vector7f& error,
 					Matrix7_6f& jacobian,
-					const srrg_core::RichPoint& full_point) {
+					const srrg_core::RichPoint3D& full_point) {
     using namespace std;
 
     // remap the point

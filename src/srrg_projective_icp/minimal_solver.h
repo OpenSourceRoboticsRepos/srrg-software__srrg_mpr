@@ -5,7 +5,7 @@
 
 namespace srrg_projective_icp {
 
-using srrg_core::RichPoint;
+using srrg_core::RichPoint3D;
 typedef Eigen::Matrix<float, 5, 1> Vector5f;
 typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
 typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
@@ -57,7 +57,7 @@ class MinimalSolver {
 
   bool errorAndJacobian(Vector5f& error,
                         Matrix5_6f& jacobian,
-                        const RichPoint& full_point);
+                        const RichPoint3D& full_point);
 
  private:
   Eigen::Isometry3f _T;

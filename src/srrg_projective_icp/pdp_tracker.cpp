@@ -3,8 +3,8 @@
 #include "srrg_projective_icp/pdp_aligner.h"
 #include "srrg_projective_icp/pdp_projector.h"
 #include "srrg_projective_icp/pdp_tracker.h"
-#include "srrg_nicp/camera_info_manager.h"
-#include "srrg_core_map/pinhole_camera_info.h"
+#include "srrg_types/camera_info_manager.h"
+#include "srrg_types/pinhole_camera_info.h"
 #include "srrg_image_utils/depth_utils.h"
 #include <tr1/memory>
 
@@ -16,8 +16,7 @@ using srrg_nicp::ProjectiveAligner;
 using srrg_nicp_tracker::Tracker;
 using srrg_projective_icp::Config;
 using namespace srrg_core;
-  using namespace srrg_nicp;
-  using namespace srrg_core_map;
+using namespace srrg_nicp;
   
 PDPTracker::PDPTracker(PDPAligner::Ptr aligner_ptr,
                        PDPProjector::Ptr projector_ptr)

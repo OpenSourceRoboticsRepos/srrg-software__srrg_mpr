@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <qapplication.h>
 #include <srrg_types/cloud_3d.h>
-#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_core_viewers/cloud_viewer.h>
 #include <srrg_nicp/pinhole_projector.h>
 

@@ -15,7 +15,7 @@
 #include <srrg_messages/spherical_image_message.h>
 #include <srrg_messages/static_transform_tree.h>
 
-#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 
 #include <iostream>
@@ -32,7 +32,7 @@ using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
 using srrg_nicp::PinholeProjector;
-using srrg_core_map::PinholeCameraInfo;
+using srrg_core::PinholeCameraInfo;
 using Cloud=srrg_core::Cloud3D;
 
 void visualizeImages(const Float5Image& image) {

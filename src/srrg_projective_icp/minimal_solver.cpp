@@ -158,7 +158,7 @@ float pointRgb2Gray(const Eigen::Vector3f& rgb) {
 
 bool MinimalSolver::errorAndJacobian(Vector5f& error,
                                      Matrix5_6f& jacobian,
-                                     const RichPoint& full_point) {
+                                     const RichPoint3D& full_point) {
   using namespace std;
   // remap the point
   const float intensity = pointRgb2Gray(full_point.rgb());

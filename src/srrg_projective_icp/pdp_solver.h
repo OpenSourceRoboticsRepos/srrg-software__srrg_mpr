@@ -85,11 +85,11 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 
   bool errorAndJacobian(Vector5f& error,
 			Matrix5_6f& jacobian,
-			const srrg_core::RichPoint& full_point);
+			const srrg_core::RichPoint3D& full_point);
 
   bool fatErrorAndJacobian(Vector7f& error,
 			   Matrix7_6f& jacobian,
-			   const srrg_core::RichPoint& full_point);
+			   const srrg_core::RichPoint3D& full_point);
 
   
   double _time_fetch;
