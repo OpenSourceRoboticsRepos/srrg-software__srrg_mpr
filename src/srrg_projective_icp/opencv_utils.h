@@ -2,7 +2,7 @@
 
 #include <opencv2/opencv.hpp>
 
-#include <srrg_nicp/depth_utils.h>
+#include <srrg_image_utils/depth_utils.h>
 #include <srrg_types/defs.h>
 
 namespace srrg_projective_icp {

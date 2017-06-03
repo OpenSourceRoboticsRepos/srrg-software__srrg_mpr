@@ -5,7 +5,7 @@
 #include "srrg_projective_icp/pdp_tracker.h"
 #include "srrg_nicp/camera_info_manager.h"
 #include "srrg_core_map/pinhole_camera_info.h"
-#include "srrg_nicp/depth_utils.h"
+#include "srrg_image_utils/depth_utils.h"
 #include <tr1/memory>
 
 namespace srrg_projective_icp {

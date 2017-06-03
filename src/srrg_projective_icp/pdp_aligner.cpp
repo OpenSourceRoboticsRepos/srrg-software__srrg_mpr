@@ -1,6 +1,6 @@
 #include "pdp_aligner.h"
 
-#include <srrg_nicp/depth_utils.h>
+#include <srrg_image_utils/depth_utils.h>
 #include <srrg_system_utils/system_utils.h>
 
 #include <thread>
