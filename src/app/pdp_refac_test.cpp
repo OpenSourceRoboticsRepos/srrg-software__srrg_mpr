@@ -8,12 +8,12 @@
 #include <srrg_nicp_tracker/multi_tracker.h>
 #include <srrg_nicp_tracker_viewers/tracker_viewer.h>
 #include <srrg_system_utils/system_utils.h>
-#include <srrg_txt_io/message_reader.h>
-#include <srrg_txt_io/message_timestamp_synchronizer.h>
-#include <srrg_txt_io/message_writer.h>
-#include <srrg_txt_io/pinhole_image_message.h>
-#include <srrg_txt_io/spherical_image_message.h>
-#include <srrg_txt_io/static_transform_tree.h>
+#include <srrg_messages/message_reader.h>
+#include <srrg_messages/message_timestamp_synchronizer.h>
+#include <srrg_messages/message_writer.h>
+#include <srrg_messages/pinhole_image_message.h>
+#include <srrg_messages/spherical_image_message.h>
+#include <srrg_messages/static_transform_tree.h>
 
 #include <srrg_core_map/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
