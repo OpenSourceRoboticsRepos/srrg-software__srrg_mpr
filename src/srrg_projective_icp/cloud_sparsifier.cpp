@@ -7,6 +7,8 @@ using namespace srrg_core;  // har har har
 
 namespace srrg_projective_icp {
 
+  using Cloud=srrg_core::Cloud3D;
+  
 CloudSparsifier::CloudSparsifier() {
   _preparation_done = false;
   _projector = 0;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <srrg_types/cloud.h>
+#include <srrg_types/cloud_3d.h>
 #include <srrg_nicp/base_solver.h>
 
 #include "srrg_projective_icp/pdp_defs.h"
@@ -23,7 +23,7 @@ typedef Eigen::Matrix<float, 7, 1> Vector7f;
 
 
 class PDPSolver : public srrg_nicp::BaseSolver {
-  using Cloud = srrg_core::Cloud;
+  using Cloud = srrg_core::Cloud3D;
 
   enum class Target { MOVING, STATIC };
 

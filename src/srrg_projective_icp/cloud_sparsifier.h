@@ -8,8 +8,7 @@
 
 namespace srrg_projective_icp {
 
-using srrg_core::Cloud;
-typedef std::vector<Cloud*> CloudsVector;
+typedef std::vector<srrg_core::Cloud3D*> CloudsVector;
 using srrg_nicp::PinholeProjector;
 using srrg_core::IntImage;
 using srrg_core_map::PinholeCameraInfo;
@@ -18,6 +17,7 @@ class CloudSparsifier {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
  public:
+  using Cloud=srrg_core::Cloud3D;
   CloudSparsifier();
   ~CloudSparsifier() {}
 

@@ -36,7 +36,7 @@ using namespace std;
 using namespace TCLAP;
 using namespace srrg_core;
 
-using srrg_core::Cloud;
+using Cloud=srrg_core::Cloud3D;
 
 using srrg_nicp::ProjectiveAligner;
 using srrg_nicp::BaseAligner;

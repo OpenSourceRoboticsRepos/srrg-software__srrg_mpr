@@ -16,7 +16,8 @@ using srrg_core::Vec5f;
 
 class MinimalSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-
+  using Cloud=srrg_core::Cloud3D;
+  
  public:
   MinimalSolver();
   ~MinimalSolver() {}
@@ -75,6 +76,6 @@ class MinimalSolver {
   Float5Image _full_image;
   Float5Image _derivative_rows;
   Float5Image _derivative_cols;
-  Cloud _cloud;
+  srrg_core::Cloud3D _cloud;
 };
 }

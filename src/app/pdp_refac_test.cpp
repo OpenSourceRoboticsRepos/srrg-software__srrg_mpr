@@ -33,7 +33,7 @@ using namespace srrg_core;
 using namespace srrg_projective_icp;
 using srrg_nicp::PinholeProjector;
 using srrg_core_map::PinholeCameraInfo;
-using srrg_core::Cloud;
+using Cloud=srrg_core::Cloud3D;
 
 void visualizeImages(const Float5Image& image) {
   std::vector<cv::Mat> splitted_img;

@@ -11,6 +11,8 @@ namespace srrg_projective_icp {
 
 class PDPAligner : public srrg_nicp::ProjectiveAligner {
  public:
+  using Cloud = srrg_core::Cloud3D;
+
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
   using Ptr = std::shared_ptr<PDPAligner>;
@@ -25,8 +27,8 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
   void setStaticImages(const RawDepthImage& curr_depth_image,
                        const RGBImage& curr_color_image);
 
-  void setCurrentModel(const srrg_core::Cloud* cloud) override;
-  void setReferenceModel(const srrg_core::Cloud* cloud) override;
+  void setCurrentModel(const Cloud* cloud) override;
+  void setReferenceModel(const Cloud* cloud) override;
 
   void addLevelParam(const LevelParameters& level_param);
 
@@ -54,8 +56,8 @@ class PDPAligner : public srrg_nicp::ProjectiveAligner {
 
   // we need to store these here because no other class in the hierarchy uses
   // shared pointers to enable sharing of the data.
-  srrg_core::Cloud _moving_cloud;
-  srrg_core::Cloud _static_cloud;
+  Cloud _moving_cloud;
+  Cloud _static_cloud;
 
   Eigen::Isometry3f _prev_transform = Eigen::Isometry3f::Identity();
 };

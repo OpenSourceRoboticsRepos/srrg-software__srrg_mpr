@@ -144,12 +144,12 @@ namespace srrg_projective_icp {
     cv::imshow("color_diff", colored_diff);
   }
 
-  void PDPSolver::setMovingModel(const Cloud* cloud) {
+  void PDPSolver::setMovingModel(const Cloud3D* cloud) {
     sparse_current_model=*cloud;
     BaseSolver::setMovingModel(&sparse_current_model);
   }
 
-  void PDPSolver::setStaticModel(const Cloud* cloud) {
+  void PDPSolver::setStaticModel(const Cloud3D* cloud) {
     BaseSolver::setStaticModel(cloud);
     updateProjections(Target::STATIC);
   }
@@ -199,7 +199,7 @@ namespace srrg_projective_icp {
 
   void PDPSolver::computeCvImages(Target target,
 				  const IntImage& indices,
-				  const Cloud& cloud) {
+				  const Cloud3D& cloud) {
     cv::Mat* grey_image = 0;
     cv::Mat* normal_image = 0;
     switch (target) {
