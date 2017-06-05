@@ -43,12 +43,13 @@ class MinimalSolver {
     _max_depth = max_depth;
   }
   inline void setDamping(const float& damping) { _damping = damping; }
-  inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
-
+  inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
+  
   // get
   inline Eigen::Isometry3f T() { return _T; }
 
   // do stuff
+  inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
   void compute();
 
  protected:
@@ -58,11 +59,7 @@ class MinimalSolver {
   bool errorAndJacobian(Vector5f& error,
                         Matrix5_6f& jacobian,
                         const RichPoint3D& full_point);
-  bool errorAndJacobianOld(Vector5f& error,
-			   Matrix5_6f& jacobian,
-			   const RichPoint3D& full_point);
 
-  
  private:
   Eigen::Isometry3f _T;
 
@@ -81,5 +78,9 @@ class MinimalSolver {
   Float5Image _derivative_rows;
   Float5Image _derivative_cols;
   srrg_core::Cloud3D _cloud;
+
+  //debug vars
+  bool _verbose;
+  
 };
 }

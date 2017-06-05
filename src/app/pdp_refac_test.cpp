@@ -28,6 +28,9 @@
 //uncomment for timing stats
 //#define __ANALE__
 
+//uncomment for testing a cloud again itself
+//#define __SOLVE_ITSELF__      
+
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
@@ -69,7 +72,8 @@ int main(int argc, char** argv) {
   std::string rgb_topic = "";
   std::string filename = "";
   std::string output_filename = "";
-
+  bool solver_verbosity = false;
+  
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
@@ -89,6 +93,8 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
+    } else if (!strcmp(argv[c], "-verbose")) {      
+      solver_verbosity = true;
     } else {
       filename = argv[c];
     }
@@ -138,6 +144,7 @@ int main(int argc, char** argv) {
   MinimalSolver solver;
   solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
   solver.setDamping(1);
+  solver.setVerbosity(solver_verbosity);
 
   bool pyramid_and_sparsifier_init = false;
 
@@ -280,6 +287,8 @@ int main(int argc, char** argv) {
       std::cerr << t2v(odom).transpose() << std::endl;
       
       projector->unproject(cloud, depth_image, rgb_image);
+
+#ifdef __SOLVE_ITSELF__      
       cloud_sparsifier.setCloud(cloud);
       cloud_sparsifier.compute();
       // get data
@@ -289,7 +298,7 @@ int main(int argc, char** argv) {
       solver.resetT();
       solver.compute();
       cerr << "**** ANALE ****\n";      
-     
+#endif //__SOLVE_ITSELF__     
       
       ++number_of_frames_current_window;
     }

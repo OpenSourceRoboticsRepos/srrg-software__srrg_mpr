@@ -20,6 +20,7 @@ MinimalSolver::MinimalSolver() {
   _max_depth = 0.f;  // usually taken from projector->MaxDistance()
   _min_depth = 0.f;
   _damping = 0.f;
+  _verbose = false;
 }
 
 void MinimalSolver::compute() {
@@ -135,10 +136,12 @@ void MinimalSolver::linearize(Matrix6f& H,
     }
     error += chi;
     H.noalias() += J.transpose() * omega *  J * lambda;
-    b.noalias() += J.transpose() * omega *  e * lambda;
+    b.noalias() += J.transpose() * omega * e * lambda;
   }
-  std::cerr << "chi2:\t" << error << "\t num_inliers: " << num_inliers
-	    << "\t_cloud_size: " << _cloud.size() <<  std::endl;
+  if (_verbose) {
+    std::cerr << "chi2:\t" << error << "\t num_inliers: " << num_inliers
+              << "\t_cloud_size: " << _cloud.size() << std::endl;
+  }
 }
 
 
@@ -282,97 +285,4 @@ bool MinimalSolver::errorAndJacobian(Vector5f& error,
   return true;
 }
 
-bool MinimalSolver::errorAndJacobianOld(Vector5f& error,
-                                        Matrix5_6f& jacobian,
-                                        const RichPoint3D& full_point) {
-
-  using namespace std;
-  // remap the point
-  const float intensity = pointRgb2Gray(full_point.rgb());
-  const Eigen::Vector3f robot_point = _T * full_point.point();
-  const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
-
-  // if behind or too far, do nothing
-  const float z = robot_point.z();
-  if (z < _min_depth || z > _max_depth) return false;
-
-  // project the point
-  const float iz = 1.0f / z;
-  const Eigen::Vector3f camera_point = _camera_matrix * robot_point;
-  const Eigen::Vector2f image_point(camera_point.x() * iz,
-                                    camera_point.y() * iz);
-  const float& row = image_point.y();
-  const float& col = image_point.x();
-  if (row < 0 || col < 0) return false;
-
-  int irow = cvRound(row);
-  int icol = cvRound(col);
-
-  if (irow >= _rows || icol >= _cols) return false;
-
-  //---------------------------------------------
-  
-  // int idx = _moving_indices.at<int>(u, v);
-  // int static_idx = _static_indices.at<int>(u, v);
-  // if (idx < 0 || static_idx < 0) { return false; }
-  const Vec5f& cv_measurement = _full_image.at<Vec5f>(irow, icol);
-  Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
- 
-
-  /// ****** Computing errors *****
-  /// depth error
-  float depth_error = z - measurement(1);
-  if (fabs(depth_error) > 1e8f) { depth_error = 0.00f; }
-  error(0) = depth_error;
-
-  /// color error
-  error(1) = intensity - measurement(0);
-
-  /// normal error
-  Eigen::Vector3f normal_error = predicted_normal - measurement.block<3,1>(2,0);
-  error.tail(3) = normal_error;
-
-  const Eigen::Vector3f& predicted_point = robot_point;
-
-  /// ****** Computing Jone *****
-
-  // projection
-  float iz2 = iz * iz;
-
-  // Faster way
-  Eigen::Matrix3f Jprojection;
-  Jprojection << iz, 0, -camera_point.x() * iz2, 0, iz, -camera_point.y() * iz2, 0, 0, 1;
-  Eigen::Matrix3f JpK = Jprojection * _camera_matrix;
-
-  Matrix7_6f Jone;
-  Jone.setZero();
-
-  Jone.block<3, 3>(0, 0) = JpK;
-  Jone.block<3, 3>(0, 3) = JpK * skew(-predicted_point);
-  Jone.block<3, 3>(3, 3) = skew(-predicted_normal);
-
-  /// ****** Computing Jimg *****
-
-  const Vec5f& dx = _derivative_rows.at<Vec5f>(irow, icol);
-  Eigen::Map<const Vector5f> dx_eig(&dx[0]);
-
-  const Vec5f& dy = _derivative_cols.at<Vec5f>(irow, icol);
-  Eigen::Map<const Vector5f> dy_eig(&dy[0]);
-  
-  Eigen::Matrix<float, 5, 2> J_img;
-  J_img.setZero();
-  J_img(0, 0) = -dx_eig(1);
-  J_img(1, 0) = -dx_eig(0);
-  J_img.block<3, 1>(2, 0) = -dx_eig.block<3,1>(2,0);
-  J_img(0, 1) = -dy_eig(1);
-  J_img(1, 1) = -dy_eig(0);
-  J_img.block<3, 1>(2, 1) = -dy_eig.block<3,1>(2,0);
-
-  /// ****** Computing jacobian *****
-
-  jacobian = J_img * Jone.block<2, 6>(0, 0);
-  jacobian += Jone.block<5, 6>(2, 0);
-
-  return true;
-}
 }
