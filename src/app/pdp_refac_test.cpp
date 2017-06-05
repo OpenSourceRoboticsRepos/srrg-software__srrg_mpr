@@ -263,7 +263,8 @@ int main(int argc, char** argv) {
       // //from lower resolution to higher
       for (; idx >= 0; --idx) {
         //cerr << "cloud size: " << clouds_ptr_vector[idx]->size() << endl;
-
+	//cv::imshow("rgb_image",rgb_image);
+	//cv::imshow("depth_image",depth_image*5);
         //	visualizeImages(full_image_vector[idx]);
         solver.setCameraMatrix(k_vec[idx]);
         solver.setFullImage(full_image_vector[idx]);
@@ -271,6 +272,7 @@ int main(int argc, char** argv) {
         solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
         solver.setCloud(*clouds_ptr_vector[idx]);
         for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
+	  // cerr << "[" << iteration << "/" << level_parameter_vector[idx].iterations << "]" << endl;
           solver.compute();
         }
       }

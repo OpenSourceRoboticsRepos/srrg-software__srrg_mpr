@@ -56,7 +56,9 @@ class MinimalSolver {
   void linearize();
   void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
 
-  bool errorAndJacobian(Vector5f& error,
+  bool errorAndJacobian(int& irow,
+                        int& icol,
+                        Vector5f& error,
                         Matrix5_6f& jacobian,
                         const RichPoint3D& full_point);
 
@@ -81,6 +83,8 @@ class MinimalSolver {
 
   //debug vars
   bool _verbose;
+
+  FloatImage _error_image;
   
 };
 }
