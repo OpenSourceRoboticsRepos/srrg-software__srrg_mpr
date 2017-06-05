@@ -60,7 +60,8 @@ class PyramidCalculator {
     // then convert the 1 channel image to float type.
     cv::Mat gray_image;
     cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
-    _gray_image = gray_image;
+    _gray_image = gray_image * (1. / 255);
+    //    std::cerr <<"TIPPOOOOOOOO: " <<  _gray_image.type() << std::endl;
   }
 
   void setDebug(const bool debug);

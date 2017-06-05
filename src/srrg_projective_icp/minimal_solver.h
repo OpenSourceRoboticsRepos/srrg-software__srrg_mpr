@@ -58,7 +58,11 @@ class MinimalSolver {
   bool errorAndJacobian(Vector5f& error,
                         Matrix5_6f& jacobian,
                         const RichPoint3D& full_point);
+  bool errorAndJacobianOld(Vector5f& error,
+			   Matrix5_6f& jacobian,
+			   const RichPoint3D& full_point);
 
+  
  private:
   Eigen::Isometry3f _T;
 
