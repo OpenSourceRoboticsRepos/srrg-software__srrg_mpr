@@ -29,7 +29,7 @@
 //#define __ANALE__
 
 //uncomment for testing a cloud again itself
-//#define __SOLVE_ITSELF__      
+//#define __AGAINST_ITSELF__      
 
 using namespace std;
 using namespace srrg_core;
@@ -127,9 +127,15 @@ int main(int argc, char** argv) {
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
   // add levels (scale, iterations)
-  pyramid_calculator.addLevelParameter(2, 30);
-  pyramid_calculator.addLevelParameter(4, 30);
-  pyramid_calculator.addLevelParameter(8, 30);  
+  //pyramid_calculator.addLevelParameter(1, 10);
+  pyramid_calculator.addLevelParameter(2, 20);
+  pyramid_calculator.addLevelParameter(4, 50);
+  pyramid_calculator.addLevelParameter(8, 50);
+  
+  //pyramid_calculator.addLevelParameter(1, 100);
+  //  pyramid_calculator.addLevelParameter(2, 100);
+  //  pyramid_calculator.addLevelParameter(4, 30);
+  //pyramid_calculator.addLevelParameter(8, 30);  
   // pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
@@ -229,14 +235,25 @@ int main(int argc, char** argv) {
           pyramid_calculator.fullImageDerivativeColVector();
       const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
 
-      if(cloud.size() == 0){ // i.e. first image
-      	projector->unproject(cloud, depth_image, rgb_image);
+      cv::Mat gray_image;
+      cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
+      std::vector<cv::Mat> gray_array(3);
+      gray_array[0] = gray_array[1] = gray_array[2] = gray_image;
+      RGBImage gray_image_fuck; 
+      cv::merge(gray_array, gray_image_fuck);
+
+      
+      
+#ifndef __AGAINST_ITSELF__
+      if(cloud.size() == 0){ // i.e. first image	
+      	projector->unproject(cloud, depth_image, gray_image_fuck);
       	continue;
       }
-
+#else
       // // compute new cloud (to be compared with next image)
-      // projector->unproject(cloud, depth_image, rgb_image);
-
+      projector->unproject(cloud, depth_image, gray_image_fuck);
+#endif //__AGAINST_ITSELF__
+      
       // Vector6f minimal_t;
       // minimal_t << 0.f,0.f,0.f,0.f,0.f,0.f;
       // cloud.transformInPlace(v2t(minimal_t));
@@ -266,7 +283,13 @@ int main(int argc, char** argv) {
 	//cv::imshow("rgb_image",rgb_image);
 	//cv::imshow("depth_image",depth_image*5);
         //	visualizeImages(full_image_vector[idx]);
-        solver.setCameraMatrix(k_vec[idx]);
+#ifdef __VISUALIZE_INPUT__       
+	Float5ImageVector& image_set = full_image_vector[idx];
+	std::vector<cv::Mat> splitted_image_set;
+	cv::split()
+	
+#endif //__VISUALIZE_INPUT__
+	solver.setCameraMatrix(k_vec[idx]);
         solver.setFullImage(full_image_vector[idx]);
         solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
@@ -287,20 +310,10 @@ int main(int argc, char** argv) {
       const Eigen::Isometry3f& T = solver.T();
       odom = odom * T.inverse();
       std::cerr << t2v(odom).transpose() << std::endl;
-      
-      projector->unproject(cloud, depth_image, rgb_image);
 
-#ifdef __SOLVE_ITSELF__      
-      cloud_sparsifier.setCloud(cloud);
-      cloud_sparsifier.compute();
-      // get data
-      const CloudsVector& clouds_ptr_vector_same = cloud_sparsifier.cloudsVector();
-      solver.setCloud(*clouds_ptr_vector_same[0]);
-      cerr << "**** IL CAZZO ****\n";
-      solver.resetT();
-      solver.compute();
-      cerr << "**** ANALE ****\n";      
-#endif //__SOLVE_ITSELF__     
+#ifndef __AGAINST_ITSELF__
+      projector->unproject(cloud, depth_image, rgb_image);
+#endif //__AGAINST_ITSELF__
       
       ++number_of_frames_current_window;
     }

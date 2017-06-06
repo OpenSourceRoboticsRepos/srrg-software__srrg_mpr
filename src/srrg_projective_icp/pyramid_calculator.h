@@ -4,7 +4,7 @@
 #include <srrg_nicp/projective_aligner.h>
 #include <srrg_system_utils/system_utils.h>
 #include <vector>
-#include "normal_computer.h"
+//#include "normal_computer.h"
 
 namespace srrg_projective_icp {
 
@@ -89,9 +89,10 @@ class PyramidCalculator {
   void scaleCameraMatrixVector();
   void prepareContainers();
   void compute();
-  void computePointsImage(Float3Image& points_image,
-                          const Float3Image& direction_vectors_image,
-                          const FloatImage& depth_image);
+  
+  /* void computePointsImage(Float3Image& points_image, */
+  /*                         const Float3Image& direction_vectors_image, */
+  /*                         const FloatImage& depth_image); */
 
   bool inline valid() const {
     return _rows > 0 && _cols > 0 && _k_vec_computed;

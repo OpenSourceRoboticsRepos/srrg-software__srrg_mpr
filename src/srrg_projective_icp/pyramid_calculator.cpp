@@ -1,5 +1,5 @@
 #include "pyramid_calculator.h"
-#include "normal_computer.h"
+//#include "normal_computer.h"
 #include <srrg_image_utils/point_image_utils.h>
 
 namespace srrg_projective_icp {
@@ -106,30 +106,31 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   if (_debug) { std::cerr << "done|" << std::endl; }
 }
 
-void PyramidCalculator::computePointsImage(
-    Float3Image& points_image,
-    const Float3Image& direction_vectors_image,
-    const FloatImage& depth_image) {
-  if (_debug) { std::cerr << "|PyramidCalculator|computePointsImage|"; }
+// void PyramidCalculator::computePointsImage(
+//     Float3Image& points_image,
+//     const Float3Image& direction_vectors_image,
+//     const FloatImage& depth_image) {
+//   if (_debug) { std::cerr << "|PyramidCalculator|computePointsImage|"; }
 
-  points_image.create(_rows, _cols);
-  for (int r = 0; r < _rows; ++r) {
-    cv::Vec3f* points_image_ptr = points_image.ptr<cv::Vec3f>(r);
-    const cv::Vec3f* direction_ptr = direction_vectors_image.ptr<cv::Vec3f>(r);
-    const float* depth_ptr =
-        depth_image.ptr<float>(r);  // now float, before unsigned short
-    for (int c = 0; c < _cols;
-         ++c, ++points_image_ptr, ++direction_ptr, ++depth_ptr) {
-      *points_image_ptr = (*direction_ptr) * (*depth_ptr);
-    }
-  }
+//   points_image.create(_rows, _cols);
+//   for (int r = 0; r < _rows; ++r) {
+//     cv::Vec3f* points_image_ptr = points_image.ptr<cv::Vec3f>(r);
+//     const cv::Vec3f* direction_ptr = direction_vectors_image.ptr<cv::Vec3f>(r);
+//     const float* depth_ptr =
+//         depth_image.ptr<float>(r);  // now float, before unsigned short
+//     for (int c = 0; c < _cols;
+//          ++c, ++points_image_ptr, ++direction_ptr, ++depth_ptr) {
+//       *points_image_ptr = (*direction_ptr) * (*depth_ptr);
+//     }
+//   }
 
-  if (_debug) { std::cerr << "done|" << std::endl; }
-}
+//   if (_debug) { std::cerr << "done|" << std::endl; }
+// }
 
 void PyramidCalculator::compute() {
   using namespace std;
-
+  using namespace srrg_core;
+  
   if (!_rows || !_cols) {
     throw std::runtime_error("brother, remember you are gonna die!");
   }
@@ -140,21 +141,30 @@ void PyramidCalculator::compute() {
   // compute Points_Image, i.e. Float3Image containing for each pixel
   // a 3d vector with the 3d point coordinates
   Float3Image points_image;
-  computePointsImage(points_image, _direction_vectors_image, _depth_image);
+  computePointsImage(points_image, _direction_vectors_image, _depth_image, 0.1, 10);
+  //cv::imshow("points_image", points_image);
+  
+  
+  // // compute Normal Image, i.e. Float3Image containing the normals for every
+  // // pixel
+  // int window_size = 3;
+  // float max_normal_dist_threshold = 0.3f;
 
-  // compute Normal Image, i.e. Float3Image containing the normals for every
-  // pixel
-  int window_size = 3;
-  float max_normal_dist_threshold = 0.3f;
+  // // gg move to the constructor or to an init method??
+  // NormalComputer normal_computer(window_size, window_size, window_size,
+  //                                max_normal_dist_threshold);
 
-  // gg move to the constructor or to an init method??
-  NormalComputer normal_computer(window_size, window_size, window_size,
-                                 max_normal_dist_threshold);
+  // normal_computer.initPointImage(points_image);
+  // normal_computer.compute();
+  Float3Image normal_image, computed_normals;
 
-  normal_computer.initPointImage(points_image);
-  normal_computer.compute();
-  const Float3Image& computed_normals = normal_computer.normalImage();
+  computeSimpleNormals(normal_image, points_image, 3, 3, 0.3);
+  //cv::imshow("normals_before_blur", normal_image);
 
+  normalBlur(computed_normals, normal_image, 3, 3);
+  //cv::imshow("normals_after_blur", computed_normals);
+
+  
   std::vector<cv::Mat> splitted_normals;
   cv::split(computed_normals, splitted_normals);
 
@@ -186,23 +196,27 @@ void PyramidCalculator::compute() {
     const float& fy = k(1, 1);
     Float5Image& full_image = (*full_img_it);
 
-    cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
+    if(lp_it->scale != 1)
+      cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
+    else{
+      full_image = source_full_image;
+    }
 
-    std::vector<FloatImage> resplitted_img, normal_vector(3);
-    cv::split(full_image, resplitted_img);
-    Float3Image recomputed_normal;
-    normal_vector[0] = resplitted_img[2];
-    normal_vector[1] = resplitted_img[3];
-    normal_vector[2] = resplitted_img[4];
-    cv::merge(normal_vector, recomputed_normal);
-    Float3Image tmp_normal;
+    // std::vector<FloatImage> resplitted_img, normal_vector(3);
+    // cv::split(full_image, resplitted_img);
+    // Float3Image recomputed_normal;
+    // normal_vector[0] = resplitted_img[2];
+    // normal_vector[1] = resplitted_img[3];
+    // normal_vector[2] = resplitted_img[4];
+    // cv::merge(normal_vector, recomputed_normal);
+    // Float3Image tmp_normal;
     
-    srrg_core::normalBlur(tmp_normal, recomputed_normal, 3, 3);
-    cv::split(tmp_normal, normal_vector);
-    resplitted_img[2] =  normal_vector[0];
-    resplitted_img[3] =  normal_vector[1];
-    resplitted_img[4] =  normal_vector[2];
-    cv::merge(resplitted_img, full_image);
+    // srrg_core::normalBlur(tmp_normal, recomputed_normal, 3, 3);
+    // cv::split(tmp_normal, normal_vector);
+    // resplitted_img[2] =  normal_vector[0];
+    // resplitted_img[3] =  normal_vector[1];
+    // resplitted_img[4] =  normal_vector[2];
+    // cv::merge(resplitted_img, full_image);
 
     // for (int r = 0; r < full_image.rows; ++r) {
     //   srrg_core::Vec5f* full_image_ptr = full_image.ptr<srrg_core::Vec5f>(r);
@@ -237,5 +251,6 @@ void PyramidCalculator::compute() {
   // double end_time = srrg_core::getTime();
   // printf("scaling time: %lf\n", end_time-start_time);
 }
+
 
 }  // namespace srrg_projective_icp

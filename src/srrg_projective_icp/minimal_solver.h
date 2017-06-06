@@ -85,6 +85,7 @@ class MinimalSolver {
   bool _verbose;
 
   FloatImage _error_image;
+  Float5Image _channel_error_image;
   
 };
 }

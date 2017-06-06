@@ -52,7 +52,7 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   icol = 0;
 
   // remap the point
-  const float intensity = pointRgb2Gray(full_point.rgb());
+  const float intensity = full_point.rgb().x();/*pointRgb2Gray(full_point.rgb());*/
   const Eigen::Vector3f robot_point = _T * full_point.point();
   const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
 
@@ -100,10 +100,10 @@ bool MinimalSolver::errorAndJacobian(int& irow,
       -dx[4], -dy[4];
   // clang-format on
 
-  if (image_derivatives.row(1).squaredNorm() > 0.04) {  // depth
-    return false;
-  }
-
+    if (image_derivatives.row(1).squaredNorm() > 0.1) {  // depth
+      return false;
+    }
+    
 //   if (image_derivatives.row(0).squaredNorm()<0.3){ //intensity
 // #ifdef __B_TEST__
 //   _error_image.at<float>(irow, icol) = 0.5;
@@ -182,28 +182,34 @@ void MinimalSolver::linearize(Matrix6f& H,
 #ifdef __B_TEST__
   _error_image.create(_rows, _cols);
   _error_image = 0;
+  _channel_error_image.create(_rows, _cols);
+  _channel_error_image = 0;
+  FloatImage norm_image;
+  norm_image.create(_rows, _cols);
 #endif  //__B_TEST__
 
   H.setZero();
   b.setZero();
   Matrix5f omega;
   omega.setIdentity();
-  omega(0, 0) = 5;               // intensity
-  omega(1, 1) = 10;              // depth
+  omega(0, 0) = 1;               // intensity
+  omega(1, 1) = 1;              // depth
   omega.block<3, 3>(2, 2) *= 1;  // normal
   int error = 0;
-  const float max_error = 1;
+  const float max_error = .01;
   float lambda = 1;
   Vector5f e;
   Matrix5_6f J;
   int num_inliers = 0;
   int irow = 0, icol = 0;
+  srrg_core::Vec5f vec5one = 1.f;
   for (size_t i = min_index; i < max_index; ++i) {
     e.setZero();
     J.setZero();
     if (!errorAndJacobian(irow, icol, e, J, _cloud[i])) {
 #ifdef __B_TEST__
       _error_image.at<float>(irow, icol) = 1.0;
+      _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = vec5one;
 #endif
       continue;
     }
@@ -211,6 +217,8 @@ void MinimalSolver::linearize(Matrix6f& H,
     float chi = e.transpose() * omega * e;
 #ifdef __B_TEST__
     _error_image.at<float>(irow, icol) = 0.5;
+    _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = srrg_core::Vec5f(e(0),e(1),e(2),e(3),e(4));
+
 #endif
 
 #ifdef __NAN_CHECK__
@@ -247,7 +255,31 @@ void MinimalSolver::linearize(Matrix6f& H,
               << "\t_cloud_size: " << _cloud.size() << std::endl;
   }
 #ifdef __B_TEST__
+  std::vector<cv::Mat> full_to_split, normal_to_split(3);
+  cv::split(_full_image, full_to_split);
+  normal_to_split[0] = full_to_split[2];
+  normal_to_split[1] = full_to_split[3];
+  normal_to_split[2] = full_to_split[4];
+  Float3Image reference_normals;
+  cv::merge(normal_to_split, reference_normals);
+  cv::imshow("image normals", reference_normals);
+
+
   cv::imshow("error image", _error_image);
+
+  std::vector<cv::Mat> splitted_channels_error_image;
+  cv::split(_channel_error_image, splitted_channels_error_image);
+  cv::imshow("intensity error",splitted_channels_error_image[0]);
+  cv::imshow("depth error",splitted_channels_error_image[1]*10);
+
+  Float3Image channel_normal_error;
+  std::vector<cv::Mat> remerged_normals(3);
+  remerged_normals[0] = splitted_channels_error_image[2];
+  remerged_normals[1] = splitted_channels_error_image[3];
+  remerged_normals[2] = splitted_channels_error_image[4];
+  cv::merge(remerged_normals, channel_normal_error);
+  cv::imshow("normal error", channel_normal_error);
+  
   cv::waitKey(0);
 #endif  //__B_TEST__
 }
