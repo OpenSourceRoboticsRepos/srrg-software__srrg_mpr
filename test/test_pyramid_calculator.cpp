@@ -134,7 +134,8 @@ TEST(PyramidCalculatorTest, SimpleContentCheckAfterCompute) {
     for (int c = 0; c < images[0].cols; ++c) {
       Vec5f pixel = images[0].at<Vec5f>(r, c);
       float exp_depth = depth / 1000.0f;
-      ASSERT_EQ(color / 255.0f, pixel[0]) << "color row " << r << " col " << c;
+      ASSERT_NEAR(color / 255.0f, pixel[0], eps) << "intensity"
+                                                 << " r: " << r << " c: " << c;
       ASSERT_EQ(exp_depth, pixel[1]) << "depth row " << r << " col " << c;
       ASSERT_EQ(0, pixel[2]) << "normal x row " << r << " col " << c;
       ASSERT_EQ(0, pixel[3]) << "normal y row " << r << " col " << c;
@@ -223,9 +224,9 @@ TEST(PyramidCalculatorTest, ConstantScaling) {
     for (int r = 0; r < image.rows; ++r) {
       for (int c = 0; c < image.cols; ++c) {
         Vec5f pixel = image.at<Vec5f>(r, c);
-        ASSERT_EQ(color / 255.0f, pixel[0]) << "intensity:"
-                                   << " rows: " << image.rows << "r:" << r
-                                   << " c:" << c;
+        ASSERT_NEAR(color / 255.0f, pixel[0], eps) << "intensity:"
+                                                   << " rows: " << image.rows
+                                                   << "r:" << r << " c:" << c;
         ASSERT_EQ(expected_depth, pixel[1]) << "depth:"
                                             << " rows: " << image.rows
                                             << "r:" << r << " c:" << c;
