@@ -1,6 +1,6 @@
 #pragma once
 #include <iostream>
-#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 #include <vector>
 
@@ -8,16 +8,16 @@
 
 namespace srrg_projective_icp {
 
-using srrg_core::Cloud;
-typedef std::vector<Cloud*> CloudsVector;
+typedef std::vector<srrg_core::Cloud3D*> CloudsVector;
 using srrg_nicp::PinholeProjector;
 using srrg_core::IntImage;
-using srrg_core_map::PinholeCameraInfo;
+using srrg_core::PinholeCameraInfo;
 
 class CloudSparsifier {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
  public:
+  using Cloud=srrg_core::Cloud3D;
   CloudSparsifier();
   ~CloudSparsifier() {}
 

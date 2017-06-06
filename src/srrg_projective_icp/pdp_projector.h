@@ -1,7 +1,7 @@
 #pragma once
 #include <memory>
-#include <srrg_types/cloud.h>
-#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_types/cloud_3d.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 
 #include "srrg_projective_icp/config.h"
@@ -13,7 +13,7 @@ namespace srrg_projective_icp {
    an image, through a pinhole model.
  */
 class PDPProjector : public srrg_nicp::PinholeProjector {
-  using PinholeCameraInfo = srrg_core_map::PinholeCameraInfo;
+  using PinholeCameraInfo = srrg_core::PinholeCameraInfo;
 
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW

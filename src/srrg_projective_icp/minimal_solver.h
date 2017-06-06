@@ -5,7 +5,7 @@
 
 namespace srrg_projective_icp {
 
-using srrg_core::RichPoint;
+using srrg_core::RichPoint3D;
 typedef Eigen::Matrix<float, 5, 1> Vector5f;
 typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
 typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
@@ -16,7 +16,8 @@ using srrg_core::Vec5f;
 
 class MinimalSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-
+  using Cloud=srrg_core::Cloud3D;
+  
  public:
   MinimalSolver();
   ~MinimalSolver() {}
@@ -42,21 +43,24 @@ class MinimalSolver {
     _max_depth = max_depth;
   }
   inline void setDamping(const float& damping) { _damping = damping; }
-  inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
-
+  inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
+  
   // get
   inline Eigen::Isometry3f T() { return _T; }
 
   // do stuff
+  inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
   void compute();
 
  protected:
   void linearize();
   void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
 
-  bool errorAndJacobian(Vector5f& error,
+  bool errorAndJacobian(int& irow,
+                        int& icol,
+                        Vector5f& error,
                         Matrix5_6f& jacobian,
-                        const RichPoint& full_point);
+                        const RichPoint3D& full_point);
 
  private:
   Eigen::Isometry3f _T;
@@ -75,6 +79,12 @@ class MinimalSolver {
   Float5Image _full_image;
   Float5Image _derivative_rows;
   Float5Image _derivative_cols;
-  Cloud _cloud;
+  srrg_core::Cloud3D _cloud;
+
+  //debug vars
+  bool _verbose;
+
+  FloatImage _error_image;
+  
 };
 }

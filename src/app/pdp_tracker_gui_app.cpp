@@ -11,12 +11,12 @@
 #include <srrg_nicp_tracker/multi_tracker.h>
 #include <srrg_nicp_tracker_viewers/tracker_viewer.h>
 #include <srrg_system_utils/system_utils.h>
-#include <srrg_txt_io/message_reader.h>
-#include <srrg_txt_io/message_timestamp_synchronizer.h>
-#include <srrg_txt_io/message_writer.h>
-#include <srrg_txt_io/pinhole_image_message.h>
-#include <srrg_txt_io/spherical_image_message.h>
-#include <srrg_txt_io/static_transform_tree.h>
+#include <srrg_messages/message_reader.h>
+#include <srrg_messages/message_timestamp_synchronizer.h>
+#include <srrg_messages/message_writer.h>
+#include <srrg_messages/pinhole_image_message.h>
+#include <srrg_messages/spherical_image_message.h>
+#include <srrg_messages/static_transform_tree.h>
 
 #include <deque>
 #include <fstream>
@@ -36,7 +36,7 @@ using namespace std;
 using namespace TCLAP;
 using namespace srrg_core;
 
-using srrg_core::Cloud;
+using Cloud=srrg_core::Cloud3D;
 
 using srrg_nicp::ProjectiveAligner;
 using srrg_nicp::BaseAligner;
@@ -462,7 +462,7 @@ int main(int argc, char** argv) {
           break;
         case Qt::Key_P: running = !running; break;
         case Qt::Key_B:
-          reader = MessageReader();
+          //reader = MessageReader();
           reader.open(filename);
           tracker->clearStatus();
           break;

@@ -8,14 +8,14 @@
 #include <srrg_nicp_tracker/multi_tracker.h>
 #include <srrg_nicp_tracker_viewers/tracker_viewer.h>
 #include <srrg_system_utils/system_utils.h>
-#include <srrg_txt_io/message_reader.h>
-#include <srrg_txt_io/message_timestamp_synchronizer.h>
-#include <srrg_txt_io/message_writer.h>
-#include <srrg_txt_io/pinhole_image_message.h>
-#include <srrg_txt_io/spherical_image_message.h>
-#include <srrg_txt_io/static_transform_tree.h>
+#include <srrg_messages/message_reader.h>
+#include <srrg_messages/message_timestamp_synchronizer.h>
+#include <srrg_messages/message_writer.h>
+#include <srrg_messages/pinhole_image_message.h>
+#include <srrg_messages/spherical_image_message.h>
+#include <srrg_messages/static_transform_tree.h>
 
-#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 
 #include <iostream>
@@ -28,12 +28,15 @@
 //uncomment for timing stats
 //#define __ANALE__
 
+//uncomment for testing a cloud again itself
+//#define __SOLVE_ITSELF__      
+
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
 using srrg_nicp::PinholeProjector;
-using srrg_core_map::PinholeCameraInfo;
-using srrg_core::Cloud;
+using srrg_core::PinholeCameraInfo;
+using Cloud=srrg_core::Cloud3D;
 
 void visualizeImages(const Float5Image& image) {
   std::vector<cv::Mat> splitted_img;
@@ -69,7 +72,8 @@ int main(int argc, char** argv) {
   std::string rgb_topic = "";
   std::string filename = "";
   std::string output_filename = "";
-
+  bool solver_verbosity = false;
+  
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
@@ -89,6 +93,8 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
+    } else if (!strcmp(argv[c], "-verbose")) {      
+      solver_verbosity = true;
     } else {
       filename = argv[c];
     }
@@ -121,9 +127,9 @@ int main(int argc, char** argv) {
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
   // add levels (scale, iterations)
-  pyramid_calculator.addLevelParameter(2, 5);
-  pyramid_calculator.addLevelParameter(4, 10);
-  pyramid_calculator.addLevelParameter(8, 20);  
+  pyramid_calculator.addLevelParameter(2, 30);
+  pyramid_calculator.addLevelParameter(4, 30);
+  pyramid_calculator.addLevelParameter(8, 30);  
   // pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
@@ -137,7 +143,8 @@ int main(int argc, char** argv) {
   ///
   MinimalSolver solver;
   solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
-  solver.setDamping(100);
+  solver.setDamping(1);
+  solver.setVerbosity(solver_verbosity);
 
   bool pyramid_and_sparsifier_init = false;
 
@@ -223,21 +230,21 @@ int main(int argc, char** argv) {
       const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
 
       if(cloud.size() == 0){ // i.e. first image
-	projector->unproject(cloud, depth_image, rgb_image);
-	continue;
+      	projector->unproject(cloud, depth_image, rgb_image);
+      	continue;
       }
 
-      // Vector6f test_v;
-      // test_v << 0.0f, 0.0f, 0.f, 0.f, 0.f, 0.f;
-      // const Eigen::Isometry3f test_T = v2t(Vector6f(test_v));
-      // cloud.transformInPlace(test_T);
+      // // compute new cloud (to be compared with next image)
+      // projector->unproject(cloud, depth_image, rgb_image);
+
+      // Vector6f minimal_t;
+      // minimal_t << 0.f,0.f,0.f,0.f,0.f,0.f;
+      // cloud.transformInPlace(v2t(minimal_t));
+
       cloud_sparsifier.setCloud(cloud);
       cloud_sparsifier.compute();
       // get data
       const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
-      // double il_cazzo_total_time=getTime()-il_cazzo_start_time;
-      //      std::cerr << "il_cazzo_total_time: " << il_cazzo_total_time << "
-      //      anale" << endl;
 
       if (full_image_vector.size() != full_image_derivative_col_vector.size() ||
           full_image_vector.size() != full_image_derivative_row_vector.size() ||
@@ -256,7 +263,8 @@ int main(int argc, char** argv) {
       // //from lower resolution to higher
       for (; idx >= 0; --idx) {
         //cerr << "cloud size: " << clouds_ptr_vector[idx]->size() << endl;
-
+	//cv::imshow("rgb_image",rgb_image);
+	//cv::imshow("depth_image",depth_image*5);
         //	visualizeImages(full_image_vector[idx]);
         solver.setCameraMatrix(k_vec[idx]);
         solver.setFullImage(full_image_vector[idx]);
@@ -264,6 +272,7 @@ int main(int argc, char** argv) {
         solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
         solver.setCloud(*clouds_ptr_vector[idx]);
         for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
+	  // cerr << "[" << iteration << "/" << level_parameter_vector[idx].iterations << "]" << endl;
           solver.compute();
         }
       }
@@ -276,11 +285,22 @@ int main(int argc, char** argv) {
 #endif // __ANALE__
       
       const Eigen::Isometry3f& T = solver.T();
-      odom = odom * T;
+      odom = odom * T.inverse();
       std::cerr << t2v(odom).transpose() << std::endl;
-
-      // compute new cloud (to be compared with next image)
+      
       projector->unproject(cloud, depth_image, rgb_image);
+
+#ifdef __SOLVE_ITSELF__      
+      cloud_sparsifier.setCloud(cloud);
+      cloud_sparsifier.compute();
+      // get data
+      const CloudsVector& clouds_ptr_vector_same = cloud_sparsifier.cloudsVector();
+      solver.setCloud(*clouds_ptr_vector_same[0]);
+      cerr << "**** IL CAZZO ****\n";
+      solver.resetT();
+      solver.compute();
+      cerr << "**** ANALE ****\n";      
+#endif //__SOLVE_ITSELF__     
       
       ++number_of_frames_current_window;
     }
@@ -304,13 +324,17 @@ int main(int argc, char** argv) {
     }
   }
 
-  cerr << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
-          "the output of the projective_icp reconstruction typing:\n"
-       << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app -config "
-          "do_nothing -bpr 10 -t "
-       << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
-       << endl
-       << endl;
+  if (writing) {
+    cerr
+        << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
+           "the output of the projective_icp reconstruction typing:\n"
+        << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app "
+           "-config "
+           "do_nothing -bpr 10 -t "
+        << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
+        << endl
+        << endl;
+  }
 
   return 0;
 }

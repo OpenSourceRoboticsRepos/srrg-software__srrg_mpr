@@ -1,5 +1,6 @@
 #include "pyramid_calculator.h"
 #include "normal_computer.h"
+#include <srrg_image_utils/point_image_utils.h>
 
 namespace srrg_projective_icp {
 /*
@@ -187,6 +188,35 @@ void PyramidCalculator::compute() {
 
     cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
 
+    std::vector<FloatImage> resplitted_img, normal_vector(3);
+    cv::split(full_image, resplitted_img);
+    Float3Image recomputed_normal;
+    normal_vector[0] = resplitted_img[2];
+    normal_vector[1] = resplitted_img[3];
+    normal_vector[2] = resplitted_img[4];
+    cv::merge(normal_vector, recomputed_normal);
+    Float3Image tmp_normal;
+    
+    srrg_core::normalBlur(tmp_normal, recomputed_normal, 3, 3);
+    cv::split(tmp_normal, normal_vector);
+    resplitted_img[2] =  normal_vector[0];
+    resplitted_img[3] =  normal_vector[1];
+    resplitted_img[4] =  normal_vector[2];
+    cv::merge(resplitted_img, full_image);
+
+    // for (int r = 0; r < full_image.rows; ++r) {
+    //   srrg_core::Vec5f* full_image_ptr = full_image.ptr<srrg_core::Vec5f>(r);
+    //   for (int c = 0; c < full_image.cols; ++c, ++full_image_ptr) {
+    // 	srrg_core::Vec5f& p = *full_image_ptr;
+    // 	Eigen::Map<Eigen::Vector3f> normal( &p[2]);
+    // 	if (normal.squaredNorm()>0.1) {
+    // 	  normal.normalize();
+    // 	} else {
+    // 	  p[1]=0;
+    // 	}
+    //   }
+    // }
+    
     // compute Derivatives
     // (u == r) (v == c)
     cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,

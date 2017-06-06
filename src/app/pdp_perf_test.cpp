@@ -5,14 +5,13 @@
 #include "srrg_projective_icp/utils.h"
 
 #include "opencv2/imgproc/imgproc.hpp"
-#include <srrg_types/cloud.h>
-#include <srrg_core_map/pinhole_camera_info.h>
+#include <srrg_types/cloud_3d.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
 
 using namespace std;
 using namespace srrg_projective_icp;
 using namespace srrg_nicp;
-using namespace srrg_core_map;
 using Timer = time_utils::Timer;
 
 const char *banner[] = {

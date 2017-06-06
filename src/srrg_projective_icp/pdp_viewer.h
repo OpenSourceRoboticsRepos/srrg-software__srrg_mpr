@@ -1,6 +1,6 @@
 #pragma once
 #include <srrg_core_viewers/cloud_viewer.h>
-#include <srrg_nicp/depth_utils.h>
+#include <srrg_image_utils/depth_utils.h>
 #include <srrg_nicp/pinhole_projector.h>
 
 #include "srrg_projective_icp/pdp_aligner.h"
@@ -12,8 +12,8 @@ namespace srrg_projective_icp {
 
 class ShowCloudTrigger;
 
-class PDPViewer : public srrg_core_viewers::CloudViewer {
-  using Cloud = srrg_core::Cloud;
+class PDPViewer : public srrg_core_viewers::Cloud3DViewer {
+  using Cloud = srrg_core::Cloud3D;
   using Timer = time_utils::Timer;
 
   friend ShowCloudTrigger;
@@ -96,7 +96,7 @@ class PDPViewer : public srrg_core_viewers::CloudViewer {
       updateCamera();
       return;
     }
-    CloudViewer::keyPressEvent(e);
+    Cloud3DViewer::keyPressEvent(e);
   }
 
   inline PDPAligner& aligner() { return _aligner; }

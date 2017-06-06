@@ -1,6 +1,6 @@
 #include "pdp_aligner.h"
 
-#include <srrg_nicp/depth_utils.h>
+#include <srrg_image_utils/depth_utils.h>
 #include <srrg_system_utils/system_utils.h>
 
 #include <thread>
@@ -9,7 +9,7 @@
 namespace srrg_projective_icp {
 
   using srrg_nicp::ProjectiveAligner;
-  using srrg_core::Cloud;
+  using Cloud=srrg_core::Cloud3D;
   using srrg_nicp::shrinkDepth;
 
   PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
@@ -38,11 +38,11 @@ namespace srrg_projective_icp {
     _projector->unproject(_static_cloud, static_depth, static_color);
   }
 
-  void PDPAligner::setCurrentModel(const srrg_core::Cloud* cloud) {
+  void PDPAligner::setCurrentModel(const Cloud* cloud) {
     _moving_cloud = *cloud;
   }
 
-  void PDPAligner::setReferenceModel(const srrg_core::Cloud* cloud) {
+  void PDPAligner::setReferenceModel(const Cloud* cloud) {
     _static_cloud = *cloud;
   }
 
