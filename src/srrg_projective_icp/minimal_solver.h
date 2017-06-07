@@ -44,9 +44,15 @@ class MinimalSolver {
   }
   inline void setDamping(const float& damping) { _damping = damping; }
   inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
+  inline void setChannelErrorGeneration() {_generate_error_image = true;}
   
   // get
   inline Eigen::Isometry3f T() { return _T; }
+  inline Float5Image channelErrorImage() { if(!_generate_error_image)
+      throw std::runtime_error(
+          "...maybe before you should generate the images...wtf\n");
+    return _channel_error_image;
+  }
 
   // do stuff
   inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
@@ -83,6 +89,7 @@ class MinimalSolver {
 
   //debug vars
   bool _verbose;
+  bool _generate_error_image;
 
   FloatImage _error_image;
   Float5Image _channel_error_image;

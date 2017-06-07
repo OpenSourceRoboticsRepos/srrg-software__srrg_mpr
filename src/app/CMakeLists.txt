@@ -55,6 +55,20 @@ target_link_libraries(pdp_refuck_app
   ${Boost_LIBRARIES}
  )
 
+add_executable(pdp_pure_tracking_app pdp_pure_tracking_app.cpp)
+target_link_libraries(pdp_pure_tracking_app
+  projective_icp
+  ${OpenCV_LIBS}
+  ${catkin_LIBRARIES}
+ )
+
+add_executable(pdp_convergence_test_app pdp_convergence_test_app.cpp)
+target_link_libraries(pdp_convergence_test_app
+  projective_icp
+  ${OpenCV_LIBS}
+  ${catkin_LIBRARIES}
+ )
+
 
 if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
   set(PROJECTIVE_ICP_QT_LIBS

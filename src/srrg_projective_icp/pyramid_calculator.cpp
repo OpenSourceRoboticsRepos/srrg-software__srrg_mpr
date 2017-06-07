@@ -2,6 +2,9 @@
 //#include "normal_computer.h"
 #include <srrg_image_utils/point_image_utils.h>
 
+// uncomment to visualize the derivatives(Sobel)
+//#define __CHECK_DERIVATIVES__
+
 namespace srrg_projective_icp {
 /*
   base ctor
@@ -238,6 +241,33 @@ void PyramidCalculator::compute() {
     cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
               cv::BORDER_DEFAULT);
 
+#ifdef __CHECK_DERIVATIVES__
+    std::vector<cv::Mat> splitted_sobel_r, splitter_normal_sobel_r(3);
+    cv::split(*full_img_der_r_it, splitted_sobel_r);
+    splitter_normal_sobel_r[0] = splitted_sobel_r[2];
+    splitter_normal_sobel_r[1] = splitted_sobel_r[3];
+    splitter_normal_sobel_r[2] = splitted_sobel_r[4];
+    Float3Image sobel_normals_r;
+    cv::merge(splitter_normal_sobel_r, sobel_normals_r);
+    cv::imshow("Sobel ROW intensity",splitted_sobel_r[0]);
+    cv::imshow("Sobel ROW depth",splitted_sobel_r[1]);
+    cv::imshow("Sobel ROW normals",sobel_normals_r);    
+
+    std::vector<cv::Mat> splitted_sobel_c, splittec_nocmal_sobel_c(3);
+    cv::split(*full_img_der_c_it, splitted_sobel_c);
+    splittec_nocmal_sobel_c[0] = splitted_sobel_c[2];
+    splittec_nocmal_sobel_c[1] = splitted_sobel_c[3];
+    splittec_nocmal_sobel_c[2] = splitted_sobel_c[4];
+    Float3Image sobel_nocmals_c;
+    cv::merge(splittec_nocmal_sobel_c, sobel_nocmals_c);
+    cv::imshow("Sobel COL intensity",splitted_sobel_c[0]);
+    cv::imshow("Sobel COL depth",splitted_sobel_c[1]);
+    cv::imshow("Sobel COL normals",sobel_nocmals_c);
+
+    cv::waitKey(0);
+#endif
+
+    
     if (_debug) {
       std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
     }

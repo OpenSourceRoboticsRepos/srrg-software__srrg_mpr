@@ -24,6 +24,7 @@ MinimalSolver::MinimalSolver() {
   _min_depth = 0.f;
   _damping = 0.f;
   _verbose = false;
+  _generate_error_image = false;
 }
 
 /*
@@ -179,11 +180,14 @@ void MinimalSolver::linearize(Matrix6f& H,
                               Vector6f& b,
                               size_t min_index,
                               size_t max_index) {
+  if(_generate_error_image){
+  _channel_error_image.create(_rows, _cols);
+  _channel_error_image = 0;
+  }
+  
 #ifdef __B_TEST__
   _error_image.create(_rows, _cols);
   _error_image = 0;
-  _channel_error_image.create(_rows, _cols);
-  _channel_error_image = 0;
   FloatImage norm_image;
   norm_image.create(_rows, _cols);
 #endif  //__B_TEST__
@@ -209,18 +213,22 @@ void MinimalSolver::linearize(Matrix6f& H,
     if (!errorAndJacobian(irow, icol, e, J, _cloud[i])) {
 #ifdef __B_TEST__
       _error_image.at<float>(irow, icol) = 1.0;
-      _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = vec5one;
 #endif
+      if(_generate_error_image) {
+	      _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = vec5one;
+      }
+      
       continue;
     }
     //  e(0) = 0;
     float chi = e.transpose() * omega * e;
 #ifdef __B_TEST__
     _error_image.at<float>(irow, icol) = 0.5;
-    _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = srrg_core::Vec5f(e(0),e(1),e(2),e(3),e(4));
-
 #endif
-
+    if(_generate_error_image) {
+      _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = srrg_core::Vec5f(e(0),e(1),e(2),e(3),e(4));
+    }
+    
 #ifdef __NAN_CHECK__
     for (size_t l = 0; l < 5; ++l) {
       if (std::isnan(e(l))) {
