@@ -196,9 +196,9 @@ void MinimalSolver::linearize(Matrix6f& H,
   b.setZero();
   Matrix5f omega;
   omega.setIdentity();
-  omega(0, 0) = 1;               // intensity
+  omega(0, 0) = 1;              // intensity
   omega(1, 1) = 1;              // depth
-  omega.block<3, 3>(2, 2) *= 1;  // normal
+  omega.block<3, 3>(2, 2) *= 0;  // normal
   int error = 0;
   const float max_error = .01;
   float lambda = 1;

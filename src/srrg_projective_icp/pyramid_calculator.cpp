@@ -181,6 +181,13 @@ void PyramidCalculator::compute() {
   cv::Mat source_full_image;
   cv::merge(to_merge, source_full_image);
 
+  cv::Mat source_full_image_derivative_row, source_full_image_derivative_col;
+
+  cv::Sobel(source_full_image, source_full_image_derivative_row, CV_32F, 1, 0,
+            3, 1, 0, cv::BORDER_DEFAULT);
+  cv::Sobel(source_full_image, source_full_image_derivative_col, CV_32F, 0, 1,
+            3, 1, 0, cv::BORDER_DEFAULT);
+
   // iterate over _level_parameter_vector
   LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
   Float5ImageVector::iterator full_img_it = _full_image_vector.begin();
@@ -198,11 +205,19 @@ void PyramidCalculator::compute() {
     const float& fx = k(0, 0);
     const float& fy = k(1, 1);
     Float5Image& full_image = (*full_img_it);
+    Float5Image& full_image_derivative_r = (*full_img_der_r_it);
+    Float5Image& full_image_derivative_c = (*full_img_der_c_it);
 
-    if(lp_it->scale != 1)
+    if (lp_it->scale != 1) {
       cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
-    else{
+      cv::resize(source_full_image_derivative_row, full_image_derivative_r,
+                 full_image_derivative_r.size(), fx, fy);
+      cv::resize(source_full_image_derivative_col, full_image_derivative_c,
+                 full_image_derivative_c.size(), fx, fy);
+    } else {
       full_image = source_full_image;
+      full_image_derivative_r = source_full_image_derivative_row;
+      full_image_derivative_c = source_full_image_derivative_col;
     }
 
     // std::vector<FloatImage> resplitted_img, normal_vector(3);
@@ -234,12 +249,12 @@ void PyramidCalculator::compute() {
     //   }
     // }
     
-    // compute Derivatives
-    // (u == r) (v == c)
-    cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
-              cv::BORDER_DEFAULT);
-    cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
-              cv::BORDER_DEFAULT);
+    // //compute Derivatives
+    // //(u == r) (v == c)
+    // cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
+    //           cv::BORDER_DEFAULT);
+    // cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
+    //           cv::BORDER_DEFAULT);
 
 #ifdef __CHECK_DERIVATIVES__
     std::vector<cv::Mat> splitted_sobel_r, splitter_normal_sobel_r(3);
