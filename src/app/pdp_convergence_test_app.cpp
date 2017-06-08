@@ -215,8 +215,8 @@ int main(int argc, char** argv) {
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
 
-  pyramid_calculator.addLevelParameter(2, 20);
-  //  pyramid_calculator.addLevelParameter(4, 50);
+  // pyramid_calculator.addLevelParameter(2, 20);
+  pyramid_calculator.addLevelParameter(4, 50);
   //  pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
@@ -228,22 +228,24 @@ int main(int argc, char** argv) {
   cloud_sparsifier.setLevelParametersVector(level_parameter_vector);
 
   /// Minimal Solver
+  const float max_distance = 3.f;
   ///
   MinimalSolver full_solver;
-  full_solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  full_solver.setMinMaxDepth(projector->minDistance(), max_distance);
   full_solver.setDamping(1);
   full_solver.setVerbosity(solver_verbosity);
   full_solver.setChannelErrorGeneration();
-
+  full_solver.setOmegas(1.f, 1.f, 10.f);
+  
   MinimalSolver id_solver;
-  id_solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  id_solver.setMinMaxDepth(projector->minDistance(), max_distance);
   id_solver.setDamping(1);
   id_solver.setVerbosity(solver_verbosity);
   id_solver.setChannelErrorGeneration();
   id_solver.setOmegas(1.f, 1.f, 0.f);
   
   MinimalSolver dn_solver;
-  dn_solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  dn_solver.setMinMaxDepth(projector->minDistance(), max_distance);
   dn_solver.setDamping(1);
   dn_solver.setVerbosity(solver_verbosity);
   dn_solver.setChannelErrorGeneration();

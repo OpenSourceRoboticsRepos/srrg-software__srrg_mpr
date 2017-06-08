@@ -45,6 +45,52 @@ float pointRgb2Gray(const Eigen::Vector3f& rgb) {
   return R2YF * rgb(0) + G2YF * rgb(1) + R2YF * rgb(2);
 }
 
+  template <typename T>
+  bool getSubpixel(T& value,
+		   const cv::Mat& img,
+		   const Eigen::Vector2f& image_point) {
+ 
+    if (image_point.x()<0)
+      return false;
+
+    if (image_point.y()<0)
+      return false;
+
+    int x0 = image_point.x();
+    int x1 = x0+1;
+
+    if (x1>=img.cols)
+      return false;
+ 
+    int y0 = image_point.y();
+    int y1 = y0+1;
+    if (y1>=img.rows)
+      return false;
+
+    float dx = image_point.x() - (float)x0;
+    float dy = image_point.y() - (float)y0;
+    
+    // if (_mask.at<unsigned char>(x0,y0))
+    //   return false;
+    // if (_mask.at<unsigned char>(x0,y1))
+    //   return false;
+    // if (_mask.at<unsigned char>(x1,y0))
+    //   return false;
+    // if (_mask.at<unsigned char>(x1,y1))
+    //   return false;
+
+    const T& v00=img.at< T > (y0,x0);
+    const T& v01=img.at< T > (y0,x1);
+    const T& v10=img.at< T > (y1,x0);
+    const T& v11=img.at< T > (y1,x1);
+
+    value=
+      ( v00*(1.f-dx) + v01 * dx) * (1.f -dy) +
+      ( v10*(1.f-dx) + v11 * dx) *  dy;
+    return true;
+    
+  }
+
 bool MinimalSolver::errorAndJacobian(int& irow,
                                      int& icol,
                                      Vector5f& error,
@@ -74,19 +120,38 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   const float& col = image_point.x();
   if (row < 0 || col < 0) return false;
 
+
   irow = cvRound(row);
   icol = cvRound(col);
 
   if (irow >= _rows || icol >= _cols) return false;
 
+
+  Vec5f cv_measurement;
+  Vec5f dx;
+  Vec5f dy;
+
+  bool ok = getSubpixel(cv_measurement, _full_image, image_point);
+  if (! ok)
+    return false;
+  
+  getSubpixel(dx, _derivative_rows, image_point);
+  getSubpixel(dy, _derivative_cols, image_point);
+  if (cv_measurement[1] < _min_depth) return false;
+
+  /*
   // fetch the image measurement and derivatives
   const Vec5f& cv_measurement = _full_image.at<Vec5f>(irow, icol);
   if (cv_measurement[1] < _min_depth) return false;
   const Vec5f& dx = _derivative_rows.at<Vec5f>(irow, icol);
   const Vec5f& dy = _derivative_cols.at<Vec5f>(irow, icol);
+  */
+  
+
   Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
   error = -measurement;
 
+ 
   error[0] += intensity;
   error[1] += z;
   error[2] += predicted_normal[0];
@@ -109,8 +174,27 @@ bool MinimalSolver::errorAndJacobian(int& irow,
     return false;
   }
 
+  
+  const float depth_error_threshold = 0.25;
+  if ( std::pow(error(1),2) > depth_error_threshold) {  // depth
+    return false;
+  }
+  
+  /*
+  const float normal_error_threshold = 1;
+  if (error.block<3,1>(2,0).squaredNorm() > normal_error_threshold)
+    return false;
+  */
+
+  bool clear_normal_component = false;
+  const float nden = image_derivatives.block<3,2>(2,0).squaredNorm();
+  float ndet = 0.01;
+  if (nden >ndet){
+    image_derivatives.block<3,2>(2,0)*=sqrt(ndet/nden);
+  }
+  
   //08/06 giorgio
-  //  image_derivatives.block<3,2>(2,0).setZero();
+  //image_derivatives.block<3,2>(2,0).setZero();
   
 //   if (image_derivatives.row(0).squaredNorm()<0.3){ //intensity
 // #ifdef __B_TEST__
@@ -152,8 +236,8 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   J_proj.setZero();
   // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
   J_proj(0, 0) = J_proj(0, 3) = fx * iz;
-  J_proj(1, 1) = J_proj(1, 4) = fy * iz;
   J_proj(0, 2) = J_proj(0, 5) = cx * iz - camera_point.x() * iz2;
+  J_proj(1, 1) = J_proj(1, 4) = fy * iz;
   J_proj(1, 2) = J_proj(1, 5) = cy * iz - camera_point.y() * iz2;
 
   // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
@@ -180,6 +264,12 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   // J_normal/dPert -= -skew(predicted normal)
   jacobian.block<3, 3>(2, 3) += skew(-predicted_normal);
 
+
+  // if (clear_normal_component){
+  //   jacobian.block<3,6>(2,0).setZero();
+  //   error.block<3,1>(2,0).setZero();
+  // }
+    
   return true;
 }
 
