@@ -25,9 +25,6 @@
 #include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/minimal_solver.h"
 
-//uncomment for timing stats
-//#define __ANALE__
-
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
@@ -35,7 +32,7 @@ using srrg_nicp::PinholeProjector;
 using srrg_core::PinholeCameraInfo;
 using Cloud=srrg_core::Cloud3D;
 
-void visualizeErrorImage(const Float5Image& error_image) {
+void visualizeErrorImage(const Float5Image& error_image, const string& image_name = "ERROR Image") {
   cv::Mat image_dst;
   cv::Mat image3_dst;
   std::vector<cv::Mat> splitted_img;
@@ -59,7 +56,7 @@ void visualizeErrorImage(const Float5Image& error_image) {
   cv::merge(image_dst_replicated, image_dst_replicated_channels);
 
   cv::hconcat(image_dst_replicated_channels, normal_image, image3_dst);
-  cv::imshow("ERROR Image", image3_dst);
+  cv::imshow(image_name, image3_dst);
 }
 
 void visualizeImages(const Float5Image& image,
@@ -203,8 +200,8 @@ int main(int argc, char** argv) {
   pyramid_calculator.setDebug(false);
 
   pyramid_calculator.addLevelParameter(2, 20);
-  pyramid_calculator.addLevelParameter(4, 50);
-  pyramid_calculator.addLevelParameter(8, 50);
+  //  pyramid_calculator.addLevelParameter(4, 50);
+  //  pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
@@ -216,12 +213,26 @@ int main(int argc, char** argv) {
 
   /// Minimal Solver
   ///
-  MinimalSolver solver;
-  solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
-  solver.setDamping(1);
-  solver.setVerbosity(solver_verbosity);
-  solver.setChannelErrorGeneration();
+  MinimalSolver full_solver;
+  full_solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  full_solver.setDamping(1);
+  full_solver.setVerbosity(solver_verbosity);
+  full_solver.setChannelErrorGeneration();
 
+  MinimalSolver id_solver;
+  id_solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  id_solver.setDamping(1);
+  id_solver.setVerbosity(solver_verbosity);
+  id_solver.setChannelErrorGeneration();
+  id_solver.setOmegas(1.f, 1.f, 0.f);
+  
+  MinimalSolver dn_solver;
+  dn_solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  dn_solver.setDamping(1);
+  dn_solver.setVerbosity(solver_verbosity);
+  dn_solver.setChannelErrorGeneration();
+  dn_solver.setOmegas(0.f, 1.f, 1.f);
+  
   bool pyramid_and_sparsifier_init = false;
 
   /// Stats
@@ -248,9 +259,10 @@ int main(int argc, char** argv) {
 
   // Transfor to be found by the solver
   Vector6f guess_t;
-  guess_t << 0.0, 0.0, 0.05, 0.0, 0.0, 0.0;
+  guess_t << 0.02, 0.02, 0.02, 0.0, 0.0, 0.0;
   Eigen::Isometry3f guess_T = v2t(guess_t);
-  
+
+  int image_id = 0;
   
   while (reader.good()) {
     BaseMessage* msg = reader.readMessage();
@@ -338,14 +350,18 @@ int main(int argc, char** argv) {
 
       // reset the Solver transform to identity() (since here we are testing 1
       // vs 1 data)
-      solver.resetT();
+      full_solver.resetT();
+      id_solver.resetT();
+      dn_solver.resetT();
 
       int idx = k_vec.size() - 1;
 
       bool next_image = false;
+      int increment_id = -1;
       
       // //from lower resolution to higher
       for (; idx >= 0; --idx) {
+
 	if(next_image){
 	  next_image = false;
 	  break;
@@ -353,26 +369,84 @@ int main(int argc, char** argv) {
 	
 	visualizeImages(full_image_vector[idx], full_image_derivative_row_vector[idx], full_image_derivative_col_vector[idx]);
 
+	image_id++;
 	
-	solver.setCameraMatrix(k_vec[idx]);
-        solver.setFullImage(full_image_vector[idx]);
-        solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
-        solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
-        solver.setCloud(*clouds_ptr_vector[idx]);
+	full_solver.setCameraMatrix(k_vec[idx]);
+        full_solver.setFullImage(full_image_vector[idx]);
+        full_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
+        full_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+        full_solver.setCloud(*clouds_ptr_vector[idx]);
+
+	id_solver.setCameraMatrix(k_vec[idx]);
+        id_solver.setFullImage(full_image_vector[idx]);
+        id_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
+        id_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+        id_solver.setCloud(*clouds_ptr_vector[idx]);
+
+	dn_solver.setCameraMatrix(k_vec[idx]);
+        dn_solver.setFullImage(full_image_vector[idx]);
+        dn_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
+        dn_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+        dn_solver.setCloud(*clouds_ptr_vector[idx]);
+
+	
 	int computed_iteration = 0;
 	bool next_scale = false;
-	Float5Image channel_error_image;
+	Float5Image channel_error_image, id_channel_error_image, dn_channel_error_image;
         // continue computing, depending on the pressed key
         while(true) {
-	  std::cerr << "Lev_scale: " << level_parameter_vector[idx].scale
+	  std::cerr << "Image_ID: " << image_id
+		    << "\tLev_scale: " << level_parameter_vector[idx].scale
 		    << "\t iteration: " << computed_iteration++ << std::endl;
 
 	  while(true){
 	    char key_pressed = (char)cv::waitKey(100);
-	    if(key_pressed == 27) { //ESC
+	    if(key_pressed == 27 || key_pressed == 32) { //ESC or SPACE
 	      break;
 	    }
-	    if(key_pressed == 43) { //+
+	    if(key_pressed == 43) { //+ (increase)
+	      if(increment_id != -1){
+		guess_t(increment_id) += 0.01;
+		guess_T = v2t(guess_t);
+		cerr << "guess_t: " << guess_t.transpose() << std::endl;
+	      }else{
+		cerr << "select a coordinate using keys 1-6, than use +/- to modify it\n";
+	      }
+            }
+	    if(key_pressed == 45) { //- (decrease)
+	      if(increment_id != -1){
+		guess_t(increment_id) -= 0.01;
+		guess_T = v2t(guess_t);
+		cerr << "guess_t: " << guess_t.transpose() << std::endl;
+	      }else{
+		cerr << "select a coordinate using keys 1-6, than use +/- to modify it\n";
+	      }
+	    }
+	    if(key_pressed == 49) { //1 (mod x)
+	      increment_id = 0;
+              cerr << "selected guess_t.x()\n";
+	    }
+	    if(key_pressed == 50) { //2 (mod y)
+	      increment_id = 1;
+              cerr << "selected guess_t.y()\n";
+	    }
+	    if(key_pressed == 51) { //3 (mod z)
+	      increment_id = 2;
+              cerr << "selected guess_t.z()\n";
+	    }
+	    if(key_pressed == 52) { //4 (mod qx)
+	      increment_id = 3;
+              cerr << "selected guess_t.qx()\n";
+	    }
+	    if(key_pressed == 53) { //5 (mod qy)
+	      increment_id = 4;
+              cerr << "selected guess_t.qy()\n";
+	    }
+	    if(key_pressed == 54) { //6 (mod qz)
+	      increment_id = 5;
+              cerr << "selected guess_t.qz()\n";
+	    }
+	    if(key_pressed == 115) { //s (scale)
 	      next_scale = true;
 	      break;
 	    }
@@ -387,13 +461,23 @@ int main(int argc, char** argv) {
 	    break;
 	  
 	  
-          solver.compute();
-          const Eigen::Isometry3f& T = solver.T();
-          std::cerr << t2v(T).transpose() << std::endl;
-
-	  channel_error_image = solver.channelErrorImage();
-	  visualizeErrorImage(channel_error_image);
+          full_solver.compute();
+	  id_solver.compute();
+	  dn_solver.compute();
+	  std::cerr << "T:     " << guess_t.transpose() << std::endl;
+          const Eigen::Isometry3f& T = guess_T * full_solver.T();
+          std::cerr << "I+D+N: " << t2v(T).transpose() << std::endl;
+          const Eigen::Isometry3f& T_id = guess_T * id_solver.T();
+          std::cerr << "I+D:   " << t2v(T_id).transpose() << std::endl;
+          const Eigen::Isometry3f& T_dn = guess_T * dn_solver.T();
+          std::cerr << "D+N:   " << t2v(T_dn).transpose() << std::endl;
 	  
+	  channel_error_image = full_solver.channelErrorImage();
+	  visualizeErrorImage(channel_error_image, "I+D+N Errors");
+	  id_channel_error_image = id_solver.channelErrorImage();
+	  visualizeErrorImage(id_channel_error_image, "I+D Errors");	  
+	  dn_channel_error_image = dn_solver.channelErrorImage();
+	  visualizeErrorImage(dn_channel_error_image, "D+N Errors");	  
         }
       }
       
