@@ -32,6 +32,22 @@ using srrg_nicp::PinholeProjector;
 using srrg_core::PinholeCameraInfo;
 using Cloud=srrg_core::Cloud3D;
 
+#define CERR_BAD(x) std::cerr << "\033[22;31;1m" << x << "\033[0m";
+#define CERR_GOOD(x) std::cerr << "\033[22;34;1m" << x << "\033[0m";
+
+void printTransform(const Vector6f& t, const float& min) {
+  for (int i = 0; i < 6; ++i){
+    if(t(i) < min) {
+      CERR_GOOD(t(i))
+	}else{
+      CERR_BAD(t(i))
+	}
+    std::cerr << " ";
+  }
+  std::cerr << std::endl;
+
+}
+
 void visualizeErrorImage(const Float5Image& error_image, const string& image_name = "ERROR Image") {
   cv::Mat image_dst;
   cv::Mat image3_dst;
@@ -466,11 +482,15 @@ int main(int argc, char** argv) {
 	  dn_solver.compute();
 	  std::cerr << "T:     " << guess_t.transpose() << std::endl;
           const Eigen::Isometry3f& T = guess_T * full_solver.T();
-          std::cerr << "I+D+N: " << t2v(T).transpose() << std::endl;
+          std::cerr << "I+D+N: ";
+	  const float min_value = 0.001;
+	  printTransform(t2v(T), min_value);
           const Eigen::Isometry3f& T_id = guess_T * id_solver.T();
-          std::cerr << "I+D:   " << t2v(T_id).transpose() << std::endl;
+          std::cerr << "I+D:   ";
+	  printTransform(t2v(T_id), min_value);
           const Eigen::Isometry3f& T_dn = guess_T * dn_solver.T();
-          std::cerr << "D+N:   " << t2v(T_dn).transpose() << std::endl;
+          std::cerr << "D+N:   ";
+	  printTransform(t2v(T_dn),min_value);
 	  
 	  channel_error_image = full_solver.channelErrorImage();
 	  visualizeErrorImage(channel_error_image, "I+D+N Errors");
