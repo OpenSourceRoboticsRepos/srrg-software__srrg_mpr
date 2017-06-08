@@ -33,11 +33,11 @@ using srrg_core::PinholeCameraInfo;
 using Cloud=srrg_core::Cloud3D;
 
 #define CERR_BAD(x) std::cerr << "\033[22;31;1m" << x << "\033[0m";
-#define CERR_GOOD(x) std::cerr << "\033[22;34;1m" << x << "\033[0m";
+#define CERR_GOOD(x) std::cerr << "\033[22;32;1m" << x << "\033[0m";
 
 void printTransform(const Vector6f& t, const float& min) {
   for (int i = 0; i < 6; ++i){
-    if(t(i) < min) {
+    if(fabs(t(i)) < min) {
       CERR_GOOD(t(i))
 	}else{
       CERR_BAD(t(i))
@@ -275,7 +275,7 @@ int main(int argc, char** argv) {
 
   // Transfor to be found by the solver
   Vector6f guess_t;
-  guess_t << 0.02, 0.02, 0.02, 0.0, 0.0, 0.0;
+  guess_t << 0.0, 0.0, 0.0, 0.0, 0.0, 0.0;
   Eigen::Isometry3f guess_T = v2t(guess_t);
 
   int image_id = 0;

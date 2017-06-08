@@ -109,6 +109,9 @@ bool MinimalSolver::errorAndJacobian(int& irow,
     return false;
   }
 
+  //08/06 giorgio
+  //  image_derivatives.block<3,2>(2,0).setZero();
+  
 //   if (image_derivatives.row(0).squaredNorm()<0.3){ //intensity
 // #ifdef __B_TEST__
 //   _error_image.at<float>(irow, icol) = 0.5;

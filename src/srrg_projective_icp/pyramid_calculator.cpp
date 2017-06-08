@@ -161,10 +161,10 @@ void PyramidCalculator::compute() {
   // normal_computer.compute();
   Float3Image normal_image, computed_normals;
 
-  computeSimpleNormals(normal_image, points_image, 3, 3, 0.3);
+  computeSimpleNormals(normal_image, points_image, 5, 5, 0.3);
   //cv::imshow("normals_before_blur", normal_image);
 
-  normalBlur(computed_normals, normal_image, 3, 3);
+  normalBlur(computed_normals, normal_image, 5, 5);
   //cv::imshow("normals_after_blur", computed_normals);
 
   
