@@ -44,9 +44,22 @@ class MinimalSolver {
   }
   inline void setDamping(const float& damping) { _damping = damping; }
   inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
+  inline void setChannelErrorGeneration() {_generate_error_image = true;}
+  inline void setOmegas(const float& intensity,
+                        const float& depth,
+                        const float& normal) {
+    _omega_intensity = intensity;
+    _omega_depth = depth;
+    _omega_normal = normal;
+  }
   
   // get
   inline Eigen::Isometry3f T() { return _T; }
+  inline Float5Image channelErrorImage() { if(!_generate_error_image)
+      throw std::runtime_error(
+          "...maybe before you should generate the images...wtf\n");
+    return _channel_error_image;
+  }
 
   // do stuff
   inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
@@ -81,8 +94,14 @@ class MinimalSolver {
   Float5Image _derivative_cols;
   srrg_core::Cloud3D _cloud;
 
+  float _omega_intensity;
+  float _omega_depth;
+  float _omega_normal;
+
+  
   //debug vars
   bool _verbose;
+  bool _generate_error_image;
 
   FloatImage _error_image;
   Float5Image _channel_error_image;

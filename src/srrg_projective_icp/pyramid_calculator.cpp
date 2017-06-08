@@ -2,6 +2,9 @@
 //#include "normal_computer.h"
 #include <srrg_image_utils/point_image_utils.h>
 
+// uncomment to visualize the derivatives(Sobel)
+//#define __CHECK_DERIVATIVES__
+
 namespace srrg_projective_icp {
 /*
   base ctor
@@ -158,10 +161,10 @@ void PyramidCalculator::compute() {
   // normal_computer.compute();
   Float3Image normal_image, computed_normals;
 
-  computeSimpleNormals(normal_image, points_image, 3, 3, 0.3);
+  computeSimpleNormals(normal_image, points_image, 5, 5, 0.3);
   //cv::imshow("normals_before_blur", normal_image);
 
-  normalBlur(computed_normals, normal_image, 3, 3);
+  normalBlur(computed_normals, normal_image, 5, 5);
   //cv::imshow("normals_after_blur", computed_normals);
 
   
@@ -177,6 +180,13 @@ void PyramidCalculator::compute() {
   to_merge[4] = splitted_normals[2];
   cv::Mat source_full_image;
   cv::merge(to_merge, source_full_image);
+
+  cv::Mat source_full_image_derivative_row, source_full_image_derivative_col;
+
+  cv::Sobel(source_full_image, source_full_image_derivative_row, CV_32F, 1, 0,
+            3, 1, 0, cv::BORDER_DEFAULT);
+  cv::Sobel(source_full_image, source_full_image_derivative_col, CV_32F, 0, 1,
+            3, 1, 0, cv::BORDER_DEFAULT);
 
   // iterate over _level_parameter_vector
   LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
@@ -195,11 +205,19 @@ void PyramidCalculator::compute() {
     const float& fx = k(0, 0);
     const float& fy = k(1, 1);
     Float5Image& full_image = (*full_img_it);
+    Float5Image& full_image_derivative_r = (*full_img_der_r_it);
+    Float5Image& full_image_derivative_c = (*full_img_der_c_it);
 
-    if(lp_it->scale != 1)
+    if (lp_it->scale != 1) {
       cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
-    else{
+      cv::resize(source_full_image_derivative_row, full_image_derivative_r,
+                 full_image_derivative_r.size(), fx, fy);
+      cv::resize(source_full_image_derivative_col, full_image_derivative_c,
+                 full_image_derivative_c.size(), fx, fy);
+    } else {
       full_image = source_full_image;
+      full_image_derivative_r = source_full_image_derivative_row;
+      full_image_derivative_c = source_full_image_derivative_col;
     }
 
     // std::vector<FloatImage> resplitted_img, normal_vector(3);
@@ -231,13 +249,40 @@ void PyramidCalculator::compute() {
     //   }
     // }
     
-    // compute Derivatives
-    // (u == r) (v == c)
-    cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
-              cv::BORDER_DEFAULT);
-    cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
-              cv::BORDER_DEFAULT);
+    // //compute Derivatives
+    // //(u == r) (v == c)
+    // cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
+    //           cv::BORDER_DEFAULT);
+    // cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
+    //           cv::BORDER_DEFAULT);
 
+#ifdef __CHECK_DERIVATIVES__
+    std::vector<cv::Mat> splitted_sobel_r, splitter_normal_sobel_r(3);
+    cv::split(*full_img_der_r_it, splitted_sobel_r);
+    splitter_normal_sobel_r[0] = splitted_sobel_r[2];
+    splitter_normal_sobel_r[1] = splitted_sobel_r[3];
+    splitter_normal_sobel_r[2] = splitted_sobel_r[4];
+    Float3Image sobel_normals_r;
+    cv::merge(splitter_normal_sobel_r, sobel_normals_r);
+    cv::imshow("Sobel ROW intensity",splitted_sobel_r[0]);
+    cv::imshow("Sobel ROW depth",splitted_sobel_r[1]);
+    cv::imshow("Sobel ROW normals",sobel_normals_r);    
+
+    std::vector<cv::Mat> splitted_sobel_c, splittec_nocmal_sobel_c(3);
+    cv::split(*full_img_der_c_it, splitted_sobel_c);
+    splittec_nocmal_sobel_c[0] = splitted_sobel_c[2];
+    splittec_nocmal_sobel_c[1] = splitted_sobel_c[3];
+    splittec_nocmal_sobel_c[2] = splitted_sobel_c[4];
+    Float3Image sobel_nocmals_c;
+    cv::merge(splittec_nocmal_sobel_c, sobel_nocmals_c);
+    cv::imshow("Sobel COL intensity",splitted_sobel_c[0]);
+    cv::imshow("Sobel COL depth",splitted_sobel_c[1]);
+    cv::imshow("Sobel COL normals",sobel_nocmals_c);
+
+    cv::waitKey(0);
+#endif
+
+    
     if (_debug) {
       std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
     }
