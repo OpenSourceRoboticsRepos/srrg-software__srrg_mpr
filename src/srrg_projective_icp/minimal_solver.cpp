@@ -189,12 +189,12 @@ void MinimalSolver::linearize(Matrix6f& H,
                               size_t max_index) {
   if (_generate_error_image) {
     _channel_error_image.create(_rows, _cols);
-    _channel_error_image = 0;
+    _channel_error_image = 0.f;
   }
 
 #ifdef __B_TEST__
   _error_image.create(_rows, _cols);
-  _error_image = 0;
+  _error_image = 0.f;
   FloatImage norm_image;
   norm_image.create(_rows, _cols);
 #endif  //__B_TEST__
