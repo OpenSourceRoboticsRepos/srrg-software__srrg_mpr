@@ -84,12 +84,12 @@ void visualizeErrorImage(const Float5Image& error_image, const string& image_nam
   //cv::imshow("INPUT depth", splitted_img[1]);
   std::vector<cv::Mat> normal_splitted;
   normal_splitted.resize(3);
-  normal_splitted[0] = splitted_img[2];
-  normal_splitted[1] = splitted_img[3];
-  normal_splitted[2] = splitted_img[4];
+  normal_splitted[0] = splitted_img[2] + 0.5f;
+  normal_splitted[1] = splitted_img[3] + 0.5f;
+  normal_splitted[2] = splitted_img[4] + 0.5f;
   cv::Mat normal_image;
   cv::merge(normal_splitted, normal_image);
-  cv::hconcat(splitted_img[0], splitted_img[1], image_dst); // horizontal
+  cv::hconcat(splitted_img[0] + 0.5f, splitted_img[1] + 0.5f , image_dst); // horizontal
 
   Float3Image image_dst_replicated_channels;
   std::vector<cv::Mat> image_dst_replicated(3);
@@ -114,9 +114,9 @@ void visualizeImages(const Float5Image& image,
   // cv::imshow("INPUT depth", splitted_img[1]);
   std::vector<cv::Mat> normal_splitted;
   normal_splitted.resize(3);
-  normal_splitted[0] = splitted_img[2];
-  normal_splitted[1] = splitted_img[3];
-  normal_splitted[2] = splitted_img[4];
+  normal_splitted[0] = splitted_img[2] + 0.5f;
+  normal_splitted[1] = splitted_img[3] + 0.5f;
+  normal_splitted[2] = splitted_img[4] + 0.5f;
   cv::Mat normal_image;
   cv::merge(normal_splitted, normal_image);
   //cv::imshow("INPUT normals", normal_image);
@@ -130,12 +130,12 @@ void visualizeImages(const Float5Image& image,
   //cv::imshow("INPUT sobel row depth", splitted_sobel_row_img[1]);
   std::vector<cv::Mat> normal_sobel_row_splitted;
   normal_sobel_row_splitted.resize(3);
-  normal_sobel_row_splitted[0] = splitted_sobel_row_img[2];
-  normal_sobel_row_splitted[1] = splitted_sobel_row_img[3];
-  normal_sobel_row_splitted[2] = splitted_sobel_row_img[4];
+  normal_sobel_row_splitted[0] = splitted_sobel_row_img[2] + 0.5f;
+  normal_sobel_row_splitted[1] = splitted_sobel_row_img[3] + 0.5f;
+  normal_sobel_row_splitted[2] = splitted_sobel_row_img[4] + 0.5f;
   cv::Mat normal_sobel_row_image;
   cv::merge(normal_sobel_row_splitted, normal_sobel_row_image);
-  cv::hconcat(splitted_sobel_row_img[0], splitted_sobel_row_img[1], sobel_row_dst);
+  cv::hconcat(splitted_sobel_row_img[0]  + 0.5f, splitted_sobel_row_img[1]  + 0.5f, sobel_row_dst);
   //cv::imshow("INPUT sobel row normals", normal_sobel_row_image);
 
   cv::Mat sobel_col_dst;
@@ -145,12 +145,12 @@ void visualizeImages(const Float5Image& image,
   //cv::imshow("INPUT sobel col depth", splitted_sobel_col_img[1]);
   std::vector<cv::Mat> normal_sobel_col_splitted;
   normal_sobel_col_splitted.resize(3);
-  normal_sobel_col_splitted[0] = splitted_sobel_col_img[2];
-  normal_sobel_col_splitted[1] = splitted_sobel_col_img[3];
-  normal_sobel_col_splitted[2] = splitted_sobel_col_img[4];
+  normal_sobel_col_splitted[0] = splitted_sobel_col_img[2] + 0.5f;
+  normal_sobel_col_splitted[1] = splitted_sobel_col_img[3] + 0.5f;
+  normal_sobel_col_splitted[2] = splitted_sobel_col_img[4] + 0.5f;
   cv::Mat normal_sobel_col_image;
   cv::merge(normal_sobel_col_splitted, normal_sobel_col_image);
-  cv::hconcat(splitted_sobel_col_img[0], splitted_sobel_col_img[1], sobel_col_dst);
+  cv::hconcat(splitted_sobel_col_img[0] + 0.5f, splitted_sobel_col_img[1]  + 0.5f, sobel_col_dst);
   //cv::imshow("INPUT sobel col normals", normal_sobel_col_image);
 
   cv::vconcat(image_dst, sobel_row_dst, image_dst);
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
   from_baselink_to_asus.setIdentity();
 #endif //SRRG_DVO_COMPARISON
 
-  
+
   /// Projector
   ///
   PinholeCameraInfo* camera_info = new PinholeCameraInfo();
@@ -415,10 +415,10 @@ int main(int argc, char** argv) {
     Eigen::Isometry3f dvo_transform;
     dvo_transform.translation() = f_transform.translation();
     dvo_transform.linear() = f_transform.rotation();
-    
+
 #endif // SRRG_DVO_COMPARISON
 
-      
+
       // compute a test on PyramidCalculator
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(depth_image, rgb_image);
@@ -588,14 +588,14 @@ int main(int argc, char** argv) {
 #ifdef SRRG_DVO_COMPARISON
           std::cerr << "DVO:   ";
 	  printTransform(t2v(dvo_transform),min_value);
-#endif //SRRG_DVO_COMPARISON	  
+#endif //SRRG_DVO_COMPARISON
 
 	  channel_error_image = full_solver.channelErrorImage();
 	  visualizeErrorImage(channel_error_image, "I+D+N Errors");
 	  id_channel_error_image = id_solver.channelErrorImage();
 	  visualizeErrorImage(id_channel_error_image, "I+D Errors");
 	  dn_channel_error_image = dn_solver.channelErrorImage();
-	  visualizeErrorImage(dn_channel_error_image, "D+N Errors");	  
+	  visualizeErrorImage(dn_channel_error_image, "D+N Errors");
 
 	  if(!error_image_placed) {
 	    //this sucks...but
