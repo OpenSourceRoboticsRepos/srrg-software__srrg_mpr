@@ -67,6 +67,7 @@ target_link_libraries(pdp_convergence_test_app
   projective_icp
   ${OpenCV_LIBS}
   ${catkin_LIBRARIES}
+  ${Boost_LIBRARIES}
  )
 
 
