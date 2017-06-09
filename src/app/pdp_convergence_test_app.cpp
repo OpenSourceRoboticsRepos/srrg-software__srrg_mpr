@@ -89,7 +89,7 @@ void visualizeErrorImage(const Float5Image& error_image, const string& image_nam
   normal_splitted[2] = splitted_img[4];
   cv::Mat normal_image;
   cv::merge(normal_splitted, normal_image);
-  cv::hconcat(splitted_img[0], splitted_img[1], image_dst); // horizontal 
+  cv::hconcat(splitted_img[0], splitted_img[1], image_dst); // horizontal
 
   Float3Image image_dst_replicated_channels;
   std::vector<cv::Mat> image_dst_replicated(3);
@@ -111,7 +111,7 @@ void visualizeImages(const Float5Image& image,
   std::vector<cv::Mat> splitted_img;
   cv::split(image, splitted_img);
   //cv::imshow("INPUT intensity", splitted_img[0]);
-  //cv::imshow("INPUT depth", splitted_img[1]);
+  // cv::imshow("INPUT depth", splitted_img[1]);
   std::vector<cv::Mat> normal_splitted;
   normal_splitted.resize(3);
   normal_splitted[0] = splitted_img[2];
@@ -120,7 +120,7 @@ void visualizeImages(const Float5Image& image,
   cv::Mat normal_image;
   cv::merge(normal_splitted, normal_image);
   //cv::imshow("INPUT normals", normal_image);
-  cv::hconcat(splitted_img[0], splitted_img[1], image_dst); // horizontal 
+  cv::hconcat(splitted_img[0], splitted_img[1] / 3.0f, image_dst); // horizontal
   //  cv::imshow("composite", image_dst);
 
   cv::Mat sobel_row_dst;
@@ -137,7 +137,7 @@ void visualizeImages(const Float5Image& image,
   cv::merge(normal_sobel_row_splitted, normal_sobel_row_image);
   cv::hconcat(splitted_sobel_row_img[0], splitted_sobel_row_img[1], sobel_row_dst);
   //cv::imshow("INPUT sobel row normals", normal_sobel_row_image);
-  
+
   cv::Mat sobel_col_dst;
   std::vector<cv::Mat> splitted_sobel_col_img;
   cv::split(sobel_col_image, splitted_sobel_col_img);
@@ -163,7 +163,7 @@ void visualizeImages(const Float5Image& image,
   image_dst_replicated[1] = image_dst;
   image_dst_replicated[2] = image_dst;
   cv::merge(image_dst_replicated, image_dst_replicated_channels);
-  
+
   cv::vconcat(normal_image, normal_sobel_row_image, image3_dst);
   cv::vconcat(image3_dst, normal_sobel_col_image, image3_dst);
 
@@ -173,7 +173,6 @@ void visualizeImages(const Float5Image& image,
     cv::moveWindow(image_name, 0, 0);
     input_image_placed = true;
   }
-  
 }
 
 const char* banner[] = {
@@ -192,7 +191,7 @@ int main(int argc, char** argv) {
   std::string filename = "";
   std::string output_filename = "";
   bool solver_verbosity = false;
-  
+
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
@@ -212,7 +211,7 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
-    } else if (!strcmp(argv[c], "-verbose")) {      
+    } else if (!strcmp(argv[c], "-verbose")) {
       solver_verbosity = true;
     } else {
       filename = argv[c];
@@ -262,7 +261,7 @@ int main(int argc, char** argv) {
    pyramid_calculator.addLevelParameter(2, 20);
   //pyramid_calculator.addLevelParameter(4, 50);
   //  pyramid_calculator.addLevelParameter(8, 50);
-  
+
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
 
@@ -280,21 +279,21 @@ int main(int argc, char** argv) {
   full_solver.setVerbosity(solver_verbosity);
   full_solver.setChannelErrorGeneration();
   full_solver.setOmegas(1.f, 1.f, 10.f);
-  
+
   MinimalSolver id_solver;
   id_solver.setMinMaxDepth(projector->minDistance(), max_distance);
   id_solver.setDamping(1);
   id_solver.setVerbosity(solver_verbosity);
   id_solver.setChannelErrorGeneration();
   id_solver.setOmegas(1.f, 1.f, 0.f);
-  
+
   MinimalSolver dn_solver;
   dn_solver.setMinMaxDepth(projector->minDistance(), max_distance);
   dn_solver.setDamping(1);
   dn_solver.setVerbosity(solver_verbosity);
   dn_solver.setChannelErrorGeneration();
   dn_solver.setOmegas(0.f, 1.f, 1.f);
-  
+
   bool pyramid_and_sparsifier_init = false;
 
   /// Stats
@@ -325,7 +324,7 @@ int main(int argc, char** argv) {
   Eigen::Isometry3f guess_T = v2t(guess_t);
 
   int image_id = 0;
-  
+
   while (reader.good()) {
     BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -424,7 +423,7 @@ int main(int argc, char** argv) {
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(depth_image, rgb_image);
       pyramid_calculator.compute();
-     
+
       // get data
       const Float5ImageVector& full_image_vector =
           pyramid_calculator.fullImageVector();
@@ -441,10 +440,10 @@ int main(int argc, char** argv) {
       cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
       std::vector<cv::Mat> gray_array(3);
       gray_array[0] = gray_array[1] = gray_array[2] = gray_image;
-      RGBImage gray_image_fuck; 
+      RGBImage gray_image_fuck;
       cv::merge(gray_array, gray_image_fuck);
 
-      
+
       projector->unproject(cloud, depth_image, gray_image_fuck);
       cloud.transformInPlace(guess_T);
 
@@ -469,7 +468,7 @@ int main(int argc, char** argv) {
 
       bool next_image = false;
       int increment_id = -1;
-      
+
       // //from lower resolution to higher
       for (; idx >= 0; --idx) {
 
@@ -477,11 +476,11 @@ int main(int argc, char** argv) {
 	  next_image = false;
 	  break;
 	}
-	
+
 	visualizeImages(full_image_vector[idx], full_image_derivative_row_vector[idx], full_image_derivative_col_vector[idx]);
 
 	image_id++;
-	
+
 	full_solver.setCameraMatrix(k_vec[idx]);
         full_solver.setFullImage(full_image_vector[idx]);
         full_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
@@ -500,7 +499,7 @@ int main(int argc, char** argv) {
         dn_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
         dn_solver.setCloud(*clouds_ptr_vector[idx]);
 
-	
+
 	int computed_iteration = 0;
 	bool next_scale = false;
 	Float5Image channel_error_image, id_channel_error_image, dn_channel_error_image;
@@ -570,8 +569,8 @@ int main(int argc, char** argv) {
 
 	  if(next_scale || next_image)
 	    break;
-	  
-	  
+
+
           full_solver.compute();
 	  id_solver.compute();
 	  dn_solver.compute();
@@ -590,10 +589,11 @@ int main(int argc, char** argv) {
           std::cerr << "DVO:   ";
 	  printTransform(t2v(dvo_transform),min_value);
 #endif //SRRG_DVO_COMPARISON	  
+
 	  channel_error_image = full_solver.channelErrorImage();
 	  visualizeErrorImage(channel_error_image, "I+D+N Errors");
 	  id_channel_error_image = id_solver.channelErrorImage();
-	  visualizeErrorImage(id_channel_error_image, "I+D Errors");	  
+	  visualizeErrorImage(id_channel_error_image, "I+D Errors");
 	  dn_channel_error_image = dn_solver.channelErrorImage();
 	  visualizeErrorImage(dn_channel_error_image, "D+N Errors");	  
 
@@ -607,8 +607,8 @@ int main(int argc, char** argv) {
 
 	}
       }
-      
-     
+
+
       ++number_of_frames_current_window;
     }
 
