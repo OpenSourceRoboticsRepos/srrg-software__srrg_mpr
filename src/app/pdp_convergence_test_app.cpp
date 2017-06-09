@@ -25,12 +25,39 @@
 #include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/minimal_solver.h"
 
+#ifdef SRRG_DVO_COMPARISON
+
+#include <dvo/core/surface_pyramid.h>
+#include <dvo/dense_tracking.h>
+
+using namespace dvo;
+using namespace dvo::core;
+
+DenseTracker *dvo_tracker = 0;
+RgbdCameraPyramid *camera = 0;
+RgbdImagePyramidPtr current, reference;
+
+void dvoInitCose(const DenseTracker::Config &dvo_tracker_cfg,
+                 const IntrinsicMatrix &intrinsics, const float &width,
+                 const float &height) {
+  dvo_tracker = new DenseTracker(dvo_tracker_cfg);
+  camera = new RgbdCameraPyramid(width, height, intrinsics);
+  camera->build(dvo_tracker_cfg.getNumLevels());
+  std::cerr << "Tracker Initialized " << std::endl;
+}
+
+#endif //SRRG_DVO_COMPARISON
+
+
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
 using srrg_nicp::PinholeProjector;
 using srrg_core::PinholeCameraInfo;
 using Cloud=srrg_core::Cloud3D;
+
+bool input_image_placed = false;
+bool error_image_placed = false;
 
 #define CERR_BAD(x) std::cerr << "\033[22;31;1m" << x << "\033[0m";
 #define CERR_GOOD(x) std::cerr << "\033[22;32;1m" << x << "\033[0m";
@@ -142,6 +169,10 @@ void visualizeImages(const Float5Image& image,
 
   cv::hconcat(image_dst_replicated_channels, image3_dst, image3_dst);
   cv::imshow(image_name, image3_dst);
+  if(!input_image_placed) {
+    cv::moveWindow(image_name, 0, 0);
+    input_image_placed = true;
+  }
   
 }
 
@@ -205,6 +236,19 @@ int main(int argc, char** argv) {
     }
   }
 
+
+#ifdef SRRG_DVO_COMPARISON
+  cerr << "DVO comparison ENABLED" << std::endl;
+  IntrinsicMatrix intrinsics;
+  DenseTracker::Config dvo_tracker_cfg;
+  Eigen::Affine3d accumulated_transform(Eigen::Affine3d::Identity());
+  Eigen::Affine3d latest_absolute_transform_;
+  latest_absolute_transform_.setIdentity();
+  Eigen::Affine3d from_baselink_to_asus;
+  from_baselink_to_asus.setIdentity();
+#endif //SRRG_DVO_COMPARISON
+
+  
   /// Projector
   ///
   PinholeCameraInfo* camera_info = new PinholeCameraInfo();
@@ -215,8 +259,8 @@ int main(int argc, char** argv) {
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
 
-  // pyramid_calculator.addLevelParameter(2, 20);
-  pyramid_calculator.addLevelParameter(4, 50);
+   pyramid_calculator.addLevelParameter(2, 20);
+  //pyramid_calculator.addLevelParameter(4, 50);
   //  pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
@@ -325,8 +369,57 @@ int main(int argc, char** argv) {
         projector->setCameraInfo(camera_info);
 
         pyramid_and_sparsifier_init = true;
+
+
+#ifdef SRRG_DVO_COMPARISON
+	float fx = K(0, 0);
+	float fy = K(1, 1);
+	float cx = K(0, 2);
+	float cy = K(1, 2);
+	intrinsics = IntrinsicMatrix::create(fx, fy, cx, cy);
+	dvo_tracker_cfg = DenseTracker::getDefaultConfig();
+	dvoInitCose(dvo_tracker_cfg, intrinsics, cols, rows);
+#endif //SRRG_DVO_COMPARISON
+
       }
 
+#ifdef SRRG_DVO_COMPARISON
+    // here we can get the rgb and depth images
+    cv::Mat rgb_in = base_rgb_img->image();
+    cv::Mat depth_in = pinhole_depth_img->image();
+    cv::Mat intensity, depth;
+    if (rgb_in.channels() == 3) {
+      cv::Mat tmp;
+      cv::cvtColor(rgb_in, tmp, CV_BGR2GRAY, 1);
+      tmp.convertTo(intensity, CV_32F);
+    } else if (rgb_in.channels() == 4) {
+      cv::Mat tmp;
+      cv::cvtColor(rgb_in, tmp, CV_BGRA2GRAY, 1);
+      tmp.convertTo(intensity, CV_32F);
+    } else {
+      rgb_in.convertTo(intensity, CV_32F);
+    }
+    if (depth_in.type() == CV_16UC1) {
+      SurfacePyramid::convertRawDepthImageSse(depth_in, depth, 0.001);
+    } else {
+      depth = depth_in;
+    }
+
+    current = camera->create(intensity, depth);
+    reference = camera->create(intensity, depth);
+
+    Eigen::Isometry3d guess_T_d = guess_T.cast<double> ();
+    Eigen::Affine3d transform(guess_T_d);
+    std::cerr <<"DVO input: " <<  transform.matrix() << std::endl;
+    bool success = dvo_tracker->match(*reference, *current, transform);
+    Eigen::Affine3f f_transform = transform.cast<float> ();
+    Eigen::Isometry3f dvo_transform;
+    dvo_transform.translation() = f_transform.translation();
+    dvo_transform.linear() = f_transform.rotation();
+    
+#endif // SRRG_DVO_COMPARISON
+
+      
       // compute a test on PyramidCalculator
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(depth_image, rgb_image);
@@ -493,14 +586,26 @@ int main(int argc, char** argv) {
           const Eigen::Isometry3f& T_dn = guess_T * dn_solver.T();
           std::cerr << "D+N:   ";
 	  printTransform(t2v(T_dn),min_value);
-	  
+#ifdef SRRG_DVO_COMPARISON
+          std::cerr << "DVO:   ";
+	  printTransform(t2v(dvo_transform),min_value);
+#endif //SRRG_DVO_COMPARISON	  
 	  channel_error_image = full_solver.channelErrorImage();
 	  visualizeErrorImage(channel_error_image, "I+D+N Errors");
 	  id_channel_error_image = id_solver.channelErrorImage();
 	  visualizeErrorImage(id_channel_error_image, "I+D Errors");	  
 	  dn_channel_error_image = dn_solver.channelErrorImage();
 	  visualizeErrorImage(dn_channel_error_image, "D+N Errors");	  
-        }
+
+	  if(!error_image_placed) {
+	    //this sucks...but
+	    cv::moveWindow("I+D+N Errors", 1000, 0);
+	    cv::moveWindow("I+D Errors", 1000, 400);
+	    cv::moveWindow("D+N Errors", 1000, 800);
+	    error_image_placed = true;
+	  }
+
+	}
       }
       
      

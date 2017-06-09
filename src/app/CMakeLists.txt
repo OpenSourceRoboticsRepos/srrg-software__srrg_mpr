@@ -67,7 +67,15 @@ target_link_libraries(pdp_convergence_test_app
   projective_icp
   ${OpenCV_LIBS}
   ${catkin_LIBRARIES}
+#  dvo_core
  )
+
+# if(${SRRG_PROJECTIVE_ICP_USE_DVO})
+#   message("targeting dvo in pdp_convergence_app")
+#   target_link_libraries(pdp_convergence_test_app
+#     dvo_core
+#     )
+# endif()
 
 
 if(${SRRG_PROJECTIVE_ICP_USE_QT_5})

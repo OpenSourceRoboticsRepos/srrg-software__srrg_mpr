@@ -35,7 +35,15 @@ find_package(catkin REQUIRED COMPONENTS
   srrg_nicp
   srrg_nicp_tracker
   srrg_nicp_tracker_gui
-)
+#  dvo_core
+  )
+
+ # find_package(dvo_core QUIET)
+ # if(dvo_core_FOUND)
+ #   message(STATUS "dvo_core FOUND ${dvo_core_DIR}")
+ #   add_definitions(-DSRRG_DVO_COMPARISON=1)
+ #   set(SRRG_PROJECTIVE_ICP_USE_DVO true)
+ # endif()
 
 ## System dependencies are found with CMake's conventions
 find_package(Boost REQUIRED COMPONENTS system)
@@ -100,12 +108,23 @@ configure_file(config/config.h.in ${PROJECT_SOURCE_DIR}/config/config.h)
 ## LIBRARIES: libraries you create in this project that dependent projects also need
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
-catkin_package(
-  INCLUDE_DIRS src
-  LIBRARIES projective_icp
-  CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_core_map_gui srrg_gl_helpers srrg_nicp srrg_nicp_tracker srrg_nicp_tracker_gui
-#  DEPENDS system_lib
-)
+#if(${SRRG_PROJECTIVE_ICP_USE_DVO})
+#  message("setting catkin_depends with DVO")
+  catkin_package(
+    INCLUDE_DIRS src
+    LIBRARIES projective_icp
+    CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_core_map_gui srrg_gl_helpers srrg_nicp srrg_nicp_tracker srrg_nicp_tracker_gui #dvo_core
+    #  DEPENDS system_lib
+    )
+# else()
+#   message("setting catkin_depends without DVO")
+#   catkin_package(
+#     INCLUDE_DIRS src
+#     LIBRARIES projective_icp
+#     CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_core_map_gui srrg_gl_helpers srrg_nicp srrg_nicp_tracker srrg_nicp_tracker_gui
+#     #  DEPENDS system_lib
+#     )
+# endif()
 
 ###########
 ## Build ##

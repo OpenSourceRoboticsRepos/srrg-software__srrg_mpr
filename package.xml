@@ -18,7 +18,9 @@
   <build_depend>srrg_gl_helpers</build_depend>
   <build_depend>srrg_nicp_tracker</build_depend>
   <build_depend>srrg_nicp_tracker_gui</build_depend>
+  <build_depend>dvo_core</build_depend>
 
+  
   <run_depend>srrg_boss</run_depend>
   <run_depend>srrg_core</run_depend>
   <run_depend>srrg_nicp</run_depend>
@@ -28,7 +30,8 @@
   <run_depend>srrg_gl_helpers</run_depend>
   <run_depend>srrg_nicp_tracker</run_depend>
   <run_depend>srrg_nicp_tracker_gui</run_depend>
-
+  <run_depend>dvo_core</run_depend>
+  
   <export>
   </export>
 </package>
