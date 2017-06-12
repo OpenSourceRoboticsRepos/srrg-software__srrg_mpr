@@ -22,6 +22,7 @@
   # move package to src folder
   - mv this_package src/
   # fetch dependencies
+  - pip install --upgrade catkin_tools_fetch
   - catkin dependencies fetch --no_status --default_url git@gitlab.com:srrg-software
   tags:
   - docker
