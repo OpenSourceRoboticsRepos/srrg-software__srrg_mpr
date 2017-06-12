@@ -22,7 +22,7 @@
   # move package to src folder
   - mv this_package src/
   # fetch dependencies
-  - catkin dependencies fetch --default_url git@gitlab.com:srrg-software
+  - catkin dependencies fetch --no_status --default_url git@gitlab.com:srrg-software
   tags:
   - docker
   - linux
