@@ -33,6 +33,5 @@
   <run_depend>dvo_core</run_depend>
 
   <export>
-    <git_url target="srrg_boss" branch="fix_const" />
   </export>
 </package>
