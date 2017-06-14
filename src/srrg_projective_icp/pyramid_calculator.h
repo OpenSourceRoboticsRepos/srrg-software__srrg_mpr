@@ -17,14 +17,19 @@ struct LevelParameters {
   int iterations;
 };
 
-typedef std::vector<srrg_core::Float5Image> Float5ImageVector;
-typedef std::vector<LevelParameters> LevelParametersVector;
-typedef std::vector<Eigen::Matrix3f> CameraMatrixVector;
 using srrg_core::Float3Image;
 using srrg_core::RawDepthImage;
 using srrg_core::Float5Image;
 using srrg_core::FloatImage;
+using srrg_core::IntImage;
+using srrg_core::UnsignedCharImage;
+typedef std::vector<srrg_core::Float5Image> Float5ImageVector;
+typedef std::vector<srrg_core::UnsignedCharImage> UnsignedCharImageVector;
+typedef std::vector<srrg_core::IntImage> IntImageVector;
+typedef std::vector<LevelParameters> LevelParametersVector;
+typedef std::vector<Eigen::Matrix3f> CameraMatrixVector;
 
+ 
 class PyramidCalculator {
   struct LevelWorkspace {
     std::vector<unsigned char> _gray_image_tmp_buffer;
@@ -61,7 +66,6 @@ class PyramidCalculator {
     cv::Mat gray_image;
     cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
     _gray_image = gray_image * (1. / 255);
-    //    std::cerr <<"TIPPOOOOOOOO: " <<  _gray_image.type() << std::endl;
   }
 
   void setDebug(const bool debug);
@@ -79,7 +83,8 @@ class PyramidCalculator {
   inline Float5ImageVector fullImageDerivativeColVector() {
     return _full_image_derivative_c_vector;
   }
-
+  inline UnsignedCharImageVector maskVector() {return _mask_vector;}
+  inline IntImageVector maskIntegralVector() {return _mask_integral_vector;}
   // do stuff
   void addLevelParameter(const int scale, const int iterations);
   inline void addLevelParameterVector(const LevelParametersVector& l_p_v) {
@@ -88,6 +93,7 @@ class PyramidCalculator {
   void computeDirectionVectorsImage();
   void scaleCameraMatrixVector();
   void prepareContainers();
+  void computeMaskImage(UnsignedCharImage& mask_image, const FloatImage& depth_image);
   void compute();
   
   /* void computePointsImage(Float3Image& points_image, */
@@ -137,6 +143,8 @@ class PyramidCalculator {
   srrg_core::FloatImage _depth_image;
   srrg_core::FloatImage _gray_image;
 
+  UnsignedCharImageVector _mask_vector;
+  IntImageVector _mask_integral_vector;
   Float5ImageVector _full_image_vector;
   Float5ImageVector _full_image_derivative_r_vector;
   Float5ImageVector _full_image_derivative_c_vector;

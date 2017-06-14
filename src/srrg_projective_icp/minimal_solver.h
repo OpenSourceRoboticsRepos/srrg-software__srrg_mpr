@@ -34,6 +34,12 @@ class MinimalSolver {
   inline void setDerivativeCols(const Float5Image& derivative_cols) {
     _derivative_cols = derivative_cols;
   }
+  inline void setMaskImages(const UnsignedCharImage& mask_image,
+                            const IntImage& mask_integral_image) {
+    _mask_image = mask_image;
+    _mask_integral_image = mask_integral_image;
+    _mask_images_set = true;
+  }
   inline void setCloud(const Cloud& cloud) { _cloud = cloud; }
   inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
     _camera_matrix = camera_matrix;
@@ -69,6 +75,8 @@ class MinimalSolver {
   void linearize();
   void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
 
+  bool frocioPoint(const int row, const int col, const int range = 3);
+  
   bool errorAndJacobian(int& irow,
                         int& icol,
                         Vector5f& error,
@@ -89,6 +97,8 @@ class MinimalSolver {
   float _min_depth;
   float _damping;
 
+  UnsignedCharImage _mask_image;
+  IntImage _mask_integral_image;
   Float5Image _full_image;
   Float5Image _derivative_rows;
   Float5Image _derivative_cols;
@@ -102,6 +112,7 @@ class MinimalSolver {
   //debug vars
   bool _verbose;
   bool _generate_error_image;
+  bool _mask_images_set;
 
   FloatImage _error_image;
   Float5Image _channel_error_image;

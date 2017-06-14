@@ -432,7 +432,11 @@ int main(int argc, char** argv) {
       const Float5ImageVector& full_image_derivative_col_vector =
           pyramid_calculator.fullImageDerivativeColVector();
       const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
-
+      const UnsignedCharImageVector& masks_vector =
+	pyramid_calculator.maskVector();
+      const IntImageVector& masks_integral_vector =
+	pyramid_calculator.maskIntegralVector();
+      
       //replicate the gray image computed with cvtColor in
       // every channel of the RGBImage
       // bad programming, but effective
@@ -486,6 +490,7 @@ int main(int argc, char** argv) {
         full_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         full_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
         full_solver.setCloud(*clouds_ptr_vector[idx]);
+	full_solver.setMaskImages(masks_vector[idx], masks_integral_vector[idx]);
 
 	id_solver.setCameraMatrix(k_vec[idx]);
         id_solver.setFullImage(full_image_vector[idx]);

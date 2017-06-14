@@ -69,6 +69,52 @@ void PyramidCalculator::prepareContainers() {
   scaleCameraMatrixVector();
 }
 
+// void PyramidCalculator::computeMaskImage(IntImage& mask_image,
+//                                          const FloatImage& depth_image) {
+//   const int rows = depth_image.rows;
+//   const int cols = depth_image.cols;
+//   mask_image.create(rows, cols);
+//   mask_image = 0;
+
+//   for (int r = 0; r < rows; ++r) {
+//     const float* depth_image_ptr = depth_image.ptr<float>(r);
+//     int* mask_image_ptr = mask_image.ptr<int>(r);
+//     for (int c = 0; c < cols; ++c, ++depth_image_ptr, ++mask_image_ptr) {
+//       // std::cerr << "d: " << *depth_image_ptr << std::endl;
+//       if (*depth_image_ptr < 0.01f) { *mask_image_ptr = 1; }
+//     }
+//   }
+// }
+
+void PyramidCalculator::computeMaskImage(UnsignedCharImage& mask_image,
+                                         const FloatImage& depth_image) {
+
+  int rows = depth_image.rows;
+  int cols = depth_image.cols;
+  
+  mask_image.create(rows, cols);
+  mask_image = 0;
+
+  for(int r = 0; r < rows; ++r){
+    for(int c =0; c < cols; ++c){
+      const float depth = depth_image.at<float>(r,c);
+      if(depth < 0.01f){
+	mask_image.at<unsigned char>(r,c) = 1;
+	//	std::cerr << "x";
+      }
+    }
+  }
+  
+  // for (int r = 0; r < rows; ++r) {
+  //   const float* depth_ptr = depth_image.ptr<float>(r);
+  //   int* mask_ptr = mask_image.ptr<int>(r);
+  //   for (int c = 0; c < cols; ++c, ++mask_ptr, ++depth_ptr) {
+  //     if(*depth_ptr < 0.01f) *mask_ptr = 1;
+  //   }
+  // }
+  //  cv::waitKey(0);
+}
+
 void PyramidCalculator::scaleCameraMatrixVector() {
   if (_debug) { std::cerr << "|PyramidCalculator|scaleCameraMatrixVector|"; }
 
@@ -76,11 +122,15 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   Float5Image full_image;
   Float5Image full_image_derivative_row;
   Float5Image full_image_derivative_col;
+  IntImage mask_image;
+  IntImage mask_integral_image;
 
   _K_vec.clear();
   _full_image_vector.clear();
   _full_image_derivative_r_vector.clear();
   _full_image_derivative_c_vector.clear();
+  _mask_vector.clear();
+  _mask_integral_vector.clear();
 
   LevelParametersVector::iterator lp_it;
   for (lp_it = _level_parameter_vector.begin();
@@ -95,6 +145,10 @@ void PyramidCalculator::scaleCameraMatrixVector() {
     _full_image_derivative_r_vector.push_back(full_image_derivative_row);
     full_image_derivative_col.create(rows, cols);
     _full_image_derivative_c_vector.push_back(full_image_derivative_col);
+    mask_image.create(rows, cols);
+    _mask_vector.push_back(mask_image);
+    mask_integral_image.create(rows, cols);
+    _mask_integral_vector.push_back(mask_integral_image);
 
     Eigen::Matrix3f scaled_K = _K;
     scaled_K.block<2, 3>(0, 0) *= camera_scaling;
@@ -109,31 +163,10 @@ void PyramidCalculator::scaleCameraMatrixVector() {
   if (_debug) { std::cerr << "done|" << std::endl; }
 }
 
-// void PyramidCalculator::computePointsImage(
-//     Float3Image& points_image,
-//     const Float3Image& direction_vectors_image,
-//     const FloatImage& depth_image) {
-//   if (_debug) { std::cerr << "|PyramidCalculator|computePointsImage|"; }
-
-//   points_image.create(_rows, _cols);
-//   for (int r = 0; r < _rows; ++r) {
-//     cv::Vec3f* points_image_ptr = points_image.ptr<cv::Vec3f>(r);
-//     const cv::Vec3f* direction_ptr = direction_vectors_image.ptr<cv::Vec3f>(r);
-//     const float* depth_ptr =
-//         depth_image.ptr<float>(r);  // now float, before unsigned short
-//     for (int c = 0; c < _cols;
-//          ++c, ++points_image_ptr, ++direction_ptr, ++depth_ptr) {
-//       *points_image_ptr = (*direction_ptr) * (*depth_ptr);
-//     }
-//   }
-
-//   if (_debug) { std::cerr << "done|" << std::endl; }
-// }
-
 void PyramidCalculator::compute() {
   using namespace std;
   using namespace srrg_core;
-  
+
   if (!_rows || !_cols) {
     throw std::runtime_error("brother, remember you are gonna die!");
   }
@@ -144,32 +177,22 @@ void PyramidCalculator::compute() {
   // compute Points_Image, i.e. Float3Image containing for each pixel
   // a 3d vector with the 3d point coordinates
   Float3Image points_image;
-  computePointsImage(points_image, _direction_vectors_image, _depth_image, 0.1, 10);
-  //cv::imshow("points_image", points_image);
-  
-  
-  // // compute Normal Image, i.e. Float3Image containing the normals for every
-  // // pixel
-  // int window_size = 3;
-  // float max_normal_dist_threshold = 0.3f;
+  computePointsImage(points_image, _direction_vectors_image, _depth_image, 0.1,
+                     10);
+  // cv::imshow("points_image", points_image);
 
-  // // gg move to the constructor or to an init method??
-  // NormalComputer normal_computer(window_size, window_size, window_size,
-  //                                max_normal_dist_threshold);
-
-  // normal_computer.initPointImage(points_image);
-  // normal_computer.compute();
   Float3Image normal_image, computed_normals;
-  int normal_region_size=3;
-  int normal_blur_size=3;
-  
-  computeSimpleNormals(normal_image, points_image, normal_region_size, normal_region_size, 0.3);
-  //cv::imshow("normals_before_blur", normal_image);
+  int normal_region_size = 3;
+  int normal_blur_size = 3;
 
-  normalBlur(computed_normals, normal_image, normal_blur_size, normal_blur_size);
-  //cv::imshow("normals_after_blur", computed_normals);
+  computeSimpleNormals(normal_image, points_image, normal_region_size,
+                       normal_region_size, 0.3);
+  // cv::imshow("normals_before_blur", normal_image);
 
-  
+  normalBlur(computed_normals, normal_image, normal_blur_size,
+             normal_blur_size);
+  // cv::imshow("normals_after_blur", computed_normals);
+
   std::vector<cv::Mat> splitted_normals;
   cv::split(computed_normals, splitted_normals);
 
@@ -190,6 +213,10 @@ void PyramidCalculator::compute() {
   cv::Sobel(source_full_image, source_full_image_derivative_col, CV_32F, 0, 1,
             3, 1, 0, cv::BORDER_DEFAULT);
 
+  // compute mask based on depth
+  UnsignedCharImage source_mask_image;
+  computeMaskImage(source_mask_image, _depth_image);
+
   // iterate over _level_parameter_vector
   LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
   Float5ImageVector::iterator full_img_it = _full_image_vector.begin();
@@ -198,17 +225,21 @@ void PyramidCalculator::compute() {
   Float5ImageVector::iterator full_img_der_c_it =
       _full_image_derivative_c_vector.begin();
   CameraMatrixVector::iterator k_it = _K_vec.begin();
+  UnsignedCharImageVector::iterator mask_it = _mask_vector.begin();
+  IntImageVector::iterator mask_integral_it = _mask_integral_vector.begin();
 
   // double start_time = srrg_core::getTime();
-  for (; lp_it != _level_parameter_vector.end(); ++lp_it, ++full_img_it,
-                                                 ++full_img_der_r_it,
-                                                 ++full_img_der_c_it, ++k_it) {
+  for (; lp_it != _level_parameter_vector.end();
+       ++lp_it, ++full_img_it, ++full_img_der_r_it, ++full_img_der_c_it, ++k_it,
+       ++mask_it, ++mask_integral_it) {
     const Eigen::Matrix3f& k = (*k_it);
     const float& fx = k(0, 0);
     const float& fy = k(1, 1);
     Float5Image& full_image = (*full_img_it);
     Float5Image& full_image_derivative_r = (*full_img_der_r_it);
     Float5Image& full_image_derivative_c = (*full_img_der_c_it);
+    UnsignedCharImage& current_mask_image = (*mask_it);
+    IntImage& current_mask_integral_image = (*mask_integral_it);
 
     if (lp_it->scale != 1) {
       cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
@@ -216,47 +247,57 @@ void PyramidCalculator::compute() {
                  full_image_derivative_r.size(), fx, fy);
       cv::resize(source_full_image_derivative_col, full_image_derivative_c,
                  full_image_derivative_c.size(), fx, fy);
+
+      cv::resize(source_mask_image, current_mask_image, current_mask_image.size(), fx, fy);
+      // sucks,but on IntImage the resize complains
+      // std::vector<cv::Mat> puttanaEva;
+      // cv::split(full_image, puttanaEva);
+      // computeMaskImage(current_mask_image, puttanaEva[1]);
+      //      cv::integral(current_mask_image, current_mask_integral_image, CV_32S);
+
     } else {
       full_image = source_full_image;
       full_image_derivative_r = source_full_image_derivative_row;
       full_image_derivative_c = source_full_image_derivative_col;
+      current_mask_image = source_mask_image;
     }
+      cv::integral(current_mask_image, current_mask_integral_image, CV_32S);
 
-    // std::vector<FloatImage> resplitted_img, normal_vector(3);
-    // cv::split(full_image, resplitted_img);
-    // Float3Image recomputed_normal;
-    // normal_vector[0] = resplitted_img[2];
-    // normal_vector[1] = resplitted_img[3];
-    // normal_vector[2] = resplitted_img[4];
-    // cv::merge(normal_vector, recomputed_normal);
-    // Float3Image tmp_normal;
-    
-    // srrg_core::normalBlur(tmp_normal, recomputed_normal, 3, 3);
-    // cv::split(tmp_normal, normal_vector);
-    // resplitted_img[2] =  normal_vector[0];
-    // resplitted_img[3] =  normal_vector[1];
-    // resplitted_img[4] =  normal_vector[2];
-    // cv::merge(resplitted_img, full_image);
+// std::vector<FloatImage> resplitted_img, normal_vector(3);
+// cv::split(full_image, resplitted_img);
+// Float3Image recomputed_normal;
+// normal_vector[0] = resplitted_img[2];
+// normal_vector[1] = resplitted_img[3];
+// normal_vector[2] = resplitted_img[4];
+// cv::merge(normal_vector, recomputed_normal);
+// Float3Image tmp_normal;
 
-    // for (int r = 0; r < full_image.rows; ++r) {
-    //   srrg_core::Vec5f* full_image_ptr = full_image.ptr<srrg_core::Vec5f>(r);
-    //   for (int c = 0; c < full_image.cols; ++c, ++full_image_ptr) {
-    // 	srrg_core::Vec5f& p = *full_image_ptr;
-    // 	Eigen::Map<Eigen::Vector3f> normal( &p[2]);
-    // 	if (normal.squaredNorm()>0.1) {
-    // 	  normal.normalize();
-    // 	} else {
-    // 	  p[1]=0;
-    // 	}
-    //   }
-    // }
-    
-    // //compute Derivatives
-    // //(u == r) (v == c)
-    // cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
-    //           cv::BORDER_DEFAULT);
-    // cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
-    //           cv::BORDER_DEFAULT);
+// srrg_core::normalBlur(tmp_normal, recomputed_normal, 3, 3);
+// cv::split(tmp_normal, normal_vector);
+// resplitted_img[2] =  normal_vector[0];
+// resplitted_img[3] =  normal_vector[1];
+// resplitted_img[4] =  normal_vector[2];
+// cv::merge(resplitted_img, full_image);
+
+// for (int r = 0; r < full_image.rows; ++r) {
+//   srrg_core::Vec5f* full_image_ptr = full_image.ptr<srrg_core::Vec5f>(r);
+//   for (int c = 0; c < full_image.cols; ++c, ++full_image_ptr) {
+// 	srrg_core::Vec5f& p = *full_image_ptr;
+// 	Eigen::Map<Eigen::Vector3f> normal( &p[2]);
+// 	if (normal.squaredNorm()>0.1) {
+// 	  normal.normalize();
+// 	} else {
+// 	  p[1]=0;
+// 	}
+//   }
+// }
+
+// //compute Derivatives
+// //(u == r) (v == c)
+// cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
+//           cv::BORDER_DEFAULT);
+// cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
+//           cv::BORDER_DEFAULT);
 
 #ifdef __CHECK_DERIVATIVES__
     std::vector<cv::Mat> splitted_sobel_r, splitter_normal_sobel_r(3);
@@ -266,9 +307,9 @@ void PyramidCalculator::compute() {
     splitter_normal_sobel_r[2] = splitted_sobel_r[4];
     Float3Image sobel_normals_r;
     cv::merge(splitter_normal_sobel_r, sobel_normals_r);
-    cv::imshow("Sobel ROW intensity",splitted_sobel_r[0]);
-    cv::imshow("Sobel ROW depth",splitted_sobel_r[1]);
-    cv::imshow("Sobel ROW normals",sobel_normals_r);    
+    cv::imshow("Sobel ROW intensity", splitted_sobel_r[0]);
+    cv::imshow("Sobel ROW depth", splitted_sobel_r[1]);
+    cv::imshow("Sobel ROW normals", sobel_normals_r);
 
     std::vector<cv::Mat> splitted_sobel_c, splittec_nocmal_sobel_c(3);
     cv::split(*full_img_der_c_it, splitted_sobel_c);
@@ -277,14 +318,13 @@ void PyramidCalculator::compute() {
     splittec_nocmal_sobel_c[2] = splitted_sobel_c[4];
     Float3Image sobel_nocmals_c;
     cv::merge(splittec_nocmal_sobel_c, sobel_nocmals_c);
-    cv::imshow("Sobel COL intensity",splitted_sobel_c[0]);
-    cv::imshow("Sobel COL depth",splitted_sobel_c[1]);
-    cv::imshow("Sobel COL normals",sobel_nocmals_c);
+    cv::imshow("Sobel COL intensity", splitted_sobel_c[0]);
+    cv::imshow("Sobel COL depth", splitted_sobel_c[1]);
+    cv::imshow("Sobel COL normals", sobel_nocmals_c);
 
     cv::waitKey(0);
 #endif
 
-    
     if (_debug) {
       std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
     }
@@ -293,11 +333,10 @@ void PyramidCalculator::compute() {
   }
 
   double end_method = srrg_core::getTime();
-  //printf("sfaccimme time: %lf\n", end_method - start_method);
+  // printf("sfaccimme time: %lf\n", end_method - start_method);
 
   // double end_time = srrg_core::getTime();
   // printf("scaling time: %lf\n", end_time-start_time);
 }
-
 
 }  // namespace srrg_projective_icp
