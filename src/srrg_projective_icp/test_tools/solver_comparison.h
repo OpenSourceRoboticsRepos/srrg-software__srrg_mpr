@@ -1,0 +1,204 @@
+#pragma once
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "srrg_projective_icp/cloud_sparsifier.h"
+#include "srrg_projective_icp/minimal_solver.h"
+#include "srrg_projective_icp/pyramid_calculator.h"
+
+#include "srrg_projective_icp/test_tools/image_loader.h"
+#include "srrg_projective_icp/test_tools/visualizer.h"
+
+namespace sc = srrg_core;
+namespace sn = srrg_nicp;
+namespace spi = srrg_projective_icp;
+
+class SolverComparison {
+ public:
+  class Parameters {
+   public:
+    explicit Parameters(SolverComparison* parent) : _parent{parent} {}
+
+    void PickChangeIdx(int idx) {
+      if (idx < 0 || idx > 5) {
+        throw std::runtime_error("wrong idx " + std::to_string(idx) +
+                                 " for changing transform");
+      }
+      _t_change_idx = idx;
+    }
+
+    void IncrementT() {
+      _guess_t_vector[_t_change_idx] += _increment;
+      AfterGuessTransformUpdate();
+    }
+
+    void DecrementT() {
+      _guess_t_vector[_t_change_idx] -= _increment;
+      AfterGuessTransformUpdate();
+    }
+
+    const Eigen::Isometry3f guess_T() const { return _guess_T; }
+    const sc::Vector6f guess_t_vector() const { return _guess_t_vector; }
+
+   private:
+    void AfterGuessTransformUpdate() {
+      std::cerr << "guess_t: " << _guess_t_vector.transpose() << std::endl;
+      _guess_T = sc::v2t(_guess_t_vector);
+      if (!_parent) {
+        throw std::runtime_error("nobody listens for changes in T");
+      }
+      _parent->Reset();
+    }
+
+    static constexpr float _increment = 0.01f;
+
+    SolverComparison* _parent = nullptr;
+
+    int _t_change_idx = 0;
+    Eigen::Isometry3f _guess_T = Eigen::Isometry3f::Identity();
+    sc::Vector6f _guess_t_vector = sc::Vector6f::Zero();
+  };
+
+  SolverComparison() : _params{this} {
+    _pyramid_calculator.setDebug(false);
+    _pyramid_calculator.addLevelParameter(2, 20);
+    _cloud_sparsifier.setLevelParametersVector(
+        _pyramid_calculator.levelParametersVector());
+
+    _solvers["I+D+N"] = spi::MinimalSolver();
+    _solvers["I+D"] = spi::MinimalSolver();
+    _solvers["D+N"] = spi::MinimalSolver();
+    for (auto& kv : _solvers) {
+      spi::MinimalSolver& solver = kv.second;
+      solver.setDamping(1);
+      solver.setChannelErrorGeneration();
+    }
+    _solvers["I+D+N"].setOmegas(1.f, 1.f, 1.f);
+    _solvers["I+D"].setOmegas(1.f, 1.f, 0.f);
+    _solvers["D+N"].setOmegas(0.f, 1.f, 1.f);
+  }
+
+  void Reset() {
+    // prepare cloud
+    // TODO(igor): get rid of this temp variable
+    sc::RGBImage gray_image_fuck = grayFromRgb(_rgb_image);
+    _projector_ptr->unproject(_cloud, _depth_image, gray_image_fuck);
+    _cloud.transformInPlace(_params.guess_T());
+    _cloud_sparsifier.setCloud(_cloud);
+    _cloud_sparsifier.compute();
+
+    // reset all solvers
+    for (auto& kv : _solvers) {
+      spi::MinimalSolver& solver = kv.second;
+      solver.resetT();
+      solver.setFullImage(_pyramid_calculator.fullImageVector().front());
+      solver.setCameraMatrix(_pyramid_calculator.cameraMatrixVector().front());
+      solver.setDerivativeRows(
+          _pyramid_calculator.fullImageDerivativeRowVector().front());
+      solver.setDerivativeCols(
+          _pyramid_calculator.fullImageDerivativeColVector().front());
+      solver.setCloud(*_cloud_sparsifier.cloudsVector().front());
+    }
+  }
+
+  void SetCurrentImageMsgPair(const ImageMsgPair& image_msg_pair) {
+    _depth_image = image_msg_pair.depth_msg()->image();
+    _rgb_image = image_msg_pair.rgb_msg()->image();
+
+    const auto& K = image_msg_pair.depth_msg()->cameraMatrix();
+
+    // prepare pyramid
+    _pyramid_calculator.setCameraMatrix(K);
+    _pyramid_calculator.setRowsCols(_depth_image.rows, _depth_image.cols);
+    _pyramid_calculator.setImages(_depth_image, _rgb_image);
+    _pyramid_calculator.compute();
+
+    _cloud_sparsifier.setCameraMatrix(K);
+    _cloud_sparsifier.setRowsCols(_depth_image.rows, _depth_image.cols);
+
+    _camera_info_ptr->setCameraMatrix(K);
+    _projector_ptr->setCameraInfo(_camera_info_ptr.get());
+
+    // visualize the new image and its derivatives
+    _visualizer.VisualizeImages(
+        _pyramid_calculator.fullImageVector().front(),
+        _pyramid_calculator.fullImageDerivativeRowVector().front(),
+        _pyramid_calculator.fullImageDerivativeColVector().front());
+
+    // we have changed the images. Reset everything.
+    Reset();
+  }
+
+  void SingleIteration() {
+    float min_red_val = 0.01f;
+    std::cerr << "T:     " << _params.guess_t_vector().transpose() << std::endl;
+    for (auto& kv : _solvers) {
+      auto& key = kv.first;
+      auto& solver = kv.second;
+      solver.compute();
+      const Eigen::Isometry3f& T = _params.guess_T() * solver.T();
+      fprintf(stderr, "%s : %s\n", key.c_str(),
+              Colored(sc::t2v(T), min_red_val).c_str());
+      _visualizer.VisualizeErrorImage(solver.channelErrorImage(), key);
+    }
+  }
+
+  Parameters& params() { return _params; }
+
+ private:
+  static std::string DecorateRed(const std::string& str) {
+    return "\033[22;31;1m" + str + "\033[0m";
+  }
+
+  static std::string DecorateGreen(const std::string& str) {
+    return "\033[22;32;1m" + str + "\033[0m";
+  }
+
+  static std::string Colored(const sc::Vector6f& t, float min_red_val) {
+    std::string res = "";
+    for (int i = 0; i < t.size(); ++i) {
+      if (fabs(t(i)) < min_red_val) {
+        res += DecorateGreen(std::to_string(t(i)));
+      } else {
+        res += DecorateRed(std::to_string(t(i)));
+      }
+      res += " ";
+    }
+    return res;
+  }
+
+  cv::Mat grayFromRgb(const sc::RGBImage& rgb_image) {
+    // replicate the gray image computed with cvtColor in
+    // every channel of the RGBImage
+    // bad programming, but effective
+    cv::Mat gray_image;
+    cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
+    std::vector<cv::Mat> gray_array(3);
+    gray_array[0] = gray_array[1] = gray_array[2] = gray_image;
+    sc::RGBImage gray_image_fuck;
+    cv::merge(gray_array, gray_image_fuck);
+    return gray_image_fuck;
+  }
+
+  std::unique_ptr<sc::PinholeCameraInfo> _camera_info_ptr =
+      std::unique_ptr<sc::PinholeCameraInfo>(new sc::PinholeCameraInfo);
+  std::unique_ptr<sn::PinholeProjector> _projector_ptr =
+      std::unique_ptr<sn::PinholeProjector>(new sn::PinholeProjector);
+
+  spi::PyramidCalculator _pyramid_calculator;
+  spi::CloudSparsifier _cloud_sparsifier;
+
+  // solvers 0: full, 1: id solver, 2: dn solver
+  std::map<std::string, spi::MinimalSolver> _solvers;
+
+  sc::Cloud3D _cloud;
+  sc::RGBImage _rgb_image;
+  sc::RawDepthImage _depth_image;
+
+  Visualizer _visualizer;
+
+  Parameters _params;
+};
