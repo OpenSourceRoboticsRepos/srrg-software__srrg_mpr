@@ -88,8 +88,6 @@ class Visualizer {
     cv::Mat image3_dst;
     std::vector<cv::Mat> splitted_img;
     cv::split(error_image, splitted_img);
-    // cv::imshow("INPUT intensity", splitted_img[0]);
-    // cv::imshow("INPUT depth", splitted_img[1]);
     std::vector<cv::Mat> normal_splitted;
     normal_splitted.resize(3);
     normal_splitted[0] = splitted_img[2] + 0.5f;
