@@ -89,7 +89,7 @@ class PyramidCalculator {
   void scaleCameraMatrixVector();
   void prepareContainers();
   void compute();
-  
+
   /* void computePointsImage(Float3Image& points_image, */
   /*                         const Float3Image& direction_vectors_image, */
   /*                         const FloatImage& depth_image); */

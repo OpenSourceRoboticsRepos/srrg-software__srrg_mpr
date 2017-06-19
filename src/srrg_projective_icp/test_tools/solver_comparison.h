@@ -94,6 +94,8 @@ class SolverComparison {
     for (auto& kv : _solvers) {
       spi::MinimalSolver& solver = kv.second;
       solver.resetT();
+      solver.setMinMaxDepth(_projector_ptr->minDistance(),
+                            _projector_ptr->maxDistance());
       solver.setFullImage(_pyramid_calculator.fullImageVector().front());
       solver.setCameraMatrix(_pyramid_calculator.cameraMatrixVector().front());
       solver.setDerivativeRows(

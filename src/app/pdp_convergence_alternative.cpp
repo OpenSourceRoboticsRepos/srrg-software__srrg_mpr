@@ -24,6 +24,7 @@ class MainLoop {
       case '+': _solver_comparer->params().IncrementT(); break;
       case '-': _solver_comparer->params().DecrementT(); break;
       case ' ': _solver_comparer->SingleIteration(); break;
+      case 'r': _solver_comparer->Reset(); break;
     }
   }
   void Run() {
