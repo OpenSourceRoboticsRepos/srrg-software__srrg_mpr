@@ -16,8 +16,8 @@ using srrg_core::Vec5f;
 
 class MinimalSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-  using Cloud=srrg_core::Cloud3D;
-  
+  using Cloud = srrg_core::Cloud3D;
+
  public:
   MinimalSolver();
   ~MinimalSolver() {}
@@ -43,8 +43,8 @@ class MinimalSolver {
     _max_depth = max_depth;
   }
   inline void setDamping(const float& damping) { _damping = damping; }
-  inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
-  inline void setChannelErrorGeneration() {_generate_error_image = true;}
+  inline void setVerbosity(bool verbosity) { _verbose = verbosity; }
+  inline void setChannelErrorGeneration() { _generate_error_image = true; }
   inline void setOmegas(const float& intensity,
                         const float& depth,
                         const float& normal) {
@@ -52,10 +52,11 @@ class MinimalSolver {
     _omega_depth = depth;
     _omega_normal = normal;
   }
-  
+
   // get
   inline Eigen::Isometry3f T() { return _T; }
-  inline Float5Image channelErrorImage() { if(!_generate_error_image)
+  inline Float5Image channelErrorImage() {
+    if (!_generate_error_image)
       throw std::runtime_error(
           "...maybe before you should generate the images...wtf\n");
     return _channel_error_image;
@@ -98,13 +99,11 @@ class MinimalSolver {
   float _omega_depth;
   float _omega_normal;
 
-  
-  //debug vars
+  // debug vars
   bool _verbose;
   bool _generate_error_image;
 
   FloatImage _error_image;
   Float5Image _channel_error_image;
-  
 };
 }
