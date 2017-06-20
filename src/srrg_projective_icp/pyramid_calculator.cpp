@@ -1,46 +1,21 @@
 #include "pyramid_calculator.h"
-//#include "normal_computer.h"
 #include <srrg_image_utils/point_image_utils.h>
 
-// uncomment to visualize the derivatives(Sobel)
-//#define __CHECK_DERIVATIVES__
-
 namespace srrg_projective_icp {
-/*
-  base ctor
-*/
+
 PyramidCalculator::PyramidCalculator() {}
 
-/*
-  another ctor
-*/
 PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K)
     : PyramidCalculator() {
   setCameraMatrix(K);
 }
 
-/*
-  set debug Mode
-*/
 void PyramidCalculator::setDebug(const bool debug) { _debug = debug; }
 
-/*
-  addLevelParameter, trigger the recomputation of pyramids
-  if called online
-*/
 void PyramidCalculator::addLevelParameter(const int s, const int it) {
   _level_parameter_vector.push_back(LevelParameters(s, it));
-  _k_vec_computed = false;
-  if (_debug) {
-    std::cerr << "|PyramidCalculator|addLevelParameter(" << s << ", " << it
-              << ")|" << std::endl;
-  }
 }
 
-/*
-  computeDIrectionVectorsImage
-  compute the direction_vector_image at highest resolution
-*/
 void PyramidCalculator::computeDirectionVectorsImage() {
   if (_debug) {
     std::cerr << "|PyramidCalculator|computeDirectionVectorsImage|";
@@ -55,249 +30,92 @@ void PyramidCalculator::computeDirectionVectorsImage() {
       *row_ptr = cv::Vec3f(direction(0), direction(1), direction(2));
     }
   }
-  if (_debug) { std::cerr << "done|" << std::endl; }
 }
 
-void PyramidCalculator::prepareContainers() {
-  if (_k_vec_computed) { return; }
-  if (_K == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0) {
-    throw std::runtime_error("Cannot prepare containers.");
-  }
-  // compute image directions
-  computeDirectionVectorsImage();
-  // compute cameraMatrix scaling and alloc images space
-  scaleCameraMatrixVector();
+Float5Image PyramidCalculator::mergeImages(const FloatImage& gray_image,
+                                           const FloatImage& depth_image,
+                                           const Float3Image& normals) {
+  std::vector<cv::Mat> splitted_normals;
+  cv::split(normals, splitted_normals);
+
+  std::vector<cv::Mat> to_merge;
+  to_merge.resize(5);
+  to_merge[0] = gray_image;
+  to_merge[1] = depth_image;
+  to_merge[2] = splitted_normals[0];
+  to_merge[3] = splitted_normals[1];
+  to_merge[4] = splitted_normals[2];
+  cv::Mat full_image;
+  cv::merge(to_merge, full_image);
+  return full_image;
 }
-
-void PyramidCalculator::scaleCameraMatrixVector() {
-  if (_debug) { std::cerr << "|PyramidCalculator|scaleCameraMatrixVector|"; }
-
-  // containers
-  Float5Image full_image;
-  Float5Image full_image_derivative_row;
-  Float5Image full_image_derivative_col;
-
-  _K_vec.clear();
-  _full_image_vector.clear();
-  _full_image_derivative_r_vector.clear();
-  _full_image_derivative_c_vector.clear();
-
-  LevelParametersVector::iterator lp_it;
-  for (lp_it = _level_parameter_vector.begin();
-       lp_it != _level_parameter_vector.end(); ++lp_it) {
-    const float& camera_scaling = 1. / (float)lp_it->scale;
-
-    const float rows = camera_scaling * (float)_rows;
-    const float cols = camera_scaling * (float)_cols;
-    full_image.create(rows, cols);
-    _full_image_vector.push_back(full_image);
-    full_image_derivative_row.create(rows, cols);
-    _full_image_derivative_r_vector.push_back(full_image_derivative_row);
-    full_image_derivative_col.create(rows, cols);
-    _full_image_derivative_c_vector.push_back(full_image_derivative_col);
-
-    Eigen::Matrix3f scaled_K = _K;
-    scaled_K.block<2, 3>(0, 0) *= camera_scaling;
-    scaled_K(0, 2) = .5 * cols;
-    scaled_K(1, 2) = .5 * rows;
-    scaled_K.row(2) << 0, 0, 1;
-
-    _K_vec.push_back(scaled_K);
-  }
-
-  _k_vec_computed = true;
-  if (_debug) { std::cerr << "done|" << std::endl; }
-}
-
-// void PyramidCalculator::computePointsImage(
-//     Float3Image& points_image,
-//     const Float3Image& direction_vectors_image,
-//     const FloatImage& depth_image) {
-//   if (_debug) { std::cerr << "|PyramidCalculator|computePointsImage|"; }
-
-//   points_image.create(_rows, _cols);
-//   for (int r = 0; r < _rows; ++r) {
-//     cv::Vec3f* points_image_ptr = points_image.ptr<cv::Vec3f>(r);
-//     const cv::Vec3f* direction_ptr = direction_vectors_image.ptr<cv::Vec3f>(r);
-//     const float* depth_ptr =
-//         depth_image.ptr<float>(r);  // now float, before unsigned short
-//     for (int c = 0; c < _cols;
-//          ++c, ++points_image_ptr, ++direction_ptr, ++depth_ptr) {
-//       *points_image_ptr = (*direction_ptr) * (*depth_ptr);
-//     }
-//   }
-
-//   if (_debug) { std::cerr << "done|" << std::endl; }
-// }
 
 void PyramidCalculator::compute() {
   using namespace std;
   using namespace srrg_core;
-  
+
   if (!_rows || !_cols) {
-    throw std::runtime_error("brother, remember you are gonna die!");
+    throw std::runtime_error("Cannot compute pyramid. rows or cols is 0.");
   }
-  double start_method = srrg_core::getTime();
-
-  prepareContainers();
-
+  computeDirectionVectorsImage();
+  // prepareContainers();
   // compute Points_Image, i.e. Float3Image containing for each pixel
   // a 3d vector with the 3d point coordinates
   Float3Image points_image;
-  computePointsImage(points_image, _direction_vectors_image, _depth_image, 0.1, 10);
-  //cv::imshow("points_image", points_image);
-  
-  
-  // // compute Normal Image, i.e. Float3Image containing the normals for every
-  // // pixel
-  // int window_size = 3;
-  // float max_normal_dist_threshold = 0.3f;
-
-  // // gg move to the constructor or to an init method??
-  // NormalComputer normal_computer(window_size, window_size, window_size,
-  //                                max_normal_dist_threshold);
-
-  // normal_computer.initPointImage(points_image);
-  // normal_computer.compute();
+  computePointsImage(points_image, _direction_vectors_image, _depth_image, 0.1,
+                     10);
   Float3Image normal_image, computed_normals;
-  int normal_region_size=3;
-  int normal_blur_size=3;
-  
-  computeSimpleNormals(normal_image, points_image, normal_region_size, normal_region_size, 0.3);
-  //cv::imshow("normals_before_blur", normal_image);
+  int normal_region_size = 3;
+  int normal_blur_size = 3;
 
-  normalBlur(computed_normals, normal_image, normal_blur_size, normal_blur_size);
-  //cv::imshow("normals_after_blur", computed_normals);
+  computeSimpleNormals(normal_image, points_image, normal_region_size,
+                       normal_region_size, 0.3);
+  normalBlur(computed_normals, normal_image, normal_blur_size,
+             normal_blur_size);
+  Float5Image full_image = PyramidCalculator::mergeImages(
+      _gray_image, _depth_image, computed_normals);
 
-  
-  std::vector<cv::Mat> splitted_normals;
-  cv::split(computed_normals, splitted_normals);
+  Float5Image full_image_derivative_row;
+  Float5Image full_image_derivative_col;
 
-  std::vector<cv::Mat> to_merge;
-  to_merge.resize(5);
-  to_merge[0] = _gray_image;
-  to_merge[1] = _depth_image;
-  to_merge[2] = splitted_normals[0];
-  to_merge[3] = splitted_normals[1];
-  to_merge[4] = splitted_normals[2];
-  cv::Mat source_full_image;
-  cv::merge(to_merge, source_full_image);
+  cv::Sobel(full_image, full_image_derivative_row, CV_32F, 1, 0, 3, 1, 0,
+            cv::BORDER_REFLECT101);
+  cv::Sobel(full_image, full_image_derivative_col, CV_32F, 0, 1, 3, 1, 0,
+            cv::BORDER_REFLECT101);
 
-  cv::Mat source_full_image_derivative_row, source_full_image_derivative_col;
-
-  cv::Sobel(source_full_image, source_full_image_derivative_row, CV_32F, 1, 0,
-            3, 1, 0, cv::BORDER_DEFAULT);
-  cv::Sobel(source_full_image, source_full_image_derivative_col, CV_32F, 0, 1,
-            3, 1, 0, cv::BORDER_DEFAULT);
-
-  // iterate over _level_parameter_vector
-  LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
-  Float5ImageVector::iterator full_img_it = _full_image_vector.begin();
-  Float5ImageVector::iterator full_img_der_r_it =
-      _full_image_derivative_r_vector.begin();
-  Float5ImageVector::iterator full_img_der_c_it =
-      _full_image_derivative_c_vector.begin();
-  CameraMatrixVector::iterator k_it = _K_vec.begin();
-
-  // double start_time = srrg_core::getTime();
-  for (; lp_it != _level_parameter_vector.end(); ++lp_it, ++full_img_it,
-                                                 ++full_img_der_r_it,
-                                                 ++full_img_der_c_it, ++k_it) {
-    const Eigen::Matrix3f& k = (*k_it);
-    const float& fx = k(0, 0);
-    const float& fy = k(1, 1);
-    Float5Image& full_image = (*full_img_it);
-    Float5Image& full_image_derivative_r = (*full_img_der_r_it);
-    Float5Image& full_image_derivative_c = (*full_img_der_c_it);
-
-    if (lp_it->scale != 1) {
-      cv::resize(source_full_image, full_image, full_image.size(), fx, fy);
-      cv::resize(source_full_image_derivative_row, full_image_derivative_r,
-                 full_image_derivative_r.size(), fx, fy);
-      cv::resize(source_full_image_derivative_col, full_image_derivative_c,
-                 full_image_derivative_c.size(), fx, fy);
-    } else {
-      full_image = source_full_image;
-      full_image_derivative_r = source_full_image_derivative_row;
-      full_image_derivative_c = source_full_image_derivative_col;
+  _full_image_vector.clear();
+  _full_image_derivative_r_vector.clear();
+  _full_image_derivative_c_vector.clear();
+  _K_vec.clear();
+  for (const auto& level_param : _level_parameter_vector) {
+    if (level_param.scale == 1) {
+      // no need to do much here
+      _full_image_vector.push_back(full_image);
+      _full_image_derivative_r_vector.push_back(full_image_derivative_row);
+      _full_image_derivative_c_vector.push_back(full_image_derivative_col);
+      _K_vec.push_back(_K);
+      continue;
     }
-
-    // std::vector<FloatImage> resplitted_img, normal_vector(3);
-    // cv::split(full_image, resplitted_img);
-    // Float3Image recomputed_normal;
-    // normal_vector[0] = resplitted_img[2];
-    // normal_vector[1] = resplitted_img[3];
-    // normal_vector[2] = resplitted_img[4];
-    // cv::merge(normal_vector, recomputed_normal);
-    // Float3Image tmp_normal;
-    
-    // srrg_core::normalBlur(tmp_normal, recomputed_normal, 3, 3);
-    // cv::split(tmp_normal, normal_vector);
-    // resplitted_img[2] =  normal_vector[0];
-    // resplitted_img[3] =  normal_vector[1];
-    // resplitted_img[4] =  normal_vector[2];
-    // cv::merge(resplitted_img, full_image);
-
-    // for (int r = 0; r < full_image.rows; ++r) {
-    //   srrg_core::Vec5f* full_image_ptr = full_image.ptr<srrg_core::Vec5f>(r);
-    //   for (int c = 0; c < full_image.cols; ++c, ++full_image_ptr) {
-    // 	srrg_core::Vec5f& p = *full_image_ptr;
-    // 	Eigen::Map<Eigen::Vector3f> normal( &p[2]);
-    // 	if (normal.squaredNorm()>0.1) {
-    // 	  normal.normalize();
-    // 	} else {
-    // 	  p[1]=0;
-    // 	}
-    //   }
-    // }
-    
-    // //compute Derivatives
-    // //(u == r) (v == c)
-    // cv::Sobel(full_image, (*full_img_der_r_it), CV_32F, 1, 0, 3, 1, 0,
-    //           cv::BORDER_DEFAULT);
-    // cv::Sobel(full_image, (*full_img_der_c_it), CV_32F, 0, 1, 3, 1, 0,
-    //           cv::BORDER_DEFAULT);
-
-#ifdef __CHECK_DERIVATIVES__
-    std::vector<cv::Mat> splitted_sobel_r, splitter_normal_sobel_r(3);
-    cv::split(*full_img_der_r_it, splitted_sobel_r);
-    splitter_normal_sobel_r[0] = splitted_sobel_r[2];
-    splitter_normal_sobel_r[1] = splitted_sobel_r[3];
-    splitter_normal_sobel_r[2] = splitted_sobel_r[4];
-    Float3Image sobel_normals_r;
-    cv::merge(splitter_normal_sobel_r, sobel_normals_r);
-    cv::imshow("Sobel ROW intensity",splitted_sobel_r[0]);
-    cv::imshow("Sobel ROW depth",splitted_sobel_r[1]);
-    cv::imshow("Sobel ROW normals",sobel_normals_r);    
-
-    std::vector<cv::Mat> splitted_sobel_c, splittec_nocmal_sobel_c(3);
-    cv::split(*full_img_der_c_it, splitted_sobel_c);
-    splittec_nocmal_sobel_c[0] = splitted_sobel_c[2];
-    splittec_nocmal_sobel_c[1] = splitted_sobel_c[3];
-    splittec_nocmal_sobel_c[2] = splitted_sobel_c[4];
-    Float3Image sobel_nocmals_c;
-    cv::merge(splittec_nocmal_sobel_c, sobel_nocmals_c);
-    cv::imshow("Sobel COL intensity",splitted_sobel_c[0]);
-    cv::imshow("Sobel COL depth",splitted_sobel_c[1]);
-    cv::imshow("Sobel COL normals",sobel_nocmals_c);
-
-    cv::waitKey(0);
-#endif
-
-    
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
-    }
-
-    if (_debug) { cv::waitKey(1); }
+    // scale with current parameter and fill vector
+    int scaled_rows = full_image.rows / level_param.scale;
+    int scaled_cols = full_image.cols / level_param.scale;
+    int interpolation = cv::INTER_AREA;
+    Float5Image scaled_img = Float5Image::zeros(scaled_rows, scaled_cols);
+    cv::resize(full_image, scaled_img, scaled_img.size(), 0, 0, interpolation);
+    Float5Image scaled_row_derivative_img =
+        Float5Image::zeros(scaled_rows, scaled_cols);
+    cv::resize(full_image_derivative_row, scaled_row_derivative_img,
+               scaled_row_derivative_img.size(), 0, 0, interpolation);
+    Float5Image scaled_col_derivative_img =
+        Float5Image::zeros(scaled_rows, scaled_cols);
+    cv::resize(full_image_derivative_col, scaled_col_derivative_img,
+               scaled_col_derivative_img.size(), 0, 0, interpolation);
+    // add these to vector
+    _full_image_vector.push_back(scaled_img);
+    _full_image_derivative_r_vector.push_back(scaled_row_derivative_img);
+    _full_image_derivative_c_vector.push_back(scaled_col_derivative_img);
+    _K_vec.push_back(PyramidCalculator::scaleK(_K, level_param.scale));
   }
-
-  double end_method = srrg_core::getTime();
-  //printf("sfaccimme time: %lf\n", end_method - start_method);
-
-  // double end_time = srrg_core::getTime();
-  // printf("scaling time: %lf\n", end_time-start_time);
 }
-
 
 }  // namespace srrg_projective_icp

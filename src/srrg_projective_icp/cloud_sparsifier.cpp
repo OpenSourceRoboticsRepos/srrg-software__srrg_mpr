@@ -7,11 +7,11 @@ using namespace srrg_core;  // har har har
 
 namespace srrg_projective_icp {
 
-  using Cloud=srrg_core::Cloud3D;
-  
+using Cloud = srrg_core::Cloud3D;
+
 CloudSparsifier::CloudSparsifier() {
+  _projector = nullptr;
   _preparation_done = false;
-  _projector = 0;
   _camera_matrix = Eigen::Matrix3f::Identity();
   _camera_info = 0;
   _rows = 0;
@@ -22,9 +22,7 @@ void CloudSparsifier::prepareContainers() {
   if (_preparation_done) return;
   if (!_level_parameters_vector.size() || !_cloud.size() ||
       _camera_matrix == Eigen::Matrix3f::Identity())
-    throw std::runtime_error(
-        "unable to prepare CloudSparsifier containers!\nbring us the girl, and "
-        "wipe away the debt");
+    throw std::runtime_error("unable to prepare CloudSparsifier containers!");
 
   _camera_info = new PinholeCameraInfo();
   _camera_info->setCameraMatrix(_camera_matrix);
@@ -92,6 +90,6 @@ void CloudSparsifier::compute() {
     _projector->popState();
   }
   double total_time = getTime() - start_time;
-  //cerr << "il tenpo: " << total_time << " anale" << endl;
+  // cerr << "il tenpo: " << total_time << " anale" << endl;
 }
 }

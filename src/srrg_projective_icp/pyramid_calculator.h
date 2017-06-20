@@ -46,11 +46,13 @@ class PyramidCalculator {
     _rows = 2 * _K(1, 2);
     if (_debug) std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
   }
+
   inline void setRowsCols(const int rows, const int cols) {
     _rows = rows;
     _cols = cols;
     if (_debug) std::cerr << "|PyramidCalculator|setRowsCols|" << std::endl;
   }
+
   inline void setImages(const srrg_core::RawDepthImage& depth_image,
                         const srrg_core::RGBImage& rgb_image) {
     assertImageSizes(depth_image, rgb_image);
@@ -61,7 +63,6 @@ class PyramidCalculator {
     cv::Mat gray_image;
     cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
     _gray_image = gray_image * (1. / 255);
-    //    std::cerr <<"TIPPOOOOOOOO: " <<  _gray_image.type() << std::endl;
   }
 
   void setDebug(const bool debug);
@@ -85,17 +86,10 @@ class PyramidCalculator {
   inline void addLevelParameterVector(const LevelParametersVector& l_p_v) {
     _level_parameter_vector = l_p_v;
   }
-  void computeDirectionVectorsImage();
-  void scaleCameraMatrixVector();
-  void prepareContainers();
   void compute();
 
-  /* void computePointsImage(Float3Image& points_image, */
-  /*                         const Float3Image& direction_vectors_image, */
-  /*                         const FloatImage& depth_image); */
-
   bool inline valid() const {
-    return _rows > 0 && _cols > 0 && _k_vec_computed;
+    return _rows > 0 && _cols > 0;
   }
 
   inline void assertImageSizes(const srrg_core::RawDepthImage& depth_image,
@@ -131,20 +125,36 @@ class PyramidCalculator {
   }
 
  private:
+  void computeDirectionVectorsImage();
+
+  static Float5Image mergeImages(const FloatImage& gray_image,
+                    const FloatImage& depth_image,
+                    const Float3Image& normals);
+
+  static inline Eigen::Matrix3f scaleK(const Eigen::Matrix3f& K, int scale) {
+    float camera_scaling = 1.0f / scale;
+    Eigen::Matrix3f scaled_K = K;
+    scaled_K.block<2, 3>(0, 0) *= camera_scaling;
+    scaled_K(0, 2) *= camera_scaling;
+    scaled_K(1, 2) *= camera_scaling;
+    scaled_K.row(2) << 0, 0, 1;
+    return scaled_K;
+  }
+
   Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix
   int _rows = 0;
   int _cols = 0;
-  srrg_core::FloatImage _depth_image;
-  srrg_core::FloatImage _gray_image;
+  FloatImage _depth_image;
+  FloatImage _gray_image;
 
   Float5ImageVector _full_image_vector;
   Float5ImageVector _full_image_derivative_r_vector;
   Float5ImageVector _full_image_derivative_c_vector;
   CameraMatrixVector _K_vec;
-  bool _k_vec_computed = false;
   Float3Image _direction_vectors_image;
 
   LevelParametersVector _level_parameter_vector;
   bool _debug = false;
 };
-}
+
+}  // namespace srrg_projective_icp

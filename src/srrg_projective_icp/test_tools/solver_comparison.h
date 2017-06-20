@@ -66,7 +66,7 @@ class SolverComparison {
 
   SolverComparison() : _params{this} {
     _pyramid_calculator.setDebug(false);
-    _pyramid_calculator.addLevelParameter(2, 20);
+    _pyramid_calculator.addLevelParameter(1, 10);
     _cloud_sparsifier.setLevelParametersVector(
         _pyramid_calculator.levelParametersVector());
 
