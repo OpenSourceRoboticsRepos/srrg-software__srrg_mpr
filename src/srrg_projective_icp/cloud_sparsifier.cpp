@@ -2,8 +2,7 @@
 #include <srrg_system_utils/system_utils.h>
 
 using namespace std;
-
-using namespace srrg_core;  // har har har
+using namespace srrg_core;
 
 namespace srrg_projective_icp {
 
@@ -52,8 +51,6 @@ void CloudSparsifier::shrinkOnIndices(Cloud& cloud, IntImage& indices) {
 }
 
 void CloudSparsifier::compute() {
-  double start_time = getTime();
-
   prepareContainers();
 
   if (_clouds_vector.size() != _level_parameters_vector.size())
@@ -89,7 +86,6 @@ void CloudSparsifier::compute() {
 
     _projector->popState();
   }
-  double total_time = getTime() - start_time;
-  // cerr << "il tenpo: " << total_time << " anale" << endl;
 }
-}
+
+}  // namespace srrg_projective_icp
