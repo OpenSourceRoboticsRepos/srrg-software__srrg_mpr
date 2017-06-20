@@ -6,11 +6,13 @@
 
 #include <string>
 #include <vector>
+#include <map>
 
 namespace sc = srrg_core;
 
 class Visualizer {
  public:
+  enum class WindowStatus { UNINITIALIZED = 0, MOVED = 1 };
   void VisualizeImages(const sc::Float5Image& image,
                        const sc::Float5Image& sobel_row_image,
                        const sc::Float5Image& sobel_col_image,
@@ -110,7 +112,14 @@ class Visualizer {
     cv::imshow(image_name, image3_dst);
   }
 
-  void MoveWindow(const std::string& image_name, int xpos, int ypos) {
+  void MoveWindowIfNeeded(const std::string& image_name, int xpos, int ypos) {
+    if (_window_status[image_name] == WindowStatus::MOVED) {
+        return;
+    }
     cv::moveWindow(image_name, xpos, ypos);
+    _window_status[image_name] = WindowStatus::MOVED;
   }
+
+ private:
+    std::map<std::string, WindowStatus> _window_status;
 };

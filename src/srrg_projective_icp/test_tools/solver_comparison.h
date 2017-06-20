@@ -133,7 +133,7 @@ class SolverComparison {
         _pyramid_calculator.fullImageVector().front(),
         _pyramid_calculator.fullImageDerivativeRowVector().front(),
         _pyramid_calculator.fullImageDerivativeColVector().front(), input_tag);
-    _visualizer.MoveWindow(input_tag, 0, 100);
+    _visualizer.MoveWindowIfNeeded(input_tag, 0, 100);
 
     // we have changed the images. Reset everything.
     Reset();
@@ -149,10 +149,10 @@ class SolverComparison {
       auto& solver = kv.second;
       solver.compute();
       const Eigen::Isometry3f& T = _params.guess_T() * solver.T();
-      fprintf(stderr, "%s : %s\n", key.c_str(),
-              Colored(sc::t2v(T), min_red_val).c_str());
+      std::string colored_t = Colored(sc::t2v(T), min_red_val);
+      fprintf(stderr, "%s : %s\n", key.c_str(), colored_t.c_str());
       _visualizer.VisualizeErrorImage(solver.channelErrorImage(), key);
-      _visualizer.MoveWindow(key, 1000, start_y_pos);
+      _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos);
       start_y_pos += y_increment;
     }
   }
@@ -161,11 +161,13 @@ class SolverComparison {
 
  private:
   static std::string DecorateRed(const std::string& str) {
-    return "\033[22;31;1m" + str + "\033[0m";
+    std::string res = "\033[22;31;1m" + str + "\033[0m";
+    return res;
   }
 
   static std::string DecorateGreen(const std::string& str) {
-    return "\033[22;32;1m" + str + "\033[0m";
+    std::string res = "\033[22;32;1m" + str + "\033[0m";
+    return res;
   }
 
   static std::string Colored(const sc::Vector6f& t, float min_red_val) {
