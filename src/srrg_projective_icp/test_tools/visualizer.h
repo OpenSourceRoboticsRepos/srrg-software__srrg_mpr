@@ -5,6 +5,7 @@
 #include <srrg_types/types.hpp>
 
 #include <string>
+#include <vector>
 
 namespace sc = srrg_core;
 
@@ -107,5 +108,9 @@ class Visualizer {
 
     cv::hconcat(image_dst_replicated_channels, normal_image, image3_dst);
     cv::imshow(image_name, image3_dst);
+  }
+
+  void MoveWindow(const std::string& image_name, int xpos, int ypos) {
+    cv::moveWindow(image_name, xpos, ypos);
   }
 };

@@ -125,10 +125,12 @@ class SolverComparison {
     _projector_ptr->setCameraInfo(_camera_info_ptr.get());
 
     // visualize the new image and its derivatives
+    std::string input_tag = "INPUT";
     _visualizer.VisualizeImages(
         _pyramid_calculator.fullImageVector().front(),
         _pyramid_calculator.fullImageDerivativeRowVector().front(),
-        _pyramid_calculator.fullImageDerivativeColVector().front());
+        _pyramid_calculator.fullImageDerivativeColVector().front(), input_tag);
+    _visualizer.MoveWindow(input_tag, 0, 100);
 
     // we have changed the images. Reset everything.
     Reset();
@@ -137,6 +139,8 @@ class SolverComparison {
   void SingleIteration() {
     float min_red_val = 0.01f;
     std::cerr << "T:     " << _params.guess_t_vector().transpose() << std::endl;
+    int start_y_pos = 100;
+    int y_increment = 300;
     for (auto& kv : _solvers) {
       auto& key = kv.first;
       auto& solver = kv.second;
@@ -145,6 +149,8 @@ class SolverComparison {
       fprintf(stderr, "%s : %s\n", key.c_str(),
               Colored(sc::t2v(T), min_red_val).c_str());
       _visualizer.VisualizeErrorImage(solver.channelErrorImage(), key);
+      _visualizer.MoveWindow(key, 1000, start_y_pos);
+      start_y_pos += y_increment;
     }
   }
 
