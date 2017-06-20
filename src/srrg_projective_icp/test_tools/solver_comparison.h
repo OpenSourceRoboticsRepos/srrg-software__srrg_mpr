@@ -66,7 +66,7 @@ class SolverComparison {
 
   SolverComparison() : _params{this} {
     _pyramid_calculator.setDebug(false);
-    _pyramid_calculator.addLevelParameter(1, 10);
+    _pyramid_calculator.addLevelParameter(2, 20);
     _cloud_sparsifier.setLevelParametersVector(
         _pyramid_calculator.levelParametersVector());
 
@@ -104,7 +104,7 @@ class SolverComparison {
           _pyramid_calculator.fullImageDerivativeRowVector().front());
       solver.setDerivativeCols(
           _pyramid_calculator.fullImageDerivativeColVector().front());
-      solver.setCloud(*_cloud_sparsifier.cloudsVector().front());
+      solver.setCloud(_cloud);
     }
   }
 
@@ -113,6 +113,7 @@ class SolverComparison {
     _rgb_image = image_msg_pair.rgb_msg()->image();
 
     const auto& K = image_msg_pair.depth_msg()->cameraMatrix();
+    std::cerr << K << std::endl;
 
     // prepare pyramid
     _pyramid_calculator.setCameraMatrix(K);

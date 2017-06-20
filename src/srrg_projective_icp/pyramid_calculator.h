@@ -35,7 +35,7 @@ class PyramidCalculator {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   // c_tors
   PyramidCalculator();
-  PyramidCalculator(const Eigen::Matrix3f& K);
+  explicit PyramidCalculator(const Eigen::Matrix3f& K);
   // d_tors
   ~PyramidCalculator() {}
 
@@ -44,13 +44,11 @@ class PyramidCalculator {
     _K = K_;
     _cols = 2 * _K(0, 2);
     _rows = 2 * _K(1, 2);
-    if (_debug) std::cerr << "|PyramidCalculator|setCameraMatrix|" << std::endl;
   }
 
   inline void setRowsCols(const int rows, const int cols) {
     _rows = rows;
     _cols = cols;
-    if (_debug) std::cerr << "|PyramidCalculator|setRowsCols|" << std::endl;
   }
 
   inline void setImages(const srrg_core::RawDepthImage& depth_image,
@@ -88,9 +86,7 @@ class PyramidCalculator {
   }
   void compute();
 
-  bool inline valid() const {
-    return _rows > 0 && _cols > 0;
-  }
+  bool inline valid() const { return _rows > 0 && _cols > 0; }
 
   inline void assertImageSizes(const srrg_core::RawDepthImage& depth_image,
                                const srrg_core::RGBImage& rgb_image) {
@@ -128,15 +124,13 @@ class PyramidCalculator {
   void computeDirectionVectorsImage();
 
   static Float5Image mergeImages(const FloatImage& gray_image,
-                    const FloatImage& depth_image,
-                    const Float3Image& normals);
+                                 const FloatImage& depth_image,
+                                 const Float3Image& normals);
 
   static inline Eigen::Matrix3f scaleK(const Eigen::Matrix3f& K, int scale) {
     float camera_scaling = 1.0f / scale;
     Eigen::Matrix3f scaled_K = K;
     scaled_K.block<2, 3>(0, 0) *= camera_scaling;
-    scaled_K(0, 2) *= camera_scaling;
-    scaled_K(1, 2) *= camera_scaling;
     scaled_K.row(2) << 0, 0, 1;
     return scaled_K;
   }

@@ -17,8 +17,8 @@ void PyramidCalculator::addLevelParameter(const int s, const int it) {
 }
 
 void PyramidCalculator::computeDirectionVectorsImage() {
-  if (_debug) {
-    std::cerr << "|PyramidCalculator|computeDirectionVectorsImage|";
+  if (!_rows || !_cols) {
+    throw std::runtime_error("Cannot compute pyramid. rows or cols is 0.");
   }
   _direction_vectors_image.create(_rows, _cols);
   const Eigen::Matrix3f Ki = _K.inverse();
@@ -54,9 +54,6 @@ void PyramidCalculator::compute() {
   using namespace std;
   using namespace srrg_core;
 
-  if (!_rows || !_cols) {
-    throw std::runtime_error("Cannot compute pyramid. rows or cols is 0.");
-  }
   computeDirectionVectorsImage();
   // prepareContainers();
   // compute Points_Image, i.e. Float3Image containing for each pixel
@@ -110,7 +107,7 @@ void PyramidCalculator::compute() {
         Float5Image::zeros(scaled_rows, scaled_cols);
     cv::resize(full_image_derivative_col, scaled_col_derivative_img,
                scaled_col_derivative_img.size(), 0, 0, interpolation);
-    // add these to vector
+    // add these to vectors
     _full_image_vector.push_back(scaled_img);
     _full_image_derivative_r_vector.push_back(scaled_row_derivative_img);
     _full_image_derivative_c_vector.push_back(scaled_col_derivative_img);
