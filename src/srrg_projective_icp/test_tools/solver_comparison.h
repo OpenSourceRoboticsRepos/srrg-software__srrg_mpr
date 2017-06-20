@@ -23,10 +23,12 @@ class SolverComparison {
     explicit Parameters(SolverComparison* parent) : _parent{parent} {}
 
     void PickChangeIdx(int idx) {
+      idx -= 1;
       if (idx < 0 || idx > 5) {
         throw std::runtime_error("wrong idx " + std::to_string(idx) +
                                  " for changing transform");
       }
+      fprintf(stderr, "[INFO]: picked t vector change id: %d\n", idx);
       _t_change_idx = idx;
     }
 
