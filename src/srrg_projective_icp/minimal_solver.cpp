@@ -1,17 +1,7 @@
 #include "minimal_solver.h"
 #include "pdp_defs.h"
-#include <omp.h>
 
-using namespace std;  // evaffangulo
-
-//#define _GO_PARALLEL_
 namespace srrg_projective_icp {
-
-// uncomment this  to enable the nan check
-// #define __NAN_CHECK__
-
-// uncomment to populate and visualize error_image
-//#define __B_TEST__
 
 MinimalSolver::MinimalSolver() {
   _T = Eigen::Isometry3f::Identity();
@@ -65,15 +55,6 @@ bool getSubpixel(T& value,
   float dx = image_point.x() - (float)x0;
   float dy = image_point.y() - (float)y0;
 
-  // if (_mask.at<unsigned char>(x0,y0))
-  //   return false;
-  // if (_mask.at<unsigned char>(x0,y1))
-  //   return false;
-  // if (_mask.at<unsigned char>(x1,y0))
-  //   return false;
-  // if (_mask.at<unsigned char>(x1,y1))
-  //   return false;
-
   const T& v00 = img.at<T>(y0, x0);
   const T& v01 = img.at<T>(y0, x1);
   const T& v10 = img.at<T>(y1, x0);
@@ -102,7 +83,7 @@ bool MinimalSolver::errorAndJacobian(int& irow,
 
   // if behind or too far, do nothing
   const float z = robot_point.z();
-  if (z < _min_depth || z > _max_depth) return false;
+  if (z < _min_depth || z > _max_depth) { return false; }
 
   // project the point
   const float iz = 1.0f / z;
@@ -111,31 +92,23 @@ bool MinimalSolver::errorAndJacobian(int& irow,
                                     camera_point.y() * iz);
   const float& row = image_point.y();
   const float& col = image_point.x();
-  if (row < 0 || col < 0) return false;
+  if (row < 0 || col < 0) { return false; }
 
   irow = cvRound(row);
   icol = cvRound(col);
 
-  if (irow >= _rows || icol >= _cols) return false;
+  if (irow >= _rows || icol >= _cols) { return false; }
 
   Vec5f cv_measurement;
   Vec5f dx;
   Vec5f dy;
 
   bool ok = getSubpixel(cv_measurement, _full_image, image_point);
-  if (!ok) return false;
+  if (!ok) { return false; }
 
   getSubpixel(dx, _derivative_rows, image_point);
   getSubpixel(dy, _derivative_cols, image_point);
   if (cv_measurement[1] < _min_depth) return false;
-
-  /*
-  // fetch the image measurement and derivatives
-  const Vec5f& cv_measurement = _full_image.at<Vec5f>(irow, icol);
-  if (cv_measurement[1] < _min_depth) return false;
-  const Vec5f& dx = _derivative_rows.at<Vec5f>(irow, icol);
-  const Vec5f& dy = _derivative_cols.at<Vec5f>(irow, icol);
-  */
 
   Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
   error = -measurement;
@@ -168,39 +141,10 @@ bool MinimalSolver::errorAndJacobian(int& irow,
     return false;
   }
 
-  /*
-  const float normal_error_threshold = 1;
-  if (error.block<3,1>(2,0).squaredNorm() > normal_error_threshold)
-    return false;
-  */
-
   bool clear_normal_component = false;
   const float nden = image_derivatives.block<3, 2>(2, 0).squaredNorm();
   float ndet = 0.01;
   if (nden > ndet) { image_derivatives.block<3, 2>(2, 0) *= sqrt(ndet / nden); }
-
-// 08/06 giorgio
-// image_derivatives.block<3,2>(2,0).setZero();
-
-//   if (image_derivatives.row(0).squaredNorm()<0.3){ //intensity
-// #ifdef __B_TEST__
-//   _error_image.at<float>(irow, icol) = 0.5;
-// #endif //__B_TEST__
-//     return false;
-//   }
-
-#ifdef __NAN_CHECK__
-
-  for (int i = 0; i < 5; ++i) {
-    for (int j = 0; j < 2; ++j) {
-      if (std::isnan(image_derivatives(i, j))) {
-        std::cerr << "\nimage derivative " << i + 1 << " " << j + 1 << "\n"
-                  << image_derivatives << std::endl;
-        throw std::runtime_error("Naaaananana");
-      }
-    }
-  }
-#endif  // __NAN_CHECK__
 
   // compute the rotational part of the pose jacobian, the translation is the
   // identity
@@ -228,16 +172,6 @@ bool MinimalSolver::errorAndJacobian(int& irow,
 
   // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
   J_proj.block<2, 3>(0, 3) *= J_pose_R;
-
-  // subtract the projected value from fetched value to get error
-  // cerr << "reference" << error.transpose() << endl;
-
-  // Vector5f prediction;
-  // prediction[0] = intensity;
-  // prediction[1] = z;
-  // prediction[2] = predicted_normal[0];
-  // prediction[3] = predicted_normal[1];
-  // prediction[4] = predicted_normal[2];
 
   // chain rule to get the jacobian
   jacobian = image_derivatives * J_proj;
@@ -267,13 +201,6 @@ void MinimalSolver::linearize(Matrix6f& H,
     _channel_error_image = 0.f;
   }
 
-#ifdef __B_TEST__
-  _error_image.create(_rows, _cols);
-  _error_image = 0.f;
-  FloatImage norm_image;
-  norm_image.create(_rows, _cols);
-#endif  //__B_TEST__
-
   H.setZero();
   b.setZero();
   Matrix5f omega;
@@ -293,10 +220,13 @@ void MinimalSolver::linearize(Matrix6f& H,
     e.setZero();
     J.setZero();
     if (!errorAndJacobian(irow, icol, e, J, _cloud[i])) {
-#ifdef __B_TEST__
-      _error_image.at<float>(irow, icol) = 1.0;
-#endif
       if (_generate_error_image) {
+        if (irow >= _channel_error_image.rows ||
+            icol >= _channel_error_image.cols || irow < 0 || icol < 0) {
+          // ERROR! This caused a segfault as we were writing to the wrong
+          // memory before this check was introduced. Ugh.
+          continue;
+        }
         _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = vec5one;
       }
 
@@ -304,38 +234,15 @@ void MinimalSolver::linearize(Matrix6f& H,
     }
     //  e(0) = 0;
     float chi = e.transpose() * omega * e;
-#ifdef __B_TEST__
-    _error_image.at<float>(irow, icol) = 0.5;
-#endif
     if (_generate_error_image) {
       _channel_error_image.at<srrg_core::Vec5f>(irow, icol) =
           srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
     }
 
-#ifdef __NAN_CHECK__
-    for (size_t l = 0; l < 5; ++l) {
-      if (std::isnan(e(l))) {
-        std::cerr << std::endl << e.transpose() << std::endl;
-        throw std::runtime_error("BATMAAAAANAnAnA");
-      }
-    }
-
-    for (int r = 0; r < 5; ++r)
-      for (int c = 0; c < 6; ++c) {
-        if (std::isnan(J(r, c))) {
-          std::cerr << std::endl << J << std::endl;
-          throw std::runtime_error("BATMAAAAANAnAnA");
-        }
-      }
-#endif  // __NAN_CHECK__
-
     if (chi > max_error) {
       lambda = sqrt(max_error / chi);
     } else {
       num_inliers++;
-#ifdef __B_TEST__
-      _error_image.at<float>(irow, icol) = chi;
-#endif
     }
     error += chi;
     H.noalias() += J.transpose() * omega * J * lambda;
@@ -345,62 +252,13 @@ void MinimalSolver::linearize(Matrix6f& H,
     std::cerr << "chi2:\t" << error << "\t num_inliers: " << num_inliers
               << "\t_cloud_size: " << _cloud.size() << std::endl;
   }
-#ifdef __B_TEST__
-  std::vector<cv::Mat> full_to_split, normal_to_split(3);
-  cv::split(_full_image, full_to_split);
-  normal_to_split[0] = full_to_split[2];
-  normal_to_split[1] = full_to_split[3];
-  normal_to_split[2] = full_to_split[4];
-  Float3Image reference_normals;
-  cv::merge(normal_to_split, reference_normals);
-  cv::imshow("image normals", reference_normals);
-
-  cv::imshow("error image", _error_image);
-
-  std::vector<cv::Mat> splitted_channels_error_image;
-  cv::split(_channel_error_image, splitted_channels_error_image);
-  cv::imshow("intensity error", splitted_channels_error_image[0]);
-  cv::imshow("depth error", splitted_channels_error_image[1] * 10);
-
-  Float3Image channel_normal_error;
-  std::vector<cv::Mat> remerged_normals(3);
-  remerged_normals[0] = splitted_channels_error_image[2];
-  remerged_normals[1] = splitted_channels_error_image[3];
-  remerged_normals[2] = splitted_channels_error_image[4];
-  cv::merge(remerged_normals, channel_normal_error);
-  cv::imshow("normal error", channel_normal_error);
-
-  cv::waitKey(0);
-#endif  //__B_TEST__
 }
 
 void MinimalSolver::linearize() {
   _H.setZero();
   _b.setZero();
   size_t num_points = _cloud.size();
-#ifdef _GO_PARALLEL_
-  int this_num_threads = omp_get_max_threads();
-  int points_per_thread = num_points / this_num_threads;
-  Matrix6f tH[this_num_threads];
-  Vector6f tb[this_num_threads];
-
-#pragma omp parallel num_threads(this_num_threads)
-  {
-    int thread_id = omp_get_thread_num();
-    int imin = points_per_thread * thread_id;
-    int imax = imin + points_per_thread;
-    linearize(tH[thread_id], tb[thread_id], imin, imax);
-  }
-
-  for (int thread_id = 0; thread_id < this_num_threads; thread_id++) {
-    _H.noalias() += tH[thread_id];
-    _b.noalias() += tb[thread_id];
-  }
-
-#else  // _GO_PARALLEL_
   linearize(_H, _b, 0, num_points);
-
-#endif  // _GO_PARALLEL_
 }
 
 void MinimalSolver::compute() {
@@ -422,9 +280,6 @@ void MinimalSolver::compute() {
 
   linearize();
   _H += Matrix6f::Identity() * _damping;
-
-  // std::cerr << std::endl << _H << std::endl;
-  // std::cerr << std::endl << _b.transpose() << std::endl;
 
   // compute a solution
   Vector6f dx = _H.ldlt().solve(-_b);
