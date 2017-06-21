@@ -1,10 +1,10 @@
 #pragma once
 #include "cloud_sparsifier.h"
 #include "pyramid_calculator.h"
+#include "simple_point.h"
 #include <iostream>
 
 namespace srrg_projective_icp {
-
 using srrg_core::RichPoint3D;
 typedef Eigen::Matrix<float, 5, 1> Vector5f;
 typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
@@ -67,6 +67,7 @@ class MinimalSolver {
   void compute();
 
  protected:
+  SimplePoint getPredictedPoint(const RichPoint3D& point) const;
   void linearize();
   void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
 
@@ -74,7 +75,7 @@ class MinimalSolver {
                         int& icol,
                         Vector5f& error,
                         Matrix5_6f& jacobian,
-                        const RichPoint3D& full_point);
+                        const SimplePoint& full_point);
 
  private:
   Eigen::Isometry3f _T;

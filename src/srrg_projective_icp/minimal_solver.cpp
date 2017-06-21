@@ -65,21 +65,24 @@ bool getSubpixel(T& value,
   return true;
 }
 
+SimplePoint MinimalSolver::getPredictedPoint(const RichPoint3D& pt) const {
+  // TODO(igor): for now we just use a single channel of the image, because we
+  // expect it to have all the same values inside. To be fixed later.
+  return SimplePoint{_T * pt.point(), _T.linear() * pt.normal(), pt.rgb().x()};
+}
+
 bool MinimalSolver::errorAndJacobian(int& irow,
                                      int& icol,
                                      Vector5f& error,
                                      Matrix5_6f& jacobian,
-                                     const RichPoint3D& full_point) {
-  using namespace std;
-
+                                     const SimplePoint& predicted_point) {
   irow = 0;
   icol = 0;
 
   // remap the point
-  const float intensity =
-      full_point.rgb().x(); /*pointRgb2Gray(full_point.rgb());*/
-  const Eigen::Vector3f robot_point = _T * full_point.point();
-  const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
+  const float intensity = predicted_point.intensity();
+  const Eigen::Vector3f& robot_point = predicted_point.point();
+  const Eigen::Vector3f predicted_normal = predicted_point.normal();
 
   // if behind or too far, do nothing
   const float z = robot_point.z();
@@ -132,16 +135,6 @@ bool MinimalSolver::errorAndJacobian(int& irow,
       -dx[4], -dy[4];
   // clang-format on
 
-  if (image_derivatives.row(1).squaredNorm() > 0.1) {  // depth
-    return false;
-  }
-
-  const float depth_error_threshold = 0.25;
-  if (std::pow(error(1), 2) > depth_error_threshold) {  // depth
-    return false;
-  }
-
-  bool clear_normal_component = false;
   const float nden = image_derivatives.block<3, 2>(2, 0).squaredNorm();
   float ndet = 0.01;
   if (nden > ndet) { image_derivatives.block<3, 2>(2, 0) *= sqrt(ndet / nden); }
@@ -150,15 +143,12 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   // identity
   const Eigen::Matrix3f J_pose_R = skew(-robot_point);
 
-  // extract values from hom for readability
-  const float iz2 = iz * iz;
-
   // enable this when confident
   // extract the valiues from camera matrix
-  const float& fx = _camera_matrix(0, 0);
-  const float& fy = _camera_matrix(1, 1);
-  const float& cx = _camera_matrix(0, 2);
-  const float& cy = _camera_matrix(1, 2);
+  float fx = _camera_matrix(0, 0);
+  float fy = _camera_matrix(1, 1);
+  float cx = _camera_matrix(0, 2);
+  float cy = _camera_matrix(1, 2);
 
   // computes J_hom*K explicitly to avoid matrix multiplication
   // and stores it in the right part of J_proj
@@ -166,9 +156,9 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   J_proj.setZero();
   // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
   J_proj(0, 0) = J_proj(0, 3) = fx * iz;
-  J_proj(0, 2) = J_proj(0, 5) = cx * iz - camera_point.x() * iz2;
+  J_proj(0, 2) = J_proj(0, 5) = cx * iz - image_point.x() * iz;
   J_proj(1, 1) = J_proj(1, 4) = fy * iz;
-  J_proj(1, 2) = J_proj(1, 5) = cy * iz - camera_point.y() * iz2;
+  J_proj(1, 2) = J_proj(1, 5) = cy * iz - image_point.y() * iz;
 
   // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
   J_proj.block<2, 3>(0, 3) *= J_pose_R;
@@ -181,13 +171,7 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   jacobian.block<1, 3>(1, 3) += J_pose_R.row(2);
   jacobian(1, 2) += 1;
 
-  // J_normal/dPert -= -skew(predicted normal)
   jacobian.block<3, 3>(2, 3) += skew(-predicted_normal);
-
-  // if (clear_normal_component){
-  //   jacobian.block<3,6>(2,0).setZero();
-  //   error.block<3,1>(2,0).setZero();
-  // }
 
   return true;
 }
@@ -217,9 +201,10 @@ void MinimalSolver::linearize(Matrix6f& H,
   int irow = 0, icol = 0;
   srrg_core::Vec5f vec5one = 1.f;
   for (size_t i = min_index; i < max_index; ++i) {
+    SimplePoint predicted_point = getPredictedPoint(_cloud[i]);
     e.setZero();
     J.setZero();
-    if (!errorAndJacobian(irow, icol, e, J, _cloud[i])) {
+    if (!errorAndJacobian(irow, icol, e, J, predicted_point)) {
       if (_generate_error_image) {
         if (irow >= _channel_error_image.rows ||
             icol >= _channel_error_image.cols || irow < 0 || icol < 0) {
