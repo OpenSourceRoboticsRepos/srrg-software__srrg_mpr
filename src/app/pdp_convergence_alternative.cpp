@@ -19,8 +19,8 @@ class MainLoop {
     switch (key) {
       case ' ': _solver_comparer->SingleIteration(); break;
       case 'r': _solver_comparer->Reset(); break;
+      default: _solver_comparer->params().ProcessKey(key);
     }
-    _solver_comparer->params().ProcessKey(key);
   }
 
   void Run() {
