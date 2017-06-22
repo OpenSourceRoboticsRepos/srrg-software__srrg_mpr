@@ -20,34 +20,68 @@ class SolverComparison {
  public:
   class Parameters {
    public:
+    enum class ChangeParam { TRANSFORM, SCALE, ITERATIONS };
+
     explicit Parameters(SolverComparison* parent) : _parent{parent} {}
+
+    void ProcessKey(char key) {
+      if (std::isdigit(key)) {
+        _active_change_param = ChangeParam::TRANSFORM;
+        PickChangeIdx(key - '0');
+        return;
+      }
+      switch (key) {
+        case 's': {
+          _active_change_param = ChangeParam::SCALE;
+          fprintf(stderr, "Picked 'scale' as active param\n");
+          break;
+        }
+        case 'i': {
+          _active_change_param = ChangeParam::ITERATIONS;
+          fprintf(stderr, "Picked 'iterations' as active param\n");
+          break;
+        }
+        case '+': ChangeActiveParamBy(_increment); break;
+        case '-': ChangeActiveParamBy(_decrement); break;
+        default:
+          fprintf(stderr, "[INFO] unrecognized key '%c' pressed.\n", key);
+      }
+    }
 
     void PickChangeIdx(int idx) {
       idx -= 1;
       if (idx < 0 || idx > 5) {
-        throw std::runtime_error("wrong idx " + std::to_string(idx) +
-                                 " for changing transform");
+        fprintf(stderr, "[ERROR]: wrong idx %d for changing transform\n", idx);
+        return;
       }
       fprintf(stderr, "[INFO]: picked t vector change id: %d\n", idx);
       _t_change_idx = idx;
     }
 
-    void IncrementT() {
-      _guess_t_vector[_t_change_idx] += _increment;
+    void ChangeActiveParamBy(int increment) {
+      switch (_active_change_param) {
+        case ChangeParam::TRANSFORM:
+          _guess_t_vector[_t_change_idx] += 0.01f * increment;
+          break;
+        case ChangeParam::SCALE: {
+          _scale += increment * _scale;
+          if (_scale <= 0) { _scale = 1; }
+          break;
+        }
+        case ChangeParam::ITERATIONS: _iterations += increment; break;
+      }
       AfterGuessTransformUpdate();
     }
 
-    void DecrementT() {
-      _guess_t_vector[_t_change_idx] -= _increment;
-      AfterGuessTransformUpdate();
-    }
-
+    int scale() const { return _scale; }
+    int iterations() const { return _iterations; }
     const Eigen::Isometry3f guess_T() const { return _guess_T; }
     const sc::Vector6f guess_t_vector() const { return _guess_t_vector; }
 
    private:
     void AfterGuessTransformUpdate() {
-      std::cerr << "guess_t: " << _guess_t_vector.transpose() << std::endl;
+      std::cerr << "guess_t: " << _guess_t_vector.transpose();
+      fprintf(stderr, " scale: %d; iterations: %d\n", _scale, _iterations);
       _guess_T = sc::v2t(_guess_t_vector);
       if (!_parent) {
         throw std::runtime_error("nobody listens for changes in T");
@@ -55,18 +89,22 @@ class SolverComparison {
       _parent->Reset();
     }
 
-    static constexpr float _increment = 0.01f;
+    static const int _increment = 1;
+    static const int _decrement = -1;
 
     SolverComparison* _parent = nullptr;
-
+    int _scale = 2;
+    int _iterations = 20;
     int _t_change_idx = 0;
+    ChangeParam _active_change_param = ChangeParam::TRANSFORM;
     Eigen::Isometry3f _guess_T = Eigen::Isometry3f::Identity();
     sc::Vector6f _guess_t_vector = sc::Vector6f::Zero();
   };
 
   SolverComparison() : _params{this} {
     _pyramid_calculator.setDebug(false);
-    _pyramid_calculator.addLevelParameter(2, 20);
+    _pyramid_calculator.addLevelParameter(_params.scale(),
+                                          _params.iterations());
     _cloud_sparsifier.setLevelParametersVector(
         _pyramid_calculator.levelParametersVector());
 
@@ -84,6 +122,31 @@ class SolverComparison {
   }
 
   void Reset() {
+    _pyramid_calculator = spi::PyramidCalculator();
+    _pyramid_calculator.setCameraMatrix(_K);
+    _pyramid_calculator.setDebug(false);
+    _pyramid_calculator.addLevelParameter(_params.scale(),
+                                          _params.iterations());
+    _pyramid_calculator.setRowsCols(_depth_image.rows, _depth_image.cols);
+    _pyramid_calculator.setImages(_depth_image, _rgb_image);
+    _pyramid_calculator.compute();
+
+    _cloud_sparsifier.setLevelParametersVector(
+        _pyramid_calculator.levelParametersVector());
+    _cloud_sparsifier.setCameraMatrix(_K);
+    _cloud_sparsifier.setRowsCols(_depth_image.rows, _depth_image.cols);
+
+    _camera_info_ptr->setCameraMatrix(_K);
+    _projector_ptr->setCameraInfo(_camera_info_ptr.get());
+
+    // visualize the new image and its derivatives
+    std::string input_tag = "INPUT";
+    _visualizer.VisualizeImages(
+        _pyramid_calculator.fullImageVector().front(),
+        _pyramid_calculator.fullImageDerivativeRowVector().front(),
+        _pyramid_calculator.fullImageDerivativeColVector().front(), input_tag);
+    _visualizer.MoveWindowIfNeeded(input_tag, 0, 100);
+
     // prepare cloud
     // TODO(igor): get rid of this temp variable
     sc::RGBImage gray_image_fuck = grayFromRgb(_rgb_image);
@@ -111,30 +174,7 @@ class SolverComparison {
   void SetCurrentImageMsgPair(const ImageMsgPair& image_msg_pair) {
     _depth_image = image_msg_pair.depth_msg()->image();
     _rgb_image = image_msg_pair.rgb_msg()->image();
-
-    const auto& K = image_msg_pair.depth_msg()->cameraMatrix();
-    std::cerr << K << std::endl;
-
-    // prepare pyramid
-    _pyramid_calculator.setCameraMatrix(K);
-    _pyramid_calculator.setRowsCols(_depth_image.rows, _depth_image.cols);
-    _pyramid_calculator.setImages(_depth_image, _rgb_image);
-    _pyramid_calculator.compute();
-
-    _cloud_sparsifier.setCameraMatrix(K);
-    _cloud_sparsifier.setRowsCols(_depth_image.rows, _depth_image.cols);
-
-    _camera_info_ptr->setCameraMatrix(K);
-    _projector_ptr->setCameraInfo(_camera_info_ptr.get());
-
-    // visualize the new image and its derivatives
-    std::string input_tag = "INPUT";
-    _visualizer.VisualizeImages(
-        _pyramid_calculator.fullImageVector().front(),
-        _pyramid_calculator.fullImageDerivativeRowVector().front(),
-        _pyramid_calculator.fullImageDerivativeColVector().front(), input_tag);
-    _visualizer.MoveWindowIfNeeded(input_tag, 0, 100);
-
+    _K = image_msg_pair.depth_msg()->cameraMatrix();
     // we have changed the images. Reset everything.
     Reset();
   }
@@ -206,6 +246,8 @@ class SolverComparison {
 
   // solvers 0: full, 1: id solver, 2: dn solver
   std::map<std::string, spi::MinimalSolver> _solvers;
+
+  Eigen::Matrix3f _K;
 
   sc::Cloud3D _cloud;
   sc::RGBImage _rgb_image;

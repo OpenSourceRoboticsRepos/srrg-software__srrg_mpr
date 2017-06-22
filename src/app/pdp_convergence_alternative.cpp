@@ -16,17 +16,13 @@ class MainLoop {
       : _solver_comparer{solver_comparer}, _loader{loader} {}
 
   void ProcessKey(char key) {
-    if (std::isdigit(key)) {
-      _solver_comparer->params().PickChangeIdx(key - '0');
-      return;
-    }
     switch (key) {
-      case '+': _solver_comparer->params().IncrementT(); break;
-      case '-': _solver_comparer->params().DecrementT(); break;
       case ' ': _solver_comparer->SingleIteration(); break;
       case 'r': _solver_comparer->Reset(); break;
     }
+    _solver_comparer->params().ProcessKey(key);
   }
+
   void Run() {
     if (!_solver_comparer || !_loader) {
       std::runtime_error("main loop not initialized correctly.");
@@ -71,7 +67,6 @@ int main(int argc, char** argv) {
   cmd.add(verbose_arg);
   cmd.add(input_file_param);
   cmd.parse(argc, argv);
-
   bool solver_verbosity = verbose_arg.getValue();
   string filename = input_file_param.getValue();
   if (filename.empty()) {
@@ -85,7 +80,6 @@ int main(int argc, char** argv) {
 
   SolverComparison solver_comparison;
   ImageLoader image_loader(filename, depth_topics, rgb_topics);
-
   MainLoop loop(&solver_comparison, &image_loader);
   loop.Run();
   return 0;
