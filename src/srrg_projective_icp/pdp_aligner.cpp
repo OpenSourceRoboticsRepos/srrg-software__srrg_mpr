@@ -10,7 +10,6 @@ namespace srrg_projective_icp {
 
   using srrg_nicp::ProjectiveAligner;
   using Cloud=srrg_core::Cloud3D;
-  using srrg_nicp::shrinkDepth;
 
   PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
 			 bool show_solver_images)
@@ -59,13 +58,13 @@ namespace srrg_projective_icp {
 	  continue;
 	cloud[k] = cloud[idx];
 	k++;
-      }      
+      }
     }
     cloud.resize(k);
   }
 
- 
-  
+
+
   void PDPAligner::align(const Eigen::Isometry3f& initial_guess,
 			 const srrg_core::Matrix6f& initial_guess_information) {
     int rows = _projector->imageRows();
@@ -80,15 +79,15 @@ namespace srrg_projective_icp {
 
 
     std::cerr << "parameters: " << _level_parameters.size() << std::endl;
-  
+
     // generate cloud pyramids
     Cloud* static_clouds[_level_parameters.size()];
     Cloud* moving_clouds[_level_parameters.size()];
-  
+
     Cloud static_pruned_cloud = _static_cloud;
     Cloud moving_pruned_cloud = _moving_cloud;
     PDPSolver* pdp_solver=reinterpret_cast<PDPSolver*>(_solver);
-    
+
     for (int level_idx=_level_parameters.size()-1; level_idx>=0; --level_idx) {
       const LevelParameters& level_param = _level_parameters[level_idx];
       _projector->pushState();
@@ -114,7 +113,7 @@ namespace srrg_projective_icp {
       std::cerr << "level: " << level_idx
 		<< "static_pts:" <<  static_pruned_cloud.size()
 		<< "moving_pts:" <<  moving_pruned_cloud.size() << std:: endl;
-      
+
       static_clouds[level_idx] = new Cloud(static_pruned_cloud);
       moving_clouds[level_idx] = new Cloud(moving_pruned_cloud);
       _projector->popState();
@@ -135,10 +134,10 @@ namespace srrg_projective_icp {
       Cloud* static_pruned_cloud_ptr=static_clouds[level_idx];
       Cloud* moving_pruned_cloud_ptr=moving_clouds[level_idx];
 
-      pdp_solver->setProjector(reinterpret_cast<const PDPProjector*>(_projector)); 
+      pdp_solver->setProjector(reinterpret_cast<const PDPProjector*>(_projector));
       _solver->setStaticModel(static_pruned_cloud_ptr);
       _solver->setMovingModel(moving_pruned_cloud_ptr);
-    
+
       int iteration = 0;
       float old_error = 1e8f;
       float diff = 1e8f;
@@ -170,8 +169,8 @@ namespace srrg_projective_icp {
     alignment_time = srrg_core::getTime() - alignment_time;
     std::cerr << "alignment [rectal] " << alignment_time << std::endl;
     std::cerr << "solver    [total] " << solver_total_time << std::endl; //
-    std::cerr << "solver    [math] " << solver_total_math_time << std::endl; // 
-    std::cerr << "solver    [fetch] " << solver_total_fetch_time << std::endl; // 
+    std::cerr << "solver    [math] " << solver_total_math_time << std::endl; //
+    std::cerr << "solver    [fetch] " << solver_total_fetch_time << std::endl; //
     _prev_transform = _solver->T();
 
   }

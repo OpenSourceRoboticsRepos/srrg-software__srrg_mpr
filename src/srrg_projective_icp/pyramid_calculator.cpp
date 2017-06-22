@@ -67,8 +67,7 @@ void PyramidCalculator::compute() {
 
   computeSimpleNormals(normal_image, points_image, normal_region_size,
                        normal_region_size, 0.3);
-  normalBlur(computed_normals, normal_image, normal_blur_size,
-             normal_blur_size);
+  normalBlur(computed_normals, normal_image, normal_blur_size);
   Float5Image full_image = PyramidCalculator::mergeImages(
       _gray_image, _depth_image, computed_normals);
 
