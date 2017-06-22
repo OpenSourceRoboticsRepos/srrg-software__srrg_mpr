@@ -1,6 +1,7 @@
 #pragma once
 #include "cloud_sparsifier.h"
 #include "pyramid_calculator.h"
+#include "image_point.h"
 #include "simple_point.h"
 #include <iostream>
 

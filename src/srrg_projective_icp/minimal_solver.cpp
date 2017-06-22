@@ -199,20 +199,25 @@ void MinimalSolver::linearize(Matrix6f& H,
   Matrix5_6f J;
   int num_inliers = 0;
   int irow = 0, icol = 0;
-  srrg_core::Vec5f vec5one = 1.f;
+  srrg_core::Vec5f vec5one = 0.f;
   for (size_t i = min_index; i < max_index; ++i) {
     SimplePoint predicted_point = getPredictedPoint(_cloud[i]);
+    ImagePoint2f image_point_f =
+        ImagePoint2f::Project(_camera_matrix, predicted_point.point());
+    if (image_point_f.row() < 0 ||
+        image_point_f.row() >= _channel_error_image.rows ||
+        image_point_f.col() < 0 ||
+        image_point_f.col() >= _channel_error_image.cols) {
+      continue;
+    }
+    ImagePoint2i image_point(image_point_f.row(), image_point_f.col());
+
     e.setZero();
     J.setZero();
     if (!errorAndJacobian(irow, icol, e, J, predicted_point)) {
       if (_generate_error_image) {
-        if (irow >= _channel_error_image.rows ||
-            icol >= _channel_error_image.cols || irow < 0 || icol < 0) {
-          // ERROR! This caused a segfault as we were writing to the wrong
-          // memory before this check was introduced. Ugh.
-          continue;
-        }
-        _channel_error_image.at<srrg_core::Vec5f>(irow, icol) = vec5one;
+        _channel_error_image.at<srrg_core::Vec5f>(image_point.row(),
+                                                  image_point.col()) = vec5one;
       }
 
       continue;
@@ -220,7 +225,8 @@ void MinimalSolver::linearize(Matrix6f& H,
     //  e(0) = 0;
     float chi = e.transpose() * omega * e;
     if (_generate_error_image) {
-      _channel_error_image.at<srrg_core::Vec5f>(irow, icol) =
+      _channel_error_image.at<srrg_core::Vec5f>(image_point.row(),
+                                                image_point.col()) =
           srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
     }
 
