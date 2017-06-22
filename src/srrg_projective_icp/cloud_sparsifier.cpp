@@ -81,7 +81,6 @@ void CloudSparsifier::compute() {
 
     _projector->popState();
   }
-  fprintf(stderr, "size: %lu\n", _clouds_vector.size());
 }
 
 }  // namespace srrg_projective_icp
