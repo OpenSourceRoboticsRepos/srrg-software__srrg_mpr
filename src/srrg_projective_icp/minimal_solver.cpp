@@ -38,7 +38,7 @@ float pointRgb2Gray(const Eigen::Vector3f& rgb) {
 template <typename T>
 bool getSubpixel(T& value,
                  const cv::Mat& img,
-                 const Eigen::Vector2f& image_point) {
+                 const ImagePoint2f& image_point) {
   if (image_point.x() < 0) return false;
 
   if (image_point.y() < 0) return false;
@@ -71,59 +71,37 @@ SimplePoint MinimalSolver::getPredictedPoint(const RichPoint3D& pt) const {
   return SimplePoint{_T * pt.point(), _T.linear() * pt.normal(), pt.rgb().x()};
 }
 
-bool MinimalSolver::errorAndJacobian(int& irow,
-                                     int& icol,
-                                     Vector5f& error,
-                                     Matrix5_6f& jacobian,
-                                     const SimplePoint& predicted_point) {
-  irow = 0;
-  icol = 0;
+Vector5f MinimalSolver::computeError(const SimplePoint& predicted_point,
+                                     const ImagePoint2f& image_point) const {
+  // initialize error by a predicted point
+  Vector5f error;
+  error << predicted_point.intensity(), predicted_point.point().z(),
+      predicted_point.normal().x(), predicted_point.normal().y(),
+      predicted_point.normal().z();
+  Vec5f cv_measurement;
+  getSubpixel(cv_measurement, _full_image, image_point);
+  Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
 
-  // remap the point
-  const float intensity = predicted_point.intensity();
-  const Eigen::Vector3f& robot_point = predicted_point.point();
-  const Eigen::Vector3f predicted_normal = predicted_point.normal();
+  // substract the actual measurement
+  error -= measurement;
 
+  return error;
+}
+
+Matrix5_6f MinimalSolver::computeJacobian(
+    const SimplePoint& predicted_point, const ImagePoint2f& image_point) const {
   // if behind or too far, do nothing
-  const float z = robot_point.z();
-  if (z < _min_depth || z > _max_depth) { return false; }
+  const float z = predicted_point.point().z();
 
   // project the point
   const float iz = 1.0f / z;
-  const Eigen::Vector3f camera_point = _camera_matrix * robot_point;
-  const Eigen::Vector2f image_point(camera_point.x() * iz,
-                                    camera_point.y() * iz);
-  const float& row = image_point.y();
-  const float& col = image_point.x();
-  if (row < 0 || col < 0) { return false; }
 
-  irow = cvRound(row);
-  icol = cvRound(col);
-
-  if (irow >= _rows || icol >= _cols) { return false; }
-
-  Vec5f cv_measurement;
   Vec5f dx;
   Vec5f dy;
 
-  bool ok = getSubpixel(cv_measurement, _full_image, image_point);
-  if (!ok) { return false; }
-
   getSubpixel(dx, _derivative_rows, image_point);
   getSubpixel(dy, _derivative_cols, image_point);
-  if (cv_measurement[1] < _min_depth) return false;
 
-  Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
-  error = -measurement;
-
-  error[0] += intensity;
-  error[1] += z;
-  error[2] += predicted_normal[0];
-  error[3] += predicted_normal[1];
-  error[4] += predicted_normal[2];
-
-  // measurement << cv_measurement[0], cv_measurement[1], cv_measurement[2],
-  //     cv_measurement[3], cv_measurement[4];
   Matrix5_2f image_derivatives;  // with the '-' sign already
 
   // clang-format off
@@ -141,7 +119,7 @@ bool MinimalSolver::errorAndJacobian(int& irow,
 
   // compute the rotational part of the pose jacobian, the translation is the
   // identity
-  const Eigen::Matrix3f J_pose_R = skew(-robot_point);
+  const Eigen::Matrix3f J_pose_R = skew(-predicted_point.point());
 
   // enable this when confident
   // extract the valiues from camera matrix
@@ -164,29 +142,27 @@ bool MinimalSolver::errorAndJacobian(int& irow,
   J_proj.block<2, 3>(0, 3) *= J_pose_R;
 
   // chain rule to get the jacobian
-  jacobian = image_derivatives * J_proj;
+  Matrix5_6f jacobian = image_derivatives * J_proj;
 
   // massage the jacobian by subtracting the derivatives of the projected
   // quantities
   jacobian.block<1, 3>(1, 3) += J_pose_R.row(2);
   jacobian(1, 2) += 1;
 
-  jacobian.block<3, 3>(2, 3) += skew(-predicted_normal);
+  jacobian.block<3, 3>(2, 3) += skew(-predicted_point.normal());
 
-  return true;
+  return jacobian;
 }
 
-void MinimalSolver::linearize(Matrix6f& H,
-                              Vector6f& b,
-                              size_t min_index,
+void MinimalSolver::linearize(size_t min_index,
                               size_t max_index) {
   if (_generate_error_image) {
     _channel_error_image.create(_rows, _cols);
     _channel_error_image = 0.f;
   }
 
-  H.setZero();
-  b.setZero();
+  _H.setZero();
+  _b.setZero();
   Matrix5f omega;
   omega.setIdentity();
   omega(0, 0) = _omega_intensity;            // intensity
@@ -198,10 +174,11 @@ void MinimalSolver::linearize(Matrix6f& H,
   Vector5f e;
   Matrix5_6f J;
   int num_inliers = 0;
-  int irow = 0, icol = 0;
-  srrg_core::Vec5f vec5one = 0.f;
+  // srrg_core::Vec5f vec5one = 1.f;
   for (size_t i = min_index; i < max_index; ++i) {
     SimplePoint predicted_point = getPredictedPoint(_cloud[i]);
+    float z = predicted_point.point().z();
+    if (z < _min_depth || z > _max_depth) { continue; }
     ImagePoint2f image_point_f =
         ImagePoint2f::Project(_camera_matrix, predicted_point.point());
     if (image_point_f.row() < 0 ||
@@ -211,17 +188,9 @@ void MinimalSolver::linearize(Matrix6f& H,
       continue;
     }
     ImagePoint2i image_point(image_point_f.row(), image_point_f.col());
+    e = computeError(predicted_point, image_point_f);
+    J = computeJacobian(predicted_point, image_point_f);
 
-    e.setZero();
-    J.setZero();
-    if (!errorAndJacobian(irow, icol, e, J, predicted_point)) {
-      if (_generate_error_image) {
-        _channel_error_image.at<srrg_core::Vec5f>(image_point.row(),
-                                                  image_point.col()) = vec5one;
-      }
-
-      continue;
-    }
     //  e(0) = 0;
     float chi = e.transpose() * omega * e;
     if (_generate_error_image) {
@@ -236,20 +205,13 @@ void MinimalSolver::linearize(Matrix6f& H,
       num_inliers++;
     }
     error += chi;
-    H.noalias() += J.transpose() * omega * J * lambda;
-    b.noalias() += J.transpose() * omega * e * lambda;
+    _H.noalias() += J.transpose() * omega * J * lambda;
+    _b.noalias() += J.transpose() * omega * e * lambda;
   }
   if (_verbose) {
     std::cerr << "chi2:\t" << error << "\t num_inliers: " << num_inliers
               << "\t_cloud_size: " << _cloud.size() << std::endl;
   }
-}
-
-void MinimalSolver::linearize() {
-  _H.setZero();
-  _b.setZero();
-  size_t num_points = _cloud.size();
-  linearize(_H, _b, 0, num_points);
 }
 
 void MinimalSolver::compute() {
@@ -269,7 +231,7 @@ void MinimalSolver::compute() {
     std::cerr
         << "You leave the damping to 0.f by default\nMay the force be with you";
 
-  linearize();
+  linearize(0, _cloud.size());
   _H += Matrix6f::Identity() * _damping;
 
   // compute a solution
@@ -284,4 +246,5 @@ void MinimalSolver::compute() {
   E.diagonal().array() -= 1;
   _T.linear() -= 0.5 * R * E;
 }
-}
+
+}  // namespace srrg_projective_icp

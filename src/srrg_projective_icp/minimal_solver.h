@@ -1,7 +1,7 @@
 #pragma once
 #include "cloud_sparsifier.h"
-#include "pyramid_calculator.h"
 #include "image_point.h"
+#include "pyramid_calculator.h"
 #include "simple_point.h"
 #include <iostream>
 
@@ -69,14 +69,12 @@ class MinimalSolver {
 
  protected:
   SimplePoint getPredictedPoint(const RichPoint3D& point) const;
-  void linearize();
-  void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
+  void linearize(size_t min_index, size_t max_index);
 
-  bool errorAndJacobian(int& irow,
-                        int& icol,
-                        Vector5f& error,
-                        Matrix5_6f& jacobian,
-                        const SimplePoint& full_point);
+  Vector5f computeError(const SimplePoint& full_point,
+                        const ImagePoint2f& image_point) const;
+  Matrix5_6f computeJacobian(const SimplePoint& full_point,
+                             const ImagePoint2f& image_point) const;
 
  private:
   Eigen::Isometry3f _T;
@@ -108,4 +106,5 @@ class MinimalSolver {
   FloatImage _error_image;
   Float5Image _channel_error_image;
 };
-}
+
+}  // namespace srrg_projective_icp
