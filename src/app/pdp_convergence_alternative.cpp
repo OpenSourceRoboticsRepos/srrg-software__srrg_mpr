@@ -39,6 +39,10 @@ class MainLoop {
       switch (pressed_key) {
         case '\e':
         case '\n': return;
+        case 'n': {
+          _solver_comparer->SetCurrentImageMsgPair(_loader->GetNextImagePair());
+          break;
+        }
         default: ProcessKey(pressed_key);
       }
     }
