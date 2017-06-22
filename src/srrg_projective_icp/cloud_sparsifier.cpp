@@ -36,12 +36,10 @@ void CloudSparsifier::prepareContainers() {
 
 void CloudSparsifier::shrinkOnIndices(Cloud& cloud, IntImage& indices) {
   int k = 0;
-  std::sort((int*)indices.data,
-            (int*)(indices.data + indices.rows * indices.cols));
   for (int r = 0; r < indices.rows; ++r) {
     const int* index_ptr = indices.ptr<int>(r);
-    for (int c = 0; c < indices.cols; ++c, ++index_ptr) {
-      const int idx = *index_ptr;
+    for (int c = 0; c < indices.cols; ++c) {
+      const int idx = index_ptr[c];
       if (idx < 0) continue;
       cloud[k] = cloud[idx];
       k++;
@@ -68,7 +66,11 @@ void CloudSparsifier::compute() {
   LevelParametersVector::iterator lev_par_it = _level_parameters_vector.begin();
   for (; cloud_vec_it != _clouds_vector.end(); ++cloud_vec_it, ++lev_par_it) {
     const LevelParameters& level_param = (*lev_par_it);
-    float camera_scaling = 1. / level_param.scale;
+    // HACK. add a small number to avoid holes in the projection. The sparce
+    // cloud has only the points that fall into the pixels of the scaled down
+    // image. When we move the cloud around, we get pixels that have no point
+    // projecting into them.
+    float camera_scaling = 1.0f / level_param.scale + 0.2f;
     _projector->pushState();
     _projector->setImageSize(camera_scaling * _rows, camera_scaling * _cols);
     _projector->scaleCamera(camera_scaling);
