@@ -485,19 +485,19 @@ int main(int argc, char** argv) {
         full_solver.setFullImage(full_image_vector[idx]);
         full_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         full_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
-        full_solver.setCloud(*clouds_ptr_vector[idx]);
+        full_solver.setCloud(clouds_ptr_vector[idx]);
 
 	id_solver.setCameraMatrix(k_vec[idx]);
         id_solver.setFullImage(full_image_vector[idx]);
         id_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         id_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
-        id_solver.setCloud(*clouds_ptr_vector[idx]);
+        id_solver.setCloud(clouds_ptr_vector[idx]);
 
 	dn_solver.setCameraMatrix(k_vec[idx]);
         dn_solver.setFullImage(full_image_vector[idx]);
         dn_solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         dn_solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
-        dn_solver.setCloud(*clouds_ptr_vector[idx]);
+        dn_solver.setCloud(clouds_ptr_vector[idx]);
 
 
 	int computed_iteration = 0;

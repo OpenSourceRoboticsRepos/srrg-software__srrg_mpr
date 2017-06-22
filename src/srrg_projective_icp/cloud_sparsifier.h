@@ -1,14 +1,14 @@
 #pragma once
 #include <iostream>
-#include <srrg_types/pinhole_camera_info.h>
 #include <srrg_nicp/pinhole_projector.h>
+#include <srrg_types/pinhole_camera_info.h>
 #include <vector>
 
 #include "pyramid_calculator.h"
 
 namespace srrg_projective_icp {
 
-typedef std::vector<srrg_core::Cloud3D*> CloudsVector;
+using CloudsVector = std::vector<srrg_core::Cloud3D>;
 using srrg_nicp::PinholeProjector;
 using srrg_core::IntImage;
 using srrg_core::PinholeCameraInfo;
@@ -17,7 +17,7 @@ class CloudSparsifier {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
  public:
-  using Cloud=srrg_core::Cloud3D;
+  using Cloud = srrg_core::Cloud3D;
   CloudSparsifier();
   ~CloudSparsifier() {}
 
@@ -56,4 +56,5 @@ class CloudSparsifier {
   PinholeProjector* _projector;
   PinholeCameraInfo* _camera_info;
 };
-}
+
+}  // namespace srrg_projective_icp

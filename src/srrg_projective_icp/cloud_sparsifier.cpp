@@ -30,7 +30,6 @@ void CloudSparsifier::prepareContainers() {
   _projector = new PinholeProjector();
   _projector->setCameraInfo(_camera_info);
 
-  _clouds_vector.resize(_level_parameters_vector.size());
   _preparation_done = true;
 }
 
@@ -50,22 +49,16 @@ void CloudSparsifier::shrinkOnIndices(Cloud& cloud, IntImage& indices) {
 
 void CloudSparsifier::compute() {
   prepareContainers();
-
-  if (_clouds_vector.size() != _level_parameters_vector.size())
-    throw std::runtime_error(
-        "in CloudSparsifier::compute clouds_vector size does not match "
-        "level_parameter_vector size\nI'm a creep, I'm a weirdo");
   if (_rows == 0 || _cols == 0)
     throw std::runtime_error("You forgot to setup rows and cols, burp");
+
+  _clouds_vector.clear();
 
   Cloud pruned_cloud = _cloud;
   // from here on the scaling HAS TO be from highest resolution to lowest
   // since the pruned_cloud will be reused step by step
 
-  CloudsVector::iterator cloud_vec_it = _clouds_vector.begin();
-  LevelParametersVector::iterator lev_par_it = _level_parameters_vector.begin();
-  for (; cloud_vec_it != _clouds_vector.end(); ++cloud_vec_it, ++lev_par_it) {
-    const LevelParameters& level_param = (*lev_par_it);
+  for (const auto& level_param : _level_parameters_vector) {
     // HACK. add a small number to avoid holes in the projection. The sparce
     // cloud has only the points that fall into the pixels of the scaled down
     // image. When we move the cloud around, we get pixels that have no point
@@ -84,10 +77,11 @@ void CloudSparsifier::compute() {
                         pruned_cloud);
     shrinkOnIndices(pruned_cloud, indices);
 
-    (*cloud_vec_it) = new Cloud(pruned_cloud);
+    _clouds_vector.push_back(pruned_cloud);
 
     _projector->popState();
   }
+  fprintf(stderr, "size: %lu\n", _clouds_vector.size());
 }
 
 }  // namespace srrg_projective_icp

@@ -104,7 +104,7 @@ class SolverComparison {
           _pyramid_calculator.fullImageDerivativeRowVector().front());
       solver.setDerivativeCols(
           _pyramid_calculator.fullImageDerivativeColVector().front());
-      solver.setCloud(*_cloud_sparsifier.cloudsVector().front());
+      solver.setCloud(_cloud_sparsifier.cloudsVector().front());
     }
   }
 

@@ -29,7 +29,7 @@
 //#define __ANALE__
 
 //uncomment for testing a cloud again itself
-//#define __AGAINST_ITSELF__      
+//#define __AGAINST_ITSELF__
 
 using namespace std;
 using namespace srrg_core;
@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
   std::string filename = "";
   std::string output_filename = "";
   bool solver_verbosity = false;
-  
+
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
-    } else if (!strcmp(argv[c], "-verbose")) {      
+    } else if (!strcmp(argv[c], "-verbose")) {
       solver_verbosity = true;
     } else {
       filename = argv[c];
@@ -131,11 +131,11 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(2, 20);
   pyramid_calculator.addLevelParameter(4, 50);
   pyramid_calculator.addLevelParameter(8, 50);
-  
+
   //pyramid_calculator.addLevelParameter(1, 100);
   //  pyramid_calculator.addLevelParameter(2, 100);
   //  pyramid_calculator.addLevelParameter(4, 30);
-  //pyramid_calculator.addLevelParameter(8, 30);  
+  //pyramid_calculator.addLevelParameter(8, 30);
   // pyramid_calculator.addLevelParameter(16, 1);
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
@@ -176,7 +176,7 @@ int main(int argc, char** argv) {
   // The Cloud
   Cloud cloud;
 
-  
+
   while (reader.good()) {
     BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -239,13 +239,13 @@ int main(int argc, char** argv) {
       cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
       std::vector<cv::Mat> gray_array(3);
       gray_array[0] = gray_array[1] = gray_array[2] = gray_image;
-      RGBImage gray_image_fuck; 
+      RGBImage gray_image_fuck;
       cv::merge(gray_array, gray_image_fuck);
 
-      
-      
+
+
 #ifndef __AGAINST_ITSELF__
-      if(cloud.size() == 0){ // i.e. first image	
+      if(cloud.size() == 0){ // i.e. first image
       	projector->unproject(cloud, depth_image, gray_image_fuck);
       	continue;
       }
@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
       // // compute new cloud (to be compared with next image)
       projector->unproject(cloud, depth_image, gray_image_fuck);
 #endif //__AGAINST_ITSELF__
-      
+
       // Vector6f minimal_t;
       // minimal_t << 0.f,0.f,0.f,0.f,0.f,0.f;
       // cloud.transformInPlace(v2t(minimal_t));
@@ -283,17 +283,17 @@ int main(int argc, char** argv) {
 	//cv::imshow("rgb_image",rgb_image);
 	//cv::imshow("depth_image",depth_image*5);
         //	visualizeImages(full_image_vector[idx]);
-#ifdef __VISUALIZE_INPUT__       
+#ifdef __VISUALIZE_INPUT__
 	Float5ImageVector& image_set = full_image_vector[idx];
 	std::vector<cv::Mat> splitted_image_set;
 	cv::split()
-	
+
 #endif //__VISUALIZE_INPUT__
 	solver.setCameraMatrix(k_vec[idx]);
         solver.setFullImage(full_image_vector[idx]);
         solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
         solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
-        solver.setCloud(*clouds_ptr_vector[idx]);
+        solver.setCloud(clouds_ptr_vector[idx]);
         for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
 	  // cerr << "[" << iteration << "/" << level_parameter_vector[idx].iterations << "]" << endl;
           solver.compute();
@@ -306,7 +306,7 @@ int main(int argc, char** argv) {
       std::cerr << "il_cazzo_solver_total_anale: "
                 << il_cazzo_solver_total_anale << " anale" << endl;
 #endif // __ANALE__
-      
+
       const Eigen::Isometry3f& T = solver.T();
       odom = odom * T.inverse();
       std::cerr << t2v(odom).transpose() << std::endl;
@@ -314,7 +314,7 @@ int main(int argc, char** argv) {
 #ifndef __AGAINST_ITSELF__
       projector->unproject(cloud, depth_image, rgb_image);
 #endif //__AGAINST_ITSELF__
-      
+
       ++number_of_frames_current_window;
     }
 
