@@ -95,9 +95,6 @@ class MinimalSolver {
  protected:
   
   void linearize();
-  void linearize(Matrix6f& H, Vector6f& b,
-		 float& total_error, int& num_inliers,
-		 size_t min_index, size_t max_index);
   
   MeasurementStatus errorAndJacobian(int& irow,
                         int& icol,

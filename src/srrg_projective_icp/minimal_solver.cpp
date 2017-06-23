@@ -100,20 +100,10 @@ namespace srrg_projective_icp {
     Vec5f dx;
     Vec5f dy;
 
+    //fetch the image measurement
     bool ok = getSubpixel(cv_measurement, _full_image, image_point);
     if (!ok)
       return Masked;
-
-    getSubpixel(dx, _derivative_rows, image_point);
-    getSubpixel(dy, _derivative_cols, image_point);
-
-    /*
-    // fetch the image measurement and derivatives
-    const Vec5f& cv_measurement = _full_image.at<Vec5f>(irow, icol);
-    if (cv_measurement[1] < _min_depth) return false;
-    const Vec5f& dx = _derivative_rows.at<Vec5f>(irow, icol);
-    const Vec5f& dy = _derivative_cols.at<Vec5f>(irow, icol);
-    */
 
     Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
 
@@ -127,7 +117,16 @@ namespace srrg_projective_icp {
     error[3] += predicted_normal[1];
     error[4] += predicted_normal[2];
 
-    // with the '-' sign already, they are derivatives of  a subtracted quantity
+    // if the distance between a point and the corresponding one is
+    // too big, we drop
+    if (std::pow(error(1), 2) > _depth_error_threshold) 
+      return DepthError;
+
+    //fetch the derivatives
+    getSubpixel(dx, _derivative_rows, image_point);
+    getSubpixel(dy, _derivative_cols, image_point);
+
+    //... with the '-' sign already, they are derivatives of  a subtracted quantity
     Matrix5_2f image_derivatives;  
     image_derivatives <<
       -dx[0], -dy[0],
@@ -137,7 +136,6 @@ namespace srrg_projective_icp {
       -dx[4], -dy[4];
 
     
-    /********* Giorgio: HACK BEGIN  *********/ 
     // the following is a outlier rejection
     // rude as a drunken Viking under cocaine
 
@@ -145,23 +143,14 @@ namespace srrg_projective_icp {
     if (image_derivatives.row(1).squaredNorm() > _depth_derivative_threshold)
       return DepthDerivative;
 
-    // if the distance between a point and the corresponding one is
-    // too big, we drop
-    if (std::pow(error(1), 2) > _depth_error_threshold) 
-      return DepthError;
-
     // if the normal has some funky evolutions, we lower the contribution
     // of the normal derivative part.
     // Normals are unstable on RGBD data
-    bool clear_normal_component = false;
     const float nden = image_derivatives.block<3, 2>(2, 0).squaredNorm();
     if (nden > _normal_derivative_threshold) {
       image_derivatives.block<3, 2>(2, 0) *= sqrt(_normal_derivative_threshold/nden);
       status = NormalDerivative;
     }
-    
-    /********* Giorgio: HACK END  *********/ 
-
 
     // compute the rotational part of the pose jacobian, the translation is the
     // identity
@@ -178,8 +167,7 @@ namespace srrg_projective_icp {
 
     // computes J_hom*K explicitly to avoid matrix multiplication
     // and stores it in the right part of J_proj
-    Matrix2_6f J_proj;
-    J_proj.setZero();
+    Matrix2_6f J_proj=Matrix2_6f::Zero();
     // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
     J_proj(0, 0) = J_proj(0, 3) = fx * iz;
     J_proj(0, 2) = J_proj(0, 5) = cx * iz - camera_point.x() * iz2;
@@ -191,19 +179,6 @@ namespace srrg_projective_icp {
 
     // cerr << "reference" << error.transpose() << endl;
 
-    // Omega is diagonal thing
-    // to avoid multiplications 
-    // --  multiplications are shitty costy. I kicked out 30 ms out of 90
-    // -- shit
-    // we prescale the image derivatives by the omega diagonal values
-    image_derivatives.row(0) *= _omega_intensity_sqrt;
-    image_derivatives.row(1) *= _omega_depth_sqrt;
-    image_derivatives.block<3,2>(2,0) *= _omega_normal_sqrt;
-
-    // we do the same for the error
-    error(0)*=_omega_intensity_sqrt;
-    error(1)*=_omega_depth_sqrt;
-    error.block<3,1>(2,0)*=_omega_normal_sqrt;
     
     // chain rule to get the jacobian
     jacobian = image_derivatives * J_proj;
@@ -216,18 +191,25 @@ namespace srrg_projective_icp {
     // J_normal/dPert -= -skew(predicted normal)
     jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -predicted_normal);
 
+    // Omega is diagonal matrix
+    // to avoid multiplications we premultiply the rows of J by sqrt of diag elements
+    jacobian.row(0) *= _omega_intensity_sqrt;
+    jacobian.row(1) *= _omega_depth_sqrt;
+    jacobian.block<3,2>(2,0) *= _omega_normal_sqrt;
 
-    
+    // we do the same for the error
+    error(0)*=_omega_intensity_sqrt;
+    error(1)*=_omega_depth_sqrt;
+    error.block<3,1>(2,0)*=_omega_normal_sqrt;
+
     return status;
     
   }
 
-  void MinimalSolver::linearize(Matrix6f& H,
-				Vector6f& b,
-				float& total_error,
-				int& num_inliers,
-				size_t min_index,
-				size_t max_index) {
+  void MinimalSolver::linearize() {
+    _H.setZero();
+    _b.setZero();
+    size_t num_points = _cloud.size();
     if (_generate_error_image) {
       _channel_error_image.create(_rows, _cols);
       _channel_error_image = 0.f;
@@ -236,26 +218,18 @@ namespace srrg_projective_icp {
     }
 
 
-    total_error=0;
-    num_inliers=0;
-
-    H.setZero();
-    b.setZero();
-    _total_error = 0;
+    _total_error=0;
+    _num_inliers=0;
     float lambda = 1;
     Vector5f e;
     Matrix5_6f J;
-    num_inliers = 0;
-    total_error = 0;
     for (int i=0; i<7; ++i) _stats[i]=0;
     
     int irow = 0, icol = 0;
     srrg_core::Vec5f vec5one = 1.f;
     srrg_core::Vec5f vec5half = .5f;
-    for (size_t i = min_index; i < max_index; ++i) {
-      e.setZero();
-      J.setZero();
-      MeasurementStatus status=errorAndJacobian(irow, icol, e, J, _cloud[i]);
+    for (const RichPoint3D& rich_point : _cloud) {
+      MeasurementStatus status=errorAndJacobian(irow, icol, e, J, rich_point);
       _stats[status]++;
       
       if (status!=Good && status!=NormalDerivative) {
@@ -270,30 +244,22 @@ namespace srrg_projective_icp {
       if (chi > _max_chi_threshold) {
 	lambda = sqrt(_max_chi_threshold / chi);
       } else {
-	num_inliers++;
+	_num_inliers++;
 	if (_generate_error_image) {
 	  _error_image.at<float>(irow, icol) = chi;
 	}
       }
-      total_error += chi;
-      H.noalias() += J.transpose() * J * lambda;
-      b.noalias() += J.transpose() * e * lambda;
+      _total_error += chi;
+      _H.noalias() += J.transpose() * J * lambda;
+      _b.noalias() += J.transpose() * e * lambda;
     }
     if (_verbose) {
-      std::cerr << "chi2:\t" << total_error << "\t num_inliers: " << num_inliers
+      std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
 		<< "\t_cloud_size: " << _cloud.size() << std::endl;
       cerr << "stats: ";
       for (int i=0; i<7; ++i)
 	cerr << _stats[i] << "\t";
     }
-
-  }
-
-  void MinimalSolver::linearize() {
-    _H.setZero();
-    _b.setZero();
-    size_t num_points = _cloud.size();
-    linearize(_H, _b, _total_error, _num_inliers, 0, num_points);
   }
 
   void MinimalSolver::compute() {
