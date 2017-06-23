@@ -21,9 +21,7 @@ namespace srrg_projective_icp {
     _verbose = false;
     _generate_error_image = false;
     _mask_images_set = false;
-    _omega_intensity = 1.f;
-    _omega_depth = 1.f;
-    _omega_normal = 1.f;
+    setOmegas(1,1,1);
     _depth_error_threshold=0.25;
     _depth_derivative_threshold = 0.5;
     _normal_derivative_threshold= 0.01;
@@ -31,9 +29,9 @@ namespace srrg_projective_icp {
   }
 
   template <typename T>
-  bool getSubpixel(T& value,
-		   const cv::Mat& img,
-		   const Eigen::Vector2f& image_point) {
+  inline bool getSubpixel(T& value,
+			  const cv::Mat& img,
+			  const Eigen::Vector2f& image_point) {
     if (image_point.x() < 0) return false;
 
     if (image_point.y() < 0) return false;
@@ -118,34 +116,43 @@ namespace srrg_projective_icp {
     */
 
     Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
-    error = -measurement;
 
+    // in error put the negated fetched value
+    error = - measurement;
+
+    // .. and sum the prediction
     error[0] += intensity;
     error[1] += z;
     error[2] += predicted_normal[0];
     error[3] += predicted_normal[1];
     error[4] += predicted_normal[2];
 
-    // measurement << cv_measurement[0], cv_measurement[1], cv_measurement[2],
-    //     cv_measurement[3], cv_measurement[4];
-    Matrix5_2f image_derivatives;  // with the '-' sign already
-    // clang-format off
+    // with the '-' sign already, they are derivatives of  a subtracted quantity
+    Matrix5_2f image_derivatives;  
     image_derivatives <<
       -dx[0], -dy[0],
       -dx[1], -dy[1],
       -dx[2], -dy[2],
       -dx[3], -dy[3],
       -dx[4], -dy[4];
-    // clang-format on
 
-    /********* Giorgio: HACK BEGIN  *********/ 
     
+    /********* Giorgio: HACK BEGIN  *********/ 
+    // the following is a outlier rejection
+    // rude as a drunken Viking under cocaine
+
+    // if we have a depth jump, the point is not a stable one
     if (image_derivatives.row(1).squaredNorm() > _depth_derivative_threshold)
       return DepthDerivative;
 
+    // if the distance between a point and the corresponding one is
+    // too big, we drop
     if (std::pow(error(1), 2) > _depth_error_threshold) 
       return DepthError;
 
+    // if the normal has some funky evolutions, we lower the contribution
+    // of the normal derivative part.
+    // Normals are unstable on RGBD data
     bool clear_normal_component = false;
     const float nden = image_derivatives.block<3, 2>(2, 0).squaredNorm();
     if (nden > _normal_derivative_threshold) {
@@ -163,7 +170,6 @@ namespace srrg_projective_icp {
     // extract values from hom for readability
     const float iz2 = iz * iz;
 
-    // enable this when confident
     // extract the valiues from camera matrix
     const float& fx = _camera_matrix(0, 0);
     const float& fy = _camera_matrix(1, 1);
@@ -183,16 +189,22 @@ namespace srrg_projective_icp {
     // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
     J_proj.block<2, 3>(0, 3) *= J_pose_R;
 
-    // subtract the projected value from fetched value to get error
     // cerr << "reference" << error.transpose() << endl;
 
-    // Vector5f prediction;
-    // prediction[0] = intensity;
-    // prediction[1] = z;
-    // prediction[2] = predicted_normal[0];
-    // prediction[3] = predicted_normal[1];
-    // prediction[4] = predicted_normal[2];
+    // Omega is diagonal thing
+    // to avoid multiplications 
+    // --  multiplications are shitty costy. I kicked out 30 ms out of 90
+    // -- shit
+    // we prescale the image derivatives by the omega diagonal values
+    image_derivatives.row(0) *= _omega_intensity_sqrt;
+    image_derivatives.row(1) *= _omega_depth_sqrt;
+    image_derivatives.block<3,2>(2,0) *= _omega_normal_sqrt;
 
+    // we do the same for the error
+    error(0)*=_omega_intensity_sqrt;
+    error(1)*=_omega_depth_sqrt;
+    error.block<3,1>(2,0)*=_omega_normal_sqrt;
+    
     // chain rule to get the jacobian
     jacobian = image_derivatives * J_proj;
 
@@ -204,6 +216,8 @@ namespace srrg_projective_icp {
     // J_normal/dPert -= -skew(predicted normal)
     jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -predicted_normal);
 
+
+    
     return status;
     
   }
@@ -227,11 +241,6 @@ namespace srrg_projective_icp {
 
     H.setZero();
     b.setZero();
-    Matrix5f omega;
-    omega.setIdentity();
-    omega(0, 0) = _omega_intensity;            // intensity
-    omega(1, 1) = _omega_depth;                // depth
-    omega.block<3, 3>(2, 2) *= _omega_normal;  // normal
     _total_error = 0;
     float lambda = 1;
     Vector5f e;
@@ -252,7 +261,7 @@ namespace srrg_projective_icp {
       if (status!=Good && status!=NormalDerivative) {
 	continue;
       }
-      float chi = e.transpose() * omega * e;
+      float chi = e.transpose() * e;
       if (_generate_error_image) {
 	_channel_error_image.at<srrg_core::Vec5f>(irow, icol) =
           srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
@@ -267,8 +276,8 @@ namespace srrg_projective_icp {
 	}
       }
       total_error += chi;
-      H.noalias() += J.transpose() * omega * J * lambda;
-      b.noalias() += J.transpose() * omega * e * lambda;
+      H.noalias() += J.transpose() * J * lambda;
+      b.noalias() += J.transpose() * e * lambda;
     }
     if (_verbose) {
       std::cerr << "chi2:\t" << total_error << "\t num_inliers: " << num_inliers

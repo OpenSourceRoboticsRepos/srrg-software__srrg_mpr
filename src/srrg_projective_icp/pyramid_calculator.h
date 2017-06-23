@@ -113,9 +113,7 @@ namespace srrg_projective_icp {
       return _rows > 0 && _cols > 0 && _k_vec_computed;
     }
 
-    void assertImageSizes(const srrg_core::RawDepthImage& depth_image,
-			  const srrg_core::RGBImage& rgb_image);
-
+ 
     inline void setNormalCrossRegionSize(int region) {_normal_cross_region_size=region;}
     inline void setNormalBlurRegionSize(int region) {_normal_blur_region_size=region;}
 
@@ -130,6 +128,9 @@ namespace srrg_projective_icp {
     inline float maxNormalEndpointDistance() const { _max_normal_endpoint_distance; }
     
   private:
+   void checkImageSizes(const srrg_core::RawDepthImage& depth_image,
+			  const srrg_core::RGBImage& rgb_image);
+
     PyramidLevelVector _pyramid_levels;
     Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix
     int _rows = 0;

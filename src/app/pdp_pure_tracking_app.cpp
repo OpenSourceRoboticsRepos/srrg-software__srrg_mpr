@@ -209,7 +209,7 @@ int main(int argc, char** argv) {
       
     const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
-    solver.resetT();
+    solver.setT();
 
 #ifdef __ANALE__
     double il_cazzo_solver_start_anale = getTime();

@@ -18,7 +18,15 @@ class MinimalSolver {
   using Cloud=srrg_core::Cloud3D;
   
  public:
-  enum MeasurementStatus {Good=0x00, Outside=0x01, DepthOutOfRange=0x02, Masked=0x03, DepthError=0x4, DepthDerivative=0x5, NormalDerivative=0x6};
+  enum MeasurementStatus {
+    Good=0x00,
+    Outside=0x01,
+    DepthOutOfRange=0x02,
+    Masked=0x03,
+    DepthError=0x4,
+    DepthDerivative=0x5,
+    NormalDerivative=0x6
+  };
 
   MinimalSolver();
   ~MinimalSolver() {}
@@ -58,18 +66,26 @@ class MinimalSolver {
     _omega_intensity = intensity;
     _omega_depth = depth;
     _omega_normal = normal;
+    _omega_normal_sqrt=std::sqrt(_omega_intensity);
+    _omega_depth_sqrt=std::sqrt(_omega_depth);
+    _omega_normal_sqrt=std::sqrt(_omega_normal);
   }
   
   // get
   inline Eigen::Isometry3f T() { return _T; }
-  inline Float5Image channelErrorImage() { if(!_generate_error_image)
+
+  inline Float5Image channelErrorImage() {
+    if(!_generate_error_image)
       throw std::runtime_error(
           "...maybe before you should generate the images...wtf\n");
     return _channel_error_image;
   }
 
   // do stuff
-  inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
+  inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) {
+    _T = T_;
+  }
+  
   void compute();
 
   inline float totalError() const  {return _total_error;}
@@ -111,9 +127,10 @@ class MinimalSolver {
   Float5Image _derivative_cols;
   srrg_core::Cloud3D _cloud;
 
-  float _omega_intensity;
-  float _omega_depth;
-  float _omega_normal;
+  float _omega_intensity, _omega_intensity_sqrt;
+  float _omega_depth, _omega_depth_sqrt;
+  float _omega_normal, _omega_normal_sqrt;
+
   float _depth_error_threshold;
   float _depth_derivative_threshold;
   float _normal_derivative_threshold;

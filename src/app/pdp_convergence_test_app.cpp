@@ -228,9 +228,9 @@ int main(int argc, char** argv) {
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)
-    full_solver.resetT();
-    id_solver.resetT();
-    dn_solver.resetT();
+    full_solver.setT();
+    id_solver.setT();
+    dn_solver.setT();
 
     int idx = pyramid_levels.size() - 1;
 

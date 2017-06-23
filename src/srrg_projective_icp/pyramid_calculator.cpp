@@ -8,8 +8,20 @@
 
 namespace srrg_projective_icp {
   using namespace std;
-
-
+  // TODO: for my girls (Bartola and Igorine)
+  //
+  // this whole stuff sucks enormously from alignment point of view
+  // we fucking need to have the data aligned at 16 bytes
+  // if we want to ever use SSE
+  // 1. i would go for a complete refucktoring of
+  //    Float5image, by using srrg_types Array2D, where an item of the array
+  //    has all required fields (int, depth, normal, and derivatives)
+  // 2. reimplement the resize on this
+  // 3. reimplement a derivative (not SOBEL!!!!) on this structure
+  // ALL OF THE ABOVE AFTER THE PAPER
+  //
+  // .G
+  
   void foldFloat5Image(Float5Image& dest,
 		       const FloatImage& intensity,
 		       const FloatImage& depth,
@@ -104,9 +116,6 @@ namespace srrg_projective_icp {
   
 
   
-  /*
-    base ctor
-  */
   PyramidCalculator::PyramidCalculator() {
     _normal_cross_region_size=3;
     _normal_blur_region_size=3;
@@ -115,15 +124,12 @@ namespace srrg_projective_icp {
     _max_normal_endpoint_distance=0.3;
   }
 
-  /*
-    another ctor
-  */
   PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K)
     : PyramidCalculator() {
     setCameraMatrix(K);
   }
 
-  void PyramidCalculator::assertImageSizes(const srrg_core::RawDepthImage& depth_image,
+  void PyramidCalculator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
 					   const srrg_core::RGBImage& rgb_image) {
     if (depth_image.size()!=cv::Size(_cols, _rows)) {
       cerr << depth_image.rows << "x" << depth_image.cols << endl;
@@ -138,7 +144,7 @@ namespace srrg_projective_icp {
   
   void PyramidCalculator::setImages(const srrg_core::RawDepthImage& depth_image,
 				    const srrg_core::RGBImage& rgb_image) {
-    assertImageSizes(depth_image, rgb_image);
+    checkImageSizes(depth_image, rgb_image);
     // transform millimeters to meters
     _raw_depth_image=depth_image;
     _mask_image = ((depth_image==0));
@@ -154,15 +160,6 @@ namespace srrg_projective_icp {
     _gray_image = gray_image * (1. / 255);
   }
 
-  
-  /*
-    set debug Mode
-  */
-
-  /*
-    addLevelParameter, trigger the recomputation of pyramids
-    if called online
-  */
   void PyramidCalculator::addLevelParameter(const int s, const int it) {
     _level_parameter_vector.push_back(LevelParameters(s, it));
     _k_vec_computed = false;
@@ -296,10 +293,6 @@ namespace srrg_projective_icp {
     }
 
     double end_method = srrg_core::getTime();
-    // printf("sfaccimme time: %lf\n", end_method - start_method);
-
-    // double end_time = srrg_core::getTime();
-    // printf("scaling time: %lf\n", end_time-start_time);
   }
 
 }  // namespace srrg_projective_icp
