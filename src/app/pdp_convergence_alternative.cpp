@@ -58,16 +58,13 @@ int main(int argc, char** argv) {
       "t", "depth_ref", "depth topic.", false, "/camera/depth/image", "string");
   TCLAP::ValueArg<string> rgb_topic_param("c", "rgbt", "rgb topic.", false,
                                           "/camera/rgb/image_color", "string");
-  TCLAP::SwitchArg verbose_arg("v", "verbose", "Make solver verbose.", false);
   TCLAP::UnlabeledValueArg<string> input_file_param(
       "input_file", "An input file with data.", true, "", "string");
 
   cmd.add(depth_topic_param);
   cmd.add(rgb_topic_param);
-  cmd.add(verbose_arg);
   cmd.add(input_file_param);
   cmd.parse(argc, argv);
-  bool solver_verbosity = verbose_arg.getValue();
   string filename = input_file_param.getValue();
   if (filename.empty()) {
     fprintf(stderr, "[ERROR]: no filename to read.\n");
