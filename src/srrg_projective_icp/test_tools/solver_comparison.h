@@ -64,7 +64,13 @@ class SolverComparison {
           _guess_t_vector[_t_change_idx] += 0.01f * increment;
           break;
         case ChangeParam::SCALE: {
-          _scale += increment * _scale;
+          if (increment > 0) {
+            // grow twice as big
+            _scale += increment * _scale;
+          } else {
+            // make it half
+            _scale += increment * _scale / 2;
+          }
           if (_scale <= 0) { _scale = 1; }
           break;
         }

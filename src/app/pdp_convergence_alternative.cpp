@@ -27,7 +27,7 @@ class MainLoop {
     if (!_solver_comparer || !_loader) {
       std::runtime_error("main loop not initialized correctly.");
     }
-    // set first image pair
+    // set first two consecutive image pairs
     _solver_comparer->SetCurrentImageMsgPair(_loader->GetNextImagePair());
     _solver_comparer->SetCurrentImageMsgPair(_loader->GetNextImagePair());
     // process incoming events
