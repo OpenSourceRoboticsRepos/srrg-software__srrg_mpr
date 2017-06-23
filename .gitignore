@@ -6,3 +6,6 @@
 /notebooks/.ipynb_checkpoints/
 
 /lib/
+
+*~
+*.o
