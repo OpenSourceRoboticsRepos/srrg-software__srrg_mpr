@@ -1,29 +1,20 @@
-#include <Eigen/Core>
-
-#include <opencv/cv.h>
-#include <opencv/highgui.h>
-
-#include <srrg_nicp/base_aligner.h>
-#include <srrg_nicp_tracker/base_triggers.h>
-#include <srrg_nicp_tracker/multi_tracker.h>
-#include <srrg_nicp_tracker_viewers/tracker_viewer.h>
-#include <srrg_system_utils/system_utils.h>
-#include <srrg_messages/message_reader.h>
-#include <srrg_messages/message_timestamp_synchronizer.h>
-#include <srrg_messages/message_writer.h>
-#include <srrg_messages/pinhole_image_message.h>
-#include <srrg_messages/spherical_image_message.h>
-#include <srrg_messages/static_transform_tree.h>
-
-#include <srrg_types/pinhole_camera_info.h>
-#include <srrg_nicp/pinhole_projector.h>
-
-#include <iostream>
-#include <vector>
-
-#include "srrg_projective_icp/cloud_sparsifier.h"
+#include <yaml-cpp/yaml.h>
+#include "srrg_system_utils/system_utils.h"
+#include "srrg_projective_icp/pdp_aligner.h"
+#include "srrg_projective_icp/pdp_projector.h"
+#include "srrg_projective_icp/pdp_tracker.h"
+#include "srrg_types/camera_info_manager.h"
+#include "srrg_types/pinhole_camera_info.h"
+#include "srrg_types/cloud_3d.h"
+#include "srrg_image_utils/depth_utils.h"
+#include "srrg_messages/pinhole_image_message.h"
+#include "srrg_messages/message_timestamp_synchronizer.h"
+#include "srrg_messages/message_reader.h"
+#include "srrg_messages/message_writer.h"
 #include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/minimal_solver.h"
+#include "cv_display_utils.h"
+
 
 //uncomment for timing stats
 //#define __ANALE__
@@ -31,9 +22,6 @@
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
-using srrg_nicp::PinholeProjector;
-using srrg_core::PinholeCameraInfo;
-using Cloud=srrg_core::Cloud3D;
 
 void visualizeImages(const Float5Image& image) {
   std::vector<cv::Mat> splitted_img;
@@ -55,7 +43,7 @@ void visualizeImages(const Float5Image& image) {
 }
 
 const char* banner[] = {
-    "\n\nUsage:   "
+    "\n\nUsage CAZZZOOOO:   "
     "\n",
     "Example:   ", "Options:\n", "------------------------------------------\n",
     "-t <string>                 depth image topic name, as in the txtio file",
@@ -107,37 +95,30 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
-  /// Projector
-  ///
-  PinholeCameraInfo* camera_info = new PinholeCameraInfo();
-  PinholeProjector* projector = new PinholeProjector();
-
+    
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
 
   
-   pyramid_calculator.addLevelParameter(2, 8);
-   pyramid_calculator.addLevelParameter(4, 50);
+   pyramid_calculator.addLevelParameter(2, 3);
+   pyramid_calculator.addLevelParameter(4, 10);
    pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
 
-  /// Cloud Sparsifier
-  ///
-  CloudSparsifier cloud_sparsifier;
-  cloud_sparsifier.setLevelParametersVector(level_parameter_vector);
-
   /// Minimal Solver
   ///
+  float min_distance=0.3;
+  float max_distance=10;
   MinimalSolver solver;
-  solver.setMinMaxDepth(projector->minDistance(), projector->maxDistance());
+  solver.setMinMaxDepth(min_distance, max_distance);
   solver.setDamping(1);
   solver.setVerbosity(solver_verbosity);
 
-  bool pyramid_and_sparsifier_init = false;
+  bool pyramid_init = false;
 
   /// Stats
   double start_time = srrg_core::getTime();
@@ -158,130 +139,129 @@ int main(int argc, char** argv) {
   Eigen::Isometry3f odom;
   odom.setIdentity();
 
-  // The Cloud
-  Cloud cloud;
-
   
+  // The Cloud and pyramid
+  PyramidLevelVector previous_pyramid;
+  
+  int skip=1;
+  int count = 0;
   while (reader.good()) {
-    BaseMessage* msg = reader.readMessage();
+        BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
     BaseImageMessage* base_img = dynamic_cast<BaseImageMessage*>(msg);
-    if (!base_img) { continue; }
-
+    if (!base_img) {
+      delete msg;
+      continue;
+    }
     synchronizers[0].putMessage(base_img);
     if (! synchronizers[0].messagesReady()) {
       continue;
     }
     cerr << "messages ready" << endl; 
+    count++;
+    if (count<skip){
+      synchronizers[0].reset();
+      continue;
+    }
+    cerr << "processing" << endl;
+    count =0;
+    PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
+    depth_msg =
+      dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
+    rgb_msg =
+      dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
+    
+    if (!depth_msg || ! rgb_msg) {
+      continue;
+    }
 
-    BaseImageMessage *base_depth_img = 0, *base_rgb_img = 0;
-    base_depth_img =
-      dynamic_cast<BaseImageMessage*>(synchronizers[0].messages()[0].get());
-    base_rgb_img =
-      dynamic_cast<BaseImageMessage*>(synchronizers[0].messages()[1].get());
-
-    if (!base_depth_img) { continue; }
     RGBImage rgb_image;
-    if (base_rgb_img) { rgb_image = base_rgb_img->image(); }
+    RawDepthImage depth_image;
+    rgb_msg->image().copyTo(rgb_image);
+    depth_msg->image().copyTo(depth_image);
+    const Eigen::Matrix3f K = depth_msg->cameraMatrix();
 
-    PinholeImageMessage* pinhole_depth_img =
-        dynamic_cast<PinholeImageMessage*>(base_depth_img);
+    if (!pyramid_init) {
+      // set camera matrix, rows, cols
+      const int rows = rgb_image.rows;
+      const int cols = rgb_image.cols;
+      cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
+      pyramid_calculator.setRowsCols(rows, cols);
+      pyramid_calculator.setCameraMatrix(K);
+      cerr << "pyramid initialized" << endl;
+      pyramid_init = true;
+    }
+    
+    // compute a test on PyramidCalculator
+    pyramid_calculator.setImages(depth_image, rgb_image);
+    pyramid_calculator.compute();
 
-    if (pinhole_depth_img) {
-      if (!pyramid_and_sparsifier_init) {
-        // set camera matrix, rows, cols
-        const Eigen::Matrix3f& K = pinhole_depth_img->cameraMatrix();
-        const int rows = rgb_image.rows;
-        const int cols = rgb_image.cols;
-        // setup pyramid_calculator
-        pyramid_calculator.setCameraMatrix(K);
-        pyramid_calculator.setRowsCols(rows, cols);
-        // setup cloud_sparsifier
-        cloud_sparsifier.setCameraMatrix(K);
-        cloud_sparsifier.setRowsCols(rows, cols);
-        // setup projector
-        camera_info->setCameraMatrix(K);
-        projector->setCameraInfo(camera_info);
+    if (!previous_pyramid.size()){
+      previous_pyramid=pyramid_calculator.pyramidLevels();
+      cerr << "first frame created" << endl;
+      continue;
+    }
 
-        pyramid_and_sparsifier_init = true;
-      }
-
-      // compute a test on PyramidCalculator
-      RawDepthImage depth_image = pinhole_depth_img->image();
-      pyramid_calculator.setImages(depth_image, rgb_image);
-      pyramid_calculator.compute();
       
-      //replicate the gray image computed with cvtColor in
-      // every channel of the RGBImage
-      // bad programming, but effective
-      cv::Mat gray_image;
-      cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
-      std::vector<cv::Mat> gray_array(3);
-      gray_array[0] = gray_array[1] = gray_array[2] = gray_image;
-      RGBImage gray_image_fuck; 
-      cv::merge(gray_array, gray_image_fuck);
+    const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
-      if(cloud.size() == 0){ // i.e. first image	
-      	projector->unproject(cloud, depth_image, gray_image_fuck);
-      	continue;
-      }
+    solver.resetT();
 
-      cloud_sparsifier.setCloud(cloud);
-      cloud_sparsifier.compute();
-      // get data
-      const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
-      const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
-
-      if (pyramid_levels.size() != clouds_ptr_vector.size())
-        throw std::runtime_error(
-            "size mismatch between Float5ImageVectors AND/OR CloudsVector");
-
-      // reset the Solver transform to identity() (since here we are testing 1
-      // vs 1 data)
-      solver.resetT();
-
-      int idx = pyramid_levels.size() - 1;
 #ifdef __ANALE__
-      double il_cazzo_solver_start_anale = getTime();
+    double il_cazzo_solver_start_anale = getTime();
 #endif // __ANALE__
-      // //from lower resolution to higher
-      for (; idx >= 0; --idx) {
-	const PyramidLevel& pyr=pyramid_levels[idx];
-	solver.setCameraMatrix(pyr.camera_matrix);
-        solver.setFullImage(pyr.full);
-        solver.setDerivativeRows(pyr.full_derivative_r);
-        solver.setDerivativeCols(pyr.full_derivative_c);
-	solver.setMask(pyr.mask);
-        solver.setCloud(*clouds_ptr_vector[idx]);
-        for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
-          solver.compute();
-        }
+    cerr << "previous pyramid levels: " << previous_pyramid.size() <<  endl;
+    cerr << "param levels: " << level_parameter_vector.size() <<  endl;
+    // //from lower resolution to higher
+    std::ostringstream line_stream;
+    for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
+      int num_iterations=level_parameter_vector[idx].iterations;
+
+      line_stream << "Level: " << " { num: " << idx << ", "
+	          << "iter: " << num_iterations << ", "
+		  << "points: " << previous_pyramid[idx].cloud.size() << ", ";
+      const PyramidLevel& pyr=pyramid_levels[idx];
+      solver.setCameraMatrix(pyr.camera_matrix);
+      solver.setFullImage(pyr.full);
+      solver.setDerivativeRows(pyr.full_derivative_r);
+      solver.setDerivativeCols(pyr.full_derivative_c);
+      solver.setMask(pyr.mask);
+      solver.setCloud(previous_pyramid[idx].cloud);
+      for (size_t i = 0; i < num_iterations; ++i) {
+	solver.compute();
+	if (i==0 || i == num_iterations-1) {
+	  line_stream << "chi: " << solver.totalError() << ", ";
+	  line_stream << "inl: " << solver.numInliers();
+	}
       }
+      line_stream << "}, \n";
+    }
+    
+    cerr << line_stream.str() << endl;
 
 #ifdef  __ANALE__
-      double il_cazzo_solver_total_anale =
-          getTime() - il_cazzo_solver_start_anale;
-      std::cerr << "il_cazzo_solver_total_anale: "
-                << il_cazzo_solver_total_anale << " anale" << endl;
+    double il_cazzo_solver_total_anale =
+      getTime() - il_cazzo_solver_start_anale;
+    std::cerr << "il_cazzo_solver_total_anale: "
+	      << il_cazzo_solver_total_anale << " anale" << endl;
 #endif // __ANALE__
       
-      const Eigen::Isometry3f& T = solver.T();
-      odom = odom * T.inverse();
-      std::cerr << t2v(odom).transpose() << std::endl;
-
-      projector->unproject(cloud, depth_image, rgb_image);
+    const Eigen::Isometry3f& T = solver.T();
+    odom = odom * T.inverse();
+    std::cerr << srrg_projective_icp::t2v(odom).transpose() << std::endl;
       
-      ++number_of_frames_current_window;
-    }
+    ++number_of_frames_current_window;
 
     if (writing) {
-      base_rgb_img->setOdometry(odom);
-      pinhole_depth_img->setOdometry(odom);
-      writer.writeMessage(*base_rgb_img);
-      writer.writeMessage(*pinhole_depth_img);
+      rgb_msg->setOdometry(odom);
+      depth_msg->setOdometry(odom);
+      writer.writeMessage(*rgb_msg);
+      writer.writeMessage(*depth_msg);
     }
     synchronizers[0].reset();
-      
+
+    previous_pyramid=pyramid_levels;
+
 
     // show timing stats
     const double total_duration_seconds_current =

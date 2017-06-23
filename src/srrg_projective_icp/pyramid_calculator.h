@@ -1,11 +1,8 @@
 #pragma once
 #include <iostream>
-#include <srrg_nicp/base_projector.h>
-#include <srrg_nicp/projective_aligner.h>
 #include <srrg_system_utils/system_utils.h>
 #include <srrg_types/cloud_3d.h>
 #include <vector>
-//#include "normal_computer.h"
 
 namespace srrg_projective_icp {
 
@@ -24,6 +21,8 @@ namespace srrg_projective_icp {
   using srrg_core::FloatImage;
   using srrg_core::IntImage;
   using srrg_core::UnsignedCharImage;
+  using srrg_core::Cloud3D;
+  
   typedef std::vector<LevelParameters> LevelParametersVector;
 
   void foldFloat5Image(Float5Image& dest,
@@ -61,6 +60,7 @@ namespace srrg_projective_icp {
     Float5Image full;
     Float5Image full_derivative_r;
     Float5Image full_derivative_c;
+    Cloud3D cloud;
   };
 
   typedef std::vector<PyramidLevel, Eigen::aligned_allocator<PyramidLevel> > PyramidLevelVector;
@@ -121,7 +121,7 @@ namespace srrg_projective_icp {
 
     inline int normalCrossRegionSize() const {return _normal_cross_region_size;}
     inline int normalBlurRegionSize() const {return _normal_blur_region_size;}
-    
+
   private:
     PyramidLevelVector _pyramid_levels;
     Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix

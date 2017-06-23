@@ -233,13 +233,10 @@ namespace srrg_projective_icp {
 
 
     // iterate over _level_parameter_vector
-    LevelParametersVector::iterator lp_it = _level_parameter_vector.begin();
-    PyramidLevelVector::iterator pyr_it = _pyramid_levels.begin();
-
-  
     // double start_time = srrg_core::getTime();
-    for (; lp_it != _level_parameter_vector.end(); ++lp_it, ++pyr_it) {
-      PyramidLevel& pyr=*pyr_it;
+    size_t num_levels=_pyramid_levels.size();
+    for (size_t level_num=0; level_num<num_levels; ++level_num) {
+      PyramidLevel& pyr=_pyramid_levels[level_num];
       const Eigen::Matrix3f& K = pyr.camera_matrix;
       const float& fx = K(0, 0);
       const float& fy = K(1, 1);
@@ -250,8 +247,9 @@ namespace srrg_projective_icp {
       Float5Image& current_full_image_derivative_r = pyr.full_derivative_r;
       Float5Image& current_full_image_derivative_c = pyr.full_derivative_c;
       UnsignedCharImage& current_mask_image = pyr.mask;
-      
-      if (lp_it->scale != 1) {
+      Cloud3D& current_cloud=pyr.cloud;
+      const int scale=_level_parameter_vector[level_num].scale;
+      if (scale != 1) {
 	cv::Size level_size=current_gray.size();
 	cv::resize(_gray_image, current_gray, level_size);
 	cv::resize(_depth_image, current_depth, level_size);
@@ -259,7 +257,7 @@ namespace srrg_projective_icp {
 	Float3Image scaled_normals;
 	cv::resize(computed_normals, scaled_normals, level_size);
 	normalBlur(current_normals, scaled_normals,
-		   _normal_cross_region_size/lp_it->scale+1);
+		   _normal_cross_region_size/scale+1);
 	foldFloat5Image(current_full_image, current_gray, current_depth, current_normals);
       } else {
 	current_depth=_depth_image;
@@ -275,8 +273,11 @@ namespace srrg_projective_icp {
 
       cv::Sobel(current_full_image, current_full_image_derivative_c, CV_32F, 0, 1,
 		3, 1, 0, cv::BORDER_DEFAULT);
-  
 
+      makeCloud(current_cloud,
+		current_full_image,
+		_direction_vectors_pyramid[level_num],
+		current_mask_image);
       
       if (_debug) {
 	std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;

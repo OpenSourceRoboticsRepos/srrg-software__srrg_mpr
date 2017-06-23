@@ -1,5 +1,4 @@
 #pragma once
-#include "cloud_sparsifier.h"
 #include "pyramid_calculator.h"
 #include <iostream>
 

@@ -7,12 +7,6 @@ using namespace std;  // evaffangulo
 //#define _GO_PARALLEL_
 namespace srrg_projective_icp {
 
-  // uncomment this  to enable the nan check
-  // #define __NAN_CHECK__
-
-  // uncomment to populate and visualize error_image
-  //#define __B_TEST__
-
   MinimalSolver::MinimalSolver() {
     _T = Eigen::Isometry3f::Identity();
     _camera_matrix = Eigen::Matrix3f::Identity();
@@ -267,7 +261,9 @@ namespace srrg_projective_icp {
 	lambda = sqrt(_max_chi_threshold / chi);
       } else {
 	num_inliers++;
-	_error_image.at<float>(irow, icol) = chi;
+	if (_generate_error_image) {
+	  _error_image.at<float>(irow, icol) = chi;
+	}
       }
       total_error += chi;
       H.noalias() += J.transpose() * omega * J * lambda;
@@ -276,12 +272,11 @@ namespace srrg_projective_icp {
     if (_verbose) {
       std::cerr << "chi2:\t" << total_error << "\t num_inliers: " << num_inliers
 		<< "\t_cloud_size: " << _cloud.size() << std::endl;
+      cerr << "stats: ";
+      for (int i=0; i<7; ++i)
+	cerr << _stats[i] << "\t";
     }
 
-    cerr << "stats: ";
-    for (int i=0; i<7; ++i)
-      cerr << _stats[i] << "\t";
-    cerr << "inliers: " << _num_inliers << endl;
   }
 
   void MinimalSolver::linearize() {
