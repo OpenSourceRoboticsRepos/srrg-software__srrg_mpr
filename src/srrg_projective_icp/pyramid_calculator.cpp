@@ -110,6 +110,9 @@ namespace srrg_projective_icp {
   PyramidCalculator::PyramidCalculator() {
     _normal_cross_region_size=3;
     _normal_blur_region_size=3;
+    _min_depth=0.3f;
+    _max_depth=10.f;
+    _max_normal_endpoint_distance=0.3;
   }
 
   /*
@@ -123,6 +126,8 @@ namespace srrg_projective_icp {
   void PyramidCalculator::assertImageSizes(const srrg_core::RawDepthImage& depth_image,
 					   const srrg_core::RGBImage& rgb_image) {
     if (depth_image.size()!=cv::Size(_cols, _rows)) {
+      cerr << depth_image.rows << "x" << depth_image.cols << endl;
+      cerr << _rows << "x" << _cols << endl;
       throw std::runtime_error("depth image size mismatch");
     }
     if (rgb_image.size()!=cv::Size(_cols, _rows)) {
@@ -215,14 +220,18 @@ namespace srrg_projective_icp {
     // compute Points_Image, i.e. Float3Image containing for each pixel
     // a 3d vector with the 3d point coordinates
     Float3Image points_image;
-    computePointsImage(points_image, _direction_vectors_image, _depth_image, 0.6,
-		       10);
+    computePointsImage(points_image,
+		       _direction_vectors_image,
+		       _depth_image,
+		       _min_depth,
+		       _max_depth);
     
     Float3Image normal_image, computed_normals;
     
     computeSimpleNormals(normal_image, points_image,
 			 _normal_cross_region_size,
-			 _normal_cross_region_size, 0.3);
+			 _normal_cross_region_size, _max_normal_endpoint_distance);
+    
     normalBlur(computed_normals, normal_image,
 	       _normal_blur_region_size);
 

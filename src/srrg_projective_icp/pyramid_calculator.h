@@ -121,7 +121,14 @@ namespace srrg_projective_icp {
 
     inline int normalCrossRegionSize() const {return _normal_cross_region_size;}
     inline int normalBlurRegionSize() const {return _normal_blur_region_size;}
+    inline void setMinMaxDepth(float min_depth, float max_depth) {
+      _min_depth=min_depth;
+      _max_depth=max_depth;
+    }
 
+    inline void setMaxNormalEndpointDistance(float med) { _max_normal_endpoint_distance=med; }
+    inline float maxNormalEndpointDistance() const { _max_normal_endpoint_distance; }
+    
   private:
     PyramidLevelVector _pyramid_levels;
     Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix
@@ -140,5 +147,7 @@ namespace srrg_projective_icp {
     bool _debug = false;
     int _normal_cross_region_size;
     int _normal_blur_region_size;
+    float _min_depth, _max_depth;
+    float _max_normal_endpoint_distance;
   };
 }

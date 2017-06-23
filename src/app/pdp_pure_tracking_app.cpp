@@ -12,7 +12,7 @@
 
 
 //uncomment for timing stats
-//#define __ANALE__
+#define __ANALE__
 
 using namespace std;
 using namespace srrg_core;
@@ -38,7 +38,7 @@ void visualizeImages(const Float5Image& image) {
 }
 
 const char* banner[] = {
-    "\n\nUsage CAZZZOOOO:   "
+    "\n\nUsage:   "
     "\n",
     "Example:   ", "Options:\n", "------------------------------------------\n",
     "-t <string>                 depth image topic name, as in the txtio file",
@@ -90,29 +90,31 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
+  float min_depth=0.3;
+  float max_depth=10;
     
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
-
+  pyramid_calculator.setMinMaxDepth(min_depth, max_depth);
+ 
   
-   pyramid_calculator.addLevelParameter(2, 3);
-   pyramid_calculator.addLevelParameter(4, 10);
-   pyramid_calculator.addLevelParameter(8, 50);
+  //pyramid_calculator.addLevelParameter(2, 3);
+  pyramid_calculator.addLevelParameter(4, 10);
+  pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
 
   /// Minimal Solver
   ///
-  float min_distance=0.3;
-  float max_distance=10;
   MinimalSolver solver;
-  solver.setMinMaxDepth(min_distance, max_distance);
+  solver.setMinMaxDepth(min_depth, max_depth);
   solver.setDamping(1);
   solver.setVerbosity(solver_verbosity);
-
+  solver.setOmegas(1.f, 1.f, 1.f);
+  
   bool pyramid_init = false;
 
   /// Stats
@@ -152,13 +154,11 @@ int main(int argc, char** argv) {
     if (! synchronizers[0].messagesReady()) {
       continue;
     }
-    cerr << "messages ready" << endl; 
     count++;
     if (count<skip){
       synchronizers[0].reset();
       continue;
     }
-    cerr << "processing" << endl;
     count =0;
     PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
     depth_msg =
@@ -187,6 +187,9 @@ int main(int argc, char** argv) {
       pyramid_init = true;
     }
     
+#ifdef __ANALE__
+    double bocchini_con_ingoio_pyramid_start_anale = getTime();
+#endif // __ANALE__
     // compute a test on PyramidCalculator
     pyramid_calculator.setImages(depth_image, rgb_image);
     pyramid_calculator.compute();
@@ -196,6 +199,12 @@ int main(int argc, char** argv) {
       cerr << "first frame created" << endl;
       continue;
     }
+#ifdef  __ANALE__
+    double bocchini_con_ingoio_pyramid_total_anale =
+      getTime() - bocchini_con_ingoio_pyramid_start_anale;
+    std::cerr << "bocchini_con_ingoio_pyramid_total_anale: "
+	      << bocchini_con_ingoio_pyramid_total_anale << " anale" << endl;
+#endif // __ANALE__
 
       
     const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
@@ -205,8 +214,6 @@ int main(int argc, char** argv) {
 #ifdef __ANALE__
     double il_cazzo_solver_start_anale = getTime();
 #endif // __ANALE__
-    cerr << "previous pyramid levels: " << previous_pyramid.size() <<  endl;
-    cerr << "param levels: " << level_parameter_vector.size() <<  endl;
     // //from lower resolution to higher
     std::ostringstream line_stream;
     for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
