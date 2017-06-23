@@ -122,36 +122,35 @@ class SolverComparison {
   }
 
   void Reset() {
+    _rows = _depth_image.rows;
+    _cols = _depth_image.cols;
     _pyramid_calculator = spi::PyramidCalculator();
     _pyramid_calculator.setCameraMatrix(_K);
     _pyramid_calculator.setDebug(false);
     _pyramid_calculator.addLevelParameter(_params.scale(),
                                           _params.iterations());
-    _pyramid_calculator.setRowsCols(_depth_image.rows, _depth_image.cols);
-    _pyramid_calculator.setImages(_depth_image, _rgb_image);
+    _pyramid_calculator.setRowsCols(_rows, _cols);
+    _pyramid_calculator.setImages(_prev_depth_image, _prev_rgb_image);
     _pyramid_calculator.compute();
-
-    _cloud_sparsifier.setLevelParametersVector(
-        _pyramid_calculator.levelParametersVector());
-    _cloud_sparsifier.setCameraMatrix(_K);
-    _cloud_sparsifier.setRowsCols(_depth_image.rows, _depth_image.cols);
 
     _camera_info_ptr->setCameraMatrix(_K);
     _projector_ptr->setCameraInfo(_camera_info_ptr.get());
 
     // visualize the new image and its derivatives
-    std::string input_tag = "INPUT";
+    std::string input_tag = "INPUT_PREV";
     _visualizer.VisualizeImages(
         _pyramid_calculator.fullImageVector().front(),
         _pyramid_calculator.fullImageDerivativeRowVector().front(),
         _pyramid_calculator.fullImageDerivativeColVector().front(), input_tag);
     _visualizer.MoveWindowIfNeeded(input_tag, 0, 100);
 
-    // prepare cloud
-    // TODO(igor): get rid of this temp variable
     sc::RGBImage gray_image_fuck = grayFromRgb(_rgb_image);
     _projector_ptr->unproject(_cloud, _depth_image, gray_image_fuck);
     _cloud.transformInPlace(_params.guess_T());
+    _cloud_sparsifier.setLevelParametersVector(
+        _pyramid_calculator.levelParametersVector());
+    _cloud_sparsifier.setCameraMatrix(_K);
+    _cloud_sparsifier.setRowsCols(_rows, _cols);
     _cloud_sparsifier.setCloud(_cloud);
     _cloud_sparsifier.compute();
 
@@ -172,10 +171,19 @@ class SolverComparison {
   }
 
   void SetCurrentImageMsgPair(const ImageMsgPair& image_msg_pair) {
+    // save previous images
+    _prev_depth_image = _depth_image;
+    _prev_rgb_image = _rgb_image;
+    _prev_cloud = _cloud;
+    // now set current
     _depth_image = image_msg_pair.depth_msg()->image();
     _rgb_image = image_msg_pair.rgb_msg()->image();
     _K = image_msg_pair.depth_msg()->cameraMatrix();
     // we have changed the images. Reset everything.
+    if (_prev_depth_image.rows < 1) {
+      fprintf(stderr, "load another image to init previous one\n");
+      return;
+    }
     Reset();
   }
 
@@ -250,10 +258,16 @@ class SolverComparison {
   Eigen::Matrix3f _K;
 
   sc::Cloud3D _cloud;
+  sc::Cloud3D _prev_cloud;
   sc::RGBImage _rgb_image;
   sc::RawDepthImage _depth_image;
+  sc::RGBImage _prev_rgb_image;
+  sc::RawDepthImage _prev_depth_image;
 
   Visualizer _visualizer;
 
   Parameters _params;
+
+  int _rows = 0;
+  int _cols = 0;
 };

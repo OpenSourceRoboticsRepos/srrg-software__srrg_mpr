@@ -29,6 +29,7 @@ class MainLoop {
     }
     // set first image pair
     _solver_comparer->SetCurrentImageMsgPair(_loader->GetNextImagePair());
+    _solver_comparer->SetCurrentImageMsgPair(_loader->GetNextImagePair());
     // process incoming events
     while (true) {
       char pressed_key = cv::waitKey();
