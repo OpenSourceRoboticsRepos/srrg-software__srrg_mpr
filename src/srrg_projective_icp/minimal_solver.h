@@ -13,6 +13,24 @@ using srrg_core::Matrix6f;
 using srrg_core::Vector6f;
 using srrg_core::Vec5f;
 
+  /*
+    TODO: @ ladies
+    here i ignore the occlusions. We would need a proper Z buffer
+    Me is thiking on how to put it in.
+    
+    We can't avoid double iteration on points
+    unless we implement a subtraction policy from H, that would require
+    bookkeeoing what we added. Complex.
+
+    Solution: 
+    two passes, and cache the computed quantities (T*p, R*n, predicted_image_point) 
+    1st pass: point decimation
+    2nd pass: J calculation on surviving points, with less 
+    branch prediction hurting  checks
+
+    .G
+   */
+
 class MinimalSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   using Cloud=srrg_core::Cloud3D;
