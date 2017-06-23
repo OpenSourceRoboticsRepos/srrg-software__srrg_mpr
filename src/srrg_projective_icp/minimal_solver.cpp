@@ -1,12 +1,13 @@
 #include "minimal_solver.h"
-#include "pdp_defs.h"
+#include "srrg_types/defs.h"
 #include <omp.h>
 
 using namespace std;  // evaffangulo
 
 //#define _GO_PARALLEL_
 namespace srrg_projective_icp {
-
+  using namespace srrg_core;
+  
   MinimalSolver::MinimalSolver() {
     _T = Eigen::Isometry3f::Identity();
     _camera_matrix = Eigen::Matrix3f::Identity();
@@ -157,7 +158,7 @@ namespace srrg_projective_icp {
 
     // compute the rotational part of the pose jacobian, the translation is the
     // identity
-    const Eigen::Matrix3f J_pose_R = skew(-robot_point);
+    const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -robot_point);
 
     // extract values from hom for readability
     const float iz2 = iz * iz;
@@ -201,7 +202,7 @@ namespace srrg_projective_icp {
     jacobian(1, 2) += 1;
 
     // J_normal/dPert -= -skew(predicted normal)
-    jacobian.block<3, 3>(2, 3) += skew(-predicted_normal);
+    jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -predicted_normal);
 
     return status;
     

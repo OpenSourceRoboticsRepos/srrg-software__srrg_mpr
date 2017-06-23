@@ -1,10 +1,5 @@
 #include <yaml-cpp/yaml.h>
 #include "srrg_system_utils/system_utils.h"
-#include "srrg_projective_icp/pdp_aligner.h"
-#include "srrg_projective_icp/pdp_projector.h"
-#include "srrg_projective_icp/pdp_tracker.h"
-#include "srrg_types/camera_info_manager.h"
-#include "srrg_types/pinhole_camera_info.h"
 #include "srrg_types/cloud_3d.h"
 #include "srrg_image_utils/depth_utils.h"
 #include "srrg_messages/pinhole_image_message.h"
@@ -248,7 +243,7 @@ int main(int argc, char** argv) {
       
     const Eigen::Isometry3f& T = solver.T();
     odom = odom * T.inverse();
-    std::cerr << srrg_projective_icp::t2v(odom).transpose() << std::endl;
+    std::cerr << srrg_core::t2v(odom).transpose() << std::endl;
       
     ++number_of_frames_current_window;
 
