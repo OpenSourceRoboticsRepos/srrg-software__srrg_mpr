@@ -19,9 +19,13 @@ class MinimalSolver {
   using Cloud=srrg_core::Cloud3D;
   
  public:
+  enum MeasurementStatus {Good=0x00, Outside=0x01, DepthOutOfRange=0x02, Masked=0x03, DepthError=0x4, DepthDerivative=0x5, NormalDerivative=0x6};
+
   MinimalSolver();
   ~MinimalSolver() {}
-
+  inline int rows() const { return _rows; }
+  inline int cols() const { return _cols; }
+  
   // set
   inline void setFullImage(const Float5Image& full_image) {
     _full_image = full_image;
@@ -34,10 +38,8 @@ class MinimalSolver {
   inline void setDerivativeCols(const Float5Image& derivative_cols) {
     _derivative_cols = derivative_cols;
   }
-  inline void setMaskImages(const UnsignedCharImage& mask_image,
-                            const IntImage& mask_integral_image) {
+  inline void setMask(const UnsignedCharImage& mask_image) {
     _mask_image = mask_image;
-    _mask_integral_image = mask_integral_image;
     _mask_images_set = true;
   }
   inline void setCloud(const Cloud& cloud) { _cloud = cloud; }
@@ -71,13 +73,18 @@ class MinimalSolver {
   inline void resetT() { _T = Eigen::Isometry3f::Identity(); }
   void compute();
 
- protected:
-  void linearize();
-  void linearize(Matrix6f& H, Vector6f& b, size_t min_index, size_t max_index);
+  inline float totalError() const  {return _total_error;}
+  inline float numInliers() const {return _num_inliers;}
 
-  bool frocioPoint(const int row, const int col, const int range = 3);
+  const int* stats() const {return _stats;}
+ protected:
   
-  bool errorAndJacobian(int& irow,
+  void linearize();
+  void linearize(Matrix6f& H, Vector6f& b,
+		 float& total_error, int& num_inliers,
+		 size_t min_index, size_t max_index);
+  
+  MeasurementStatus errorAndJacobian(int& irow,
                         int& icol,
                         Vector5f& error,
                         Matrix5_6f& jacobian,
@@ -96,9 +103,10 @@ class MinimalSolver {
   float _max_depth;
   float _min_depth;
   float _damping;
-
+  float _total_error;
+  int _num_inliers;
+  
   UnsignedCharImage _mask_image;
-  IntImage _mask_integral_image;
   Float5Image _full_image;
   Float5Image _derivative_rows;
   Float5Image _derivative_cols;
@@ -107,8 +115,10 @@ class MinimalSolver {
   float _omega_intensity;
   float _omega_depth;
   float _omega_normal;
-
-  
+  float _depth_error_threshold;
+  float _depth_derivative_threshold;
+  float _normal_derivative_threshold;
+  float _max_chi_threshold;
   //debug vars
   bool _verbose;
   bool _generate_error_image;
@@ -116,6 +126,6 @@ class MinimalSolver {
 
   FloatImage _error_image;
   Float5Image _channel_error_image;
-  
+  int _stats[7];
 };
 }

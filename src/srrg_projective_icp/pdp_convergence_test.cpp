@@ -5,6 +5,7 @@
 #include "srrg_projective_icp/pdp_tracker.h"
 #include "srrg_types/camera_info_manager.h"
 #include "srrg_types/pinhole_camera_info.h"
+#include "srrg_types/cloud_3d.h"
 #include "srrg_image_utils/depth_utils.h"
 #include <tr1/memory>
 

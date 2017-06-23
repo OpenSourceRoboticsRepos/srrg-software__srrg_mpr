@@ -361,14 +361,6 @@ int main(int argc, char** argv) {
     pyramid_calculator.setImages(depth_image, rgb_image);
     pyramid_calculator.compute();
 
-    // get data
-    const Float5ImageVector& full_image_vector =
-        pyramid_calculator.fullImageVector();
-    const Float5ImageVector& full_image_derivative_row_vector =
-        pyramid_calculator.fullImageDerivativeRowVector();
-    const Float5ImageVector& full_image_derivative_col_vector =
-        pyramid_calculator.fullImageDerivativeColVector();
-    const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
 
     RGBImage gray_image_fuck = grayFromRgb(rgb_image);
 
@@ -377,14 +369,13 @@ int main(int argc, char** argv) {
 
     cloud_sparsifier.setCloud(cloud);
     cloud_sparsifier.compute();
-    // get data
-    const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
 
-    if (full_image_vector.size() != full_image_derivative_col_vector.size() ||
-        full_image_vector.size() != full_image_derivative_row_vector.size() ||
-        full_image_vector.size() != clouds_ptr_vector.size())
+    const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
+    const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
+
+    if (pyramid_levels.size() != clouds_ptr_vector.size())
       throw std::runtime_error(
-          "size mismatch between Float5ImageVectors AND/OR CloudsVector");
+			       "size mismatch between Float5ImageVectors AND/OR CloudsVector");
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)

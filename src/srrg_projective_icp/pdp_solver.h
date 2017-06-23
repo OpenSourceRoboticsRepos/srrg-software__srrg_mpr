@@ -79,17 +79,9 @@ class PDPSolver : public srrg_nicp::BaseSolver {
 				      const Eigen::Vector2f& image_point) const;
 
 
-  bool fetchFatMeasurementAndDerivatives(Vector7f& measurement,
-					 Matrix7_2f& J_img,
-					 const Eigen::Vector2f& image_point) const;
-
   bool errorAndJacobian(Vector5f& error,
 			Matrix5_6f& jacobian,
 			const srrg_core::RichPoint3D& full_point);
-
-  bool fatErrorAndJacobian(Vector7f& error,
-			   Matrix7_6f& jacobian,
-			   const srrg_core::RichPoint3D& full_point);
 
   
   double _time_fetch;
@@ -101,30 +93,7 @@ protected:
   using EigenNormalMat =
       Eigen::Matrix<Eigen::Vector3f, Eigen::Dynamic, Eigen::Dynamic>;
 
-    
-  void updateFatProjectionAndDerivatives();
-  
-  void updateProjections(Target which_cloud);
-
-  bool errorAndJacobian(Vector5f &error, Matrix5_6f &jacobian, int u, int v);
-
   void linearize();
-
-  void rectum();
-
-  void fatRectum();
-  
-  void computeStaticSobels();
-
-  void computeCvImages(Target target,
-                       const IntImage &indices,
-                       const Cloud &cloud);
-
-  void showProjectionDifference() const;
-
-  void showImages(Target target) const;
-
-  EigenNormalMat CvToEigen(const Float3Image &input) const;
 
   const PDPProjector* _projector_ptr;
 
@@ -194,20 +163,6 @@ protected:
 
     if (image_point.y()<0)
       return false;
-
-    /* this makes a rude pixel fetch */
-    /*
-    int c=cvRound(image_point.x());
-    int r=cvRound(image_point.y());
-    if (c >= img.cols )
-      return false;
-    if (r>=img.rows )
-      return false;
-    
-    value = img.at< T >(r,c);
-    return true;
-
-    */
     
     int x0 = image_point.x();
     int x1 = x0+1;
@@ -223,16 +178,11 @@ protected:
     float dx = image_point.x() - (float)x0;
     float dy = image_point.y() - (float)y0;
     
-
-    if (_mask.at<unsigned char>(x0,y0))
+    const unsigned char* mask_y0=_mask.ptr<const unsigned char>(y0)+x0;
+    const unsigned char* mask_y1=_mask.ptr<const unsigned char>(y0)+x0;
+    if (*mask_y0 || *(mask_y0+1) || *mask_y1 || *(mask_y1+1))
       return false;
-    if (_mask.at<unsigned char>(x0,y1))
-      return false;
-    if (_mask.at<unsigned char>(x1,y0))
-      return false;
-    if (_mask.at<unsigned char>(x1,y1))
-      return false;
-
+ 
     const T& v00=img.at< T > (y0,x0);
     const T& v01=img.at< T > (y0,x1);
     const T& v10=img.at< T > (y1,x0);

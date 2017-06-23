@@ -99,19 +99,12 @@ int main(int argc, char** argv) {
   }
 
   std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
-  if (rgb_topics.size() > 0) {
-    for (size_t i = 0; i < depth_topics.size(); i++) {
-      std::vector<string> depth_plus_rgb_topic;
-      depth_plus_rgb_topic.push_back(depth_topics[i]);
-      depth_plus_rgb_topic.push_back(rgb_topics[i]);
-      synchronizers[i].setTopics(depth_plus_rgb_topic);
-    }
-  } else {
-    for (size_t i = 0; i < depth_topics.size(); i++) {
-      std::vector<string> depth_topic;
-      depth_topic.push_back(depth_topics[i]);
-      synchronizers[i].setTopics(depth_topic);
-    }
+  for (size_t i = 0; i < depth_topics.size(); i++) {
+    std::vector<string> depth_plus_rgb_topic;
+    depth_plus_rgb_topic.push_back(depth_topics[i]);
+    depth_plus_rgb_topic.push_back(rgb_topics[i]);
+    synchronizers[i].setTopics(depth_plus_rgb_topic);
+    synchronizers[i].setTimeInterval(0.03);
   }
 
   /// Projector
@@ -124,9 +117,10 @@ int main(int argc, char** argv) {
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
 
-  pyramid_calculator.addLevelParameter(2, 20);
-  pyramid_calculator.addLevelParameter(4, 50);
-  pyramid_calculator.addLevelParameter(8, 50);
+  
+   pyramid_calculator.addLevelParameter(2, 8);
+   pyramid_calculator.addLevelParameter(4, 50);
+   pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
@@ -174,19 +168,18 @@ int main(int argc, char** argv) {
     BaseImageMessage* base_img = dynamic_cast<BaseImageMessage*>(msg);
     if (!base_img) { continue; }
 
-    BaseImageMessage *base_depth_img = 0, *base_rgb_img = 0;
-    for (MessageTimestampSynchronizer& synchronizer : synchronizers) {
-      synchronizer.putMessage(base_img);
-      if (synchronizer.messagesReady()) {
-        base_depth_img =
-            dynamic_cast<BaseImageMessage*>(synchronizer.messages()[0].get());
-        if (synchronizer.messages().size() > 1) {
-          base_rgb_img =
-              dynamic_cast<BaseImageMessage*>(synchronizer.messages()[1].get());
-        }
-        break;
-      }
+    synchronizers[0].putMessage(base_img);
+    if (! synchronizers[0].messagesReady()) {
+      continue;
     }
+    cerr << "messages ready" << endl; 
+
+    BaseImageMessage *base_depth_img = 0, *base_rgb_img = 0;
+    base_depth_img =
+      dynamic_cast<BaseImageMessage*>(synchronizers[0].messages()[0].get());
+    base_rgb_img =
+      dynamic_cast<BaseImageMessage*>(synchronizers[0].messages()[1].get());
+
     if (!base_depth_img) { continue; }
     RGBImage rgb_image;
     if (base_rgb_img) { rgb_image = base_rgb_img->image(); }
@@ -217,15 +210,7 @@ int main(int argc, char** argv) {
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(depth_image, rgb_image);
       pyramid_calculator.compute();
-      // get data
-      const Float5ImageVector& full_image_vector =
-          pyramid_calculator.fullImageVector();
-      const Float5ImageVector& full_image_derivative_row_vector =
-          pyramid_calculator.fullImageDerivativeRowVector();
-      const Float5ImageVector& full_image_derivative_col_vector =
-          pyramid_calculator.fullImageDerivativeColVector();
-      const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
-
+      
       //replicate the gray image computed with cvtColor in
       // every channel of the RGBImage
       // bad programming, but effective
@@ -236,7 +221,6 @@ int main(int argc, char** argv) {
       RGBImage gray_image_fuck; 
       cv::merge(gray_array, gray_image_fuck);
 
-      
       if(cloud.size() == 0){ // i.e. first image	
       	projector->unproject(cloud, depth_image, gray_image_fuck);
       	continue;
@@ -246,10 +230,9 @@ int main(int argc, char** argv) {
       cloud_sparsifier.compute();
       // get data
       const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
+      const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
-      if (full_image_vector.size() != full_image_derivative_col_vector.size() ||
-          full_image_vector.size() != full_image_derivative_row_vector.size() ||
-          full_image_vector.size() != clouds_ptr_vector.size())
+      if (pyramid_levels.size() != clouds_ptr_vector.size())
         throw std::runtime_error(
             "size mismatch between Float5ImageVectors AND/OR CloudsVector");
 
@@ -257,16 +240,18 @@ int main(int argc, char** argv) {
       // vs 1 data)
       solver.resetT();
 
-      int idx = k_vec.size() - 1;
+      int idx = pyramid_levels.size() - 1;
 #ifdef __ANALE__
       double il_cazzo_solver_start_anale = getTime();
 #endif // __ANALE__
       // //from lower resolution to higher
       for (; idx >= 0; --idx) {
-	solver.setCameraMatrix(k_vec[idx]);
-        solver.setFullImage(full_image_vector[idx]);
-        solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
-        solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+	const PyramidLevel& pyr=pyramid_levels[idx];
+	solver.setCameraMatrix(pyr.camera_matrix);
+        solver.setFullImage(pyr.full);
+        solver.setDerivativeRows(pyr.full_derivative_r);
+        solver.setDerivativeCols(pyr.full_derivative_c);
+	solver.setMask(pyr.mask);
         solver.setCloud(*clouds_ptr_vector[idx]);
         for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
           solver.compute();
@@ -295,6 +280,8 @@ int main(int argc, char** argv) {
       writer.writeMessage(*base_rgb_img);
       writer.writeMessage(*pinhole_depth_img);
     }
+    synchronizers[0].reset();
+      
 
     // show timing stats
     const double total_duration_seconds_current =

@@ -10,7 +10,7 @@ namespace srrg_projective_icp {
 
   using srrg_nicp::ProjectiveAligner;
   using Cloud=srrg_core::Cloud3D;
-  using srrg_nicp::shrinkDepth;
+  using srrg_core::shrinkDepth;
 
   PDPAligner::PDPAligner(const PDPProjector::Ptr pdp_projector_ptr,
 			 bool show_solver_images)

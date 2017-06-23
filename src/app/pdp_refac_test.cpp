@@ -226,14 +226,6 @@ int main(int argc, char** argv) {
       RawDepthImage depth_image = pinhole_depth_img->image();
       pyramid_calculator.setImages(depth_image, rgb_image);
       pyramid_calculator.compute();
-      // get data
-      const Float5ImageVector& full_image_vector =
-          pyramid_calculator.fullImageVector();
-      const Float5ImageVector& full_image_derivative_row_vector =
-          pyramid_calculator.fullImageDerivativeRowVector();
-      const Float5ImageVector& full_image_derivative_col_vector =
-          pyramid_calculator.fullImageDerivativeColVector();
-      const CameraMatrixVector& k_vec = pyramid_calculator.cameraMatrixVector();
 
       cv::Mat gray_image;
       cv::cvtColor(rgb_image, gray_image, CV_RGB2GRAY);
@@ -261,19 +253,19 @@ int main(int argc, char** argv) {
       cloud_sparsifier.setCloud(cloud);
       cloud_sparsifier.compute();
       // get data
+      
       const CloudsVector& clouds_ptr_vector = cloud_sparsifier.cloudsVector();
+      const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
-      if (full_image_vector.size() != full_image_derivative_col_vector.size() ||
-          full_image_vector.size() != full_image_derivative_row_vector.size() ||
-          full_image_vector.size() != clouds_ptr_vector.size())
-        throw std::runtime_error(
-            "size mismatch between Float5ImageVectors AND/OR CloudsVector");
+      if (pyramid_levels.size() != clouds_ptr_vector.size())
+	throw std::runtime_error(
+				 "size mismatch between Float5ImageVectors AND/OR CloudsVector");
 
       // reset the Solver transform to identity() (since here we are testing 1
       // vs 1 data)
       solver.resetT();
 
-      int idx = k_vec.size() - 1;
+      int idx = pyramid_levels.size() - 1;
 #ifdef __ANALE__
       double il_cazzo_solver_start_anale = getTime();
 #endif // __ANALE__
@@ -289,11 +281,16 @@ int main(int argc, char** argv) {
 	cv::split()
 	
 #endif //__VISUALIZE_INPUT__
-	solver.setCameraMatrix(k_vec[idx]);
-        solver.setFullImage(full_image_vector[idx]);
-        solver.setDerivativeRows(full_image_derivative_row_vector[idx]);
-        solver.setDerivativeCols(full_image_derivative_col_vector[idx]);
+
+
+	const PyramidLevel& pyr=pyramid_levels[idx];
+	solver.setCameraMatrix(pyr.camera_matrix);
+        solver.setFullImage(pyr.full);
+        solver.setDerivativeRows(pyr.full_derivative_r);
+        solver.setDerivativeCols(pyr.full_derivative_c);
         solver.setCloud(*clouds_ptr_vector[idx]);
+	solver.setMaskImages(pyr.mask, pyr.mask_integral);
+
         for (size_t iteration = 0; iteration < level_parameter_vector[idx].iterations; ++iteration) {
 	  // cerr << "[" << iteration << "/" << level_parameter_vector[idx].iterations << "]" << endl;
           solver.compute();
