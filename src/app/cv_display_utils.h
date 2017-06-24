@@ -7,11 +7,18 @@
 #include <string>
 namespace srrg_projective_icp {
 
-  void assembleErrorImage(Float3Image& image3_dst, const Float5Image& error_image);
-  
-  void assemblePyramidImages(Float3Image& image3_dst,
-			     const Float5Image& image,
-			     const Float5Image& sobel_row_image,
-			     const Float5Image& sobel_col_image,
-			     const std::string& image_name = "INPUT");
+
+  void assembleFloat5Image(Float3Image& image3_dst,
+			   const Float5Image& error_image,
+			   const float intensity_offset=0.,
+			   const float intensity_scale=1.,
+			   const float depth_offset=0.,
+			   const float depth_scale=1.,
+			   const float normals_offset=0.5,
+			   const float normals_scale=0.5);
+
+    void stack3Images(Float3Image& dest,
+		    const Float3Image& src1,
+		    const Float3Image& src2,
+		    const Float3Image& src3);
 }
