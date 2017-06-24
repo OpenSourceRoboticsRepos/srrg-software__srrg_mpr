@@ -136,8 +136,6 @@ int main(int argc, char** argv) {
   Eigen::Isometry3f odom;
   odom.setIdentity();
 
-<<<<<<< HEAD
-
   // The Cloud and pyramid
   PyramidLevelVector previous_pyramid;
 
@@ -150,11 +148,6 @@ int main(int argc, char** argv) {
   double time_pyramid_cumulative = 0;
   double time_jacobian_cumulative = 0;
 #endif // __PROFILE__
-=======
-  // The Cloud
-  Cloud cloud;
-
->>>>>>> test_farm
 
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
