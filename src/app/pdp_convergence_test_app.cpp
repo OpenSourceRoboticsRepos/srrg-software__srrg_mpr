@@ -296,6 +296,7 @@ int main(int argc, char** argv) {
       int computed_iteration = 0;
       bool next_scale = false;
 
+      float prev_error = 0.0f;
 
       Float5Image channel_error_image, id_channel_error_image, dn_channel_error_image;
       // continue computing, depending on the pressed key
@@ -375,7 +376,11 @@ int main(int argc, char** argv) {
 	    std::cerr << "T:     " << guess_t.transpose() << std::endl;
 	    const Eigen::Isometry3f& T = guess_T * full_solver.T();
 	    std::cerr << "I+D+N: ";
-	    std::cerr << "error: " << full_solver.totalError() << endl;
+            std::cerr << "error: " << full_solver.totalError() << endl;
+	    std::cerr << "error diff: "
+              << fabs(full_solver.totalError() - prev_error) << endl;
+            std::cerr << "iteration: " << computed_iteration++ << std::endl;
+            prev_error = full_solver.totalError();
 	    printTransform(t2v(T), min_value);
 	    std::cerr << endl;
 
