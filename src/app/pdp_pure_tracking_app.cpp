@@ -44,6 +44,9 @@ const char* banner[] = {
     "-t <string>                 depth image topic name, as in the txtio file",
     "-rgbt <string>              rgb image topic name, as in the txtio file",
     "-o <string>                 output dump file with odometry computed by "
+    "-omega-intensity <float>    set omega for intensity channel (default 1.f)"
+    "-omega-depth     <float>    set omega for intensity channel (default 1.f)"
+    "-omega-normals   <float>    set omega for normals channel (default 1.f)"
     "projective_icp",
     "-h                          this help\n", 0};
 
@@ -56,7 +59,10 @@ int main(int argc, char** argv) {
   
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
-
+  float omega_intensity=1.f;
+  float omega_depth=1.f;
+  float omega_normals=1.f;
+  
   int c = 1;
   while (c < argc) {
     if (!strcmp(argv[c], "-h")) {
@@ -73,6 +79,15 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
+    } else if (!strcmp(argv[c], "-omega-depth")) {
+      c++;
+      omega_depth=atof(argv[c]);
+    } else if (!strcmp(argv[c], "-omega-intensity")) {
+      c++;
+      omega_intensity=atof(argv[c]);
+    } else if (!strcmp(argv[c], "-omega-normals")) {
+      c++;
+      omega_normals=atof(argv[c]);
     } else if (!strcmp(argv[c], "-verbose")) {      
       solver_verbosity = true;
     } else {
@@ -113,7 +128,9 @@ int main(int argc, char** argv) {
   solver.setMinMaxDepth(min_depth, max_depth);
   solver.setDamping(1);
   solver.setVerbosity(solver_verbosity);
-  solver.setOmegas(1.f, 1.f, 1.f);
+  solver.setOmegas(omega_intensity,
+		   omega_depth,
+		   omega_normals);
   
   bool pyramid_init = false;
 

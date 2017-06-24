@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
 
   int image_id = 0;
 
-  int skip=20;
+  int skip=1;
   int count=0;
   cerr << "init complete" << endl;
   Float3Image  total_error_image;
@@ -248,9 +248,20 @@ int main(int argc, char** argv) {
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
       
       cerr << "showing images" << endl;
-      assemblePyramidImages(total_pyramid_image,
-			    pyr.full, pyr.full_derivative_r, pyr.full_derivative_c);
-
+      Float3Image full_assembled;
+      Float3Image full_assembled_drow;
+      Float3Image full_assembled_dcol;
+      // no offset no scaling on intensity
+      // no offset, scaling at 0.3 on depth
+      // default for normals
+      assembleFloat5Image(full_assembled, pyr.full, 0.0, 1., 0.0, 0.3);
+      assembleFloat5Image(full_assembled_drow, pyr.full_derivative_r, 0.5, 0.5, 0.5, 0.5);
+      assembleFloat5Image(full_assembled_dcol, pyr.full_derivative_c, 0.5, 0.5, 0.5, 0.5);
+      stack3Images(total_pyramid_image,
+		   full_assembled,
+		   full_assembled_drow,
+		   full_assembled_dcol);
+      
       cv::imshow("pyramid", total_pyramid_image);
       cerr << "camera matrix: " << endl;
       cerr << pyr.camera_matrix << endl;
@@ -377,15 +388,16 @@ int main(int argc, char** argv) {
 	    std::cerr << endl;
 
 
-	    int rows=full_solver.rows();
-	    int cols=full_solver.cols();
-	    total_error_image.create(rows*3, cols*3);
-	    Float3Image full_error_image=total_error_image(cv::Rect(0,0,cols*3,rows));
-	    cerr << "full_error, rows: " << full_error_image.rows << " " << full_error_image.cols << endl;	  assembleErrorImage(full_error_image, full_solver.channelErrorImage()); 
-	    Float3Image id_error_image=total_error_image(cv::Rect(0, rows,  cols*3, rows));
-	    assembleErrorImage(id_error_image, id_solver.channelErrorImage()); 
-	    Float3Image dn_error_image=total_error_image(cv::Rect(0, rows*2,  cols*3, rows));
-	    assembleErrorImage(dn_error_image, dn_solver.channelErrorImage()); 
+	    Float3Image full_error_image;
+	    Float3Image id_error_image;
+	    Float3Image dn_error_image;
+	    assembleFloat5Image(full_error_image, full_solver.channelErrorImage(), 0.5, 1, 0.5, 2.);
+	    assembleFloat5Image(id_error_image, id_solver.channelErrorImage(), 0.5, 1, 0.5, 2);
+	    assembleFloat5Image(dn_error_image, dn_solver.channelErrorImage(), 0.5, 1, 0.5, 2);
+	    stack3Images(total_error_image,
+			 full_error_image,
+			 id_error_image,
+			 dn_error_image);
 
 	    if (! total_error_image.empty())
 	      cv::imshow("total error tot, id, dn", total_error_image);

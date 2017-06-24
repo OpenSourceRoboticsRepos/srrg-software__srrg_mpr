@@ -75,12 +75,12 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::setOmegas(const float& intensity,
-		 const float& depth,
-		 const float& normal) {
+			    const float& depth,
+			    const float& normal) {
     _omega_intensity = intensity;
     _omega_depth = depth;
     _omega_normal = normal;
-    _omega_normal_sqrt=std::sqrt(_omega_intensity);
+    _omega_intensity_sqrt=std::sqrt(_omega_intensity);
     _omega_depth_sqrt=std::sqrt(_omega_depth);
     _omega_normal_sqrt=std::sqrt(_omega_normal);
   }
@@ -188,6 +188,7 @@ namespace srrg_projective_icp {
     error[3] += predicted_normal[1];
     error[4] += predicted_normal[2];
 
+    
     // if the distance between a point and the corresponding one is
     // too big, we drop
     if (std::pow(error(1), 2) > _depth_error_threshold) 
@@ -308,7 +309,7 @@ namespace srrg_projective_icp {
 	}
 	float chi = e.dot(e);
 	if (_generate_error_image) {
-	  _channel_error_image.at<srrg_core::Vec5f>(irow, icol) =
+	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
 	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
 	}
 
@@ -322,7 +323,6 @@ namespace srrg_projective_icp {
 	}
 	_total_error += chi;
 	_H.noalias() += J.transpose() * J * lambda;
-	//sumAAtScaled(_H,J,lambda);
 	_b.noalias() += J.transpose() * e * lambda;
 
       }

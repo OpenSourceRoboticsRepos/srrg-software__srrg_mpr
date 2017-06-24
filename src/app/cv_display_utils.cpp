@@ -1,103 +1,60 @@
 #include "cv_display_utils.h"
+#include "srrg_projective_icp/pyramid_calculator.h"
 
 namespace srrg_projective_icp {
-
-  void assembleErrorImage(Float3Image& image3_dst, const Float5Image& error_image) {
+  using namespace std;
+  
+  void assembleFloat5Image(Float3Image& image3_dst,
+			   const Float5Image& error_image,
+			   const float intensity_offset,
+			   const float intensity_scale,
+			   const float depth_offset,
+			   const float depth_scale,
+			   const float normals_offset,
+			   const float normals_scale) {
     int rows=error_image.rows;
     int cols=error_image.cols;
-    cv::Mat intensity_depth=image3_dst(cv::Rect(0,0,cols*2,rows));
-    cv::Mat normals=image3_dst(cv::Rect(2*cols, 0, cols, rows));
+    image3_dst.create(rows, cols*3);
+    
+    cv::Mat dest_intensity=image3_dst(cv::Rect(0,0,cols,rows));
+    cv::Mat dest_depth=image3_dst(cv::Rect(cols, 0, cols, rows));
+    cv::Mat dest_normals=image3_dst(cv::Rect(2*cols, 0, cols, rows));
+    srrg_core::FloatImage intensity;
+    srrg_core::FloatImage depth;
+    srrg_core::Float3Image normals;
+    
+    unfoldFloat5Image(intensity,depth,normals,error_image);
+    intensity*=intensity_scale;
+    intensity+=intensity_offset;
+    cvtColor(intensity,dest_intensity,CV_GRAY2BGR);
+    
+    depth*=depth_scale;
+    depth+=depth_offset;
+    cvtColor(depth,dest_depth,CV_GRAY2BGR);
 
-    cv::Mat image_dst;
-    std::vector<cv::Mat> splitted_img;
-    cv::split(error_image, splitted_img);
-  
-    std::vector<cv::Mat> normal_splitted;
-    normal_splitted.resize(3);
-    normal_splitted[0] = splitted_img[2] + 0.5f;
-    normal_splitted[1] = splitted_img[3] + 0.5f;
-    normal_splitted[2] = splitted_img[4] + 0.5f;
-    cv::Mat normal_image;
-    cv::merge(normal_splitted, normal_image);
-    cv::hconcat(splitted_img[0] + 0.5f, splitted_img[1] + 0.5f , image_dst); // horizontal
-  			       
-  
-    Float3Image image_dst_replicated_channels;
-    std::vector<cv::Mat> image_dst_replicated(3);
-    image_dst_replicated[0] = image_dst;
-    image_dst_replicated[1] = image_dst;
-    image_dst_replicated[2] = image_dst;
-    cv::merge(image_dst_replicated, image_dst_replicated_channels);
-
-    image_dst_replicated_channels.copyTo(intensity_depth);
-    normal_image.copyTo(normals);
+    normals*=normals_scale;
+    normals+=cv::Vec3f(normals_offset,
+		       normals_offset,
+		       normals_offset);
+    normals.copyTo(dest_normals);
+    
   }
 
-  void assemblePyramidImages(Float3Image& image3_dst,
-			     const Float5Image& image,
-			     const Float5Image& sobel_row_image,
-			     const Float5Image& sobel_col_image,
-			     const std::string& image_name) {
-    cv::Mat image_dst;
-    std::vector<cv::Mat> splitted_img;
-    cv::split(image, splitted_img);
-    //cv::imshow("INPUT intensity", splitted_img[0]);
-    // cv::imshow("INPUT depth", splitted_img[1]);
-    std::vector<cv::Mat> normal_splitted;
-    normal_splitted.resize(3);
-    normal_splitted[0] = splitted_img[2] + .5f;
-    normal_splitted[1] = splitted_img[3] + .5f;
-    normal_splitted[2] = splitted_img[4] + .5f;
-    cv::Mat normal_image;
-    cv::merge(normal_splitted, normal_image);
-    //cv::imshow("INPUT normals", normal_image);
-    cv::hconcat(splitted_img[0], splitted_img[1] / 3.0f, image_dst); // horizontal
-    //  cv::imshow("composite", image_dst);
-
-    cv::Mat sobel_row_dst;
-    std::vector<cv::Mat> splitted_sobel_row_img;
-    cv::split(sobel_row_image, splitted_sobel_row_img);
-    //  cv::imshow("INPUT sobel row intensity", splitted_sobel_row_img[0]);
-    //cv::imshow("INPUT sobel row depth", splitted_sobel_row_img[1]);
-    std::vector<cv::Mat> normal_sobel_row_splitted;
-    normal_sobel_row_splitted.resize(3);
-    normal_sobel_row_splitted[0] = splitted_sobel_row_img[2] + 0.5f;
-    normal_sobel_row_splitted[1] = splitted_sobel_row_img[3] + 0.5f;
-    normal_sobel_row_splitted[2] = splitted_sobel_row_img[4] + 0.5f;
-    cv::Mat normal_sobel_row_image;
-    cv::merge(normal_sobel_row_splitted, normal_sobel_row_image);
-    cv::hconcat(splitted_sobel_row_img[0]  + 0.5f, splitted_sobel_row_img[1]  + 0.5f, sobel_row_dst);
-    //cv::imshow("INPUT sobel row normals", normal_sobel_row_image);
-
-    cv::Mat sobel_col_dst;
-    std::vector<cv::Mat> splitted_sobel_col_img;
-    cv::split(sobel_col_image, splitted_sobel_col_img);
-    //cv::imshow("INPUT sobel col intensity", splitted_sobel_col_img[0]);
-    //cv::imshow("INPUT sobel col depth", splitted_sobel_col_img[1]);
-    std::vector<cv::Mat> normal_sobel_col_splitted;
-    normal_sobel_col_splitted.resize(3);
-    normal_sobel_col_splitted[0] = splitted_sobel_col_img[2] + 0.5f;
-    normal_sobel_col_splitted[1] = splitted_sobel_col_img[3] + 0.5f;
-    normal_sobel_col_splitted[2] = splitted_sobel_col_img[4] + 0.5f;
-    cv::Mat normal_sobel_col_image;
-    cv::merge(normal_sobel_col_splitted, normal_sobel_col_image);
-    cv::hconcat(splitted_sobel_col_img[0] + 0.5f, splitted_sobel_col_img[1]  + 0.5f, sobel_col_dst);
-    //cv::imshow("INPUT sobel col normals", normal_sobel_col_image);
-
-    cv::vconcat(image_dst, sobel_row_dst, image_dst);
-    cv::vconcat(image_dst, sobel_col_dst, image_dst);
-    //  cv::imshow("INPUT",image_dst);
-
-    Float3Image image_dst_replicated_channels;
-    std::vector<cv::Mat> image_dst_replicated(3);
-    image_dst_replicated[0] = image_dst;
-    image_dst_replicated[1] = image_dst;
-    image_dst_replicated[2] = image_dst;
-    cv::merge(image_dst_replicated, image_dst_replicated_channels);
-
-    cv::vconcat(normal_image, normal_sobel_row_image, image3_dst);
-    cv::vconcat(image3_dst, normal_sobel_col_image, image3_dst);
-
-    cv::hconcat(image_dst_replicated_channels, image3_dst, image3_dst);
+  void stack3Images(Float3Image& dest,
+		    const Float3Image& src1,
+		    const Float3Image& src2,
+		    const Float3Image& src3){
+    int cols=src1.cols;
+    assert(src1.cols==src2.cols && src1.cols==src3.cols);
+    int total_rows=src1.rows+src2.rows+src3.rows;
+    dest.create(total_rows, cols);
+    
+    Float3Image dest1=dest(cv::Rect(0,        0,                   cols, src1.rows));
+    Float3Image dest2=dest(cv::Rect(0,        src1.rows,           cols, src2.rows));
+    Float3Image dest3=dest(cv::Rect(0,        src1.rows+src2.rows, cols, src3.rows));
+    src1.copyTo(dest1);
+    src2.copyTo(dest2);
+    src3.copyTo(dest3);
   }
+		    
 }
