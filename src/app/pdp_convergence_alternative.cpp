@@ -36,6 +36,7 @@ class MainLoop {
         case '\n': return;
         case 'n': {
           _solver_comparer->SetCurrentImageMsgPair(_loader->GetNextImagePair());
+          _loader->Reset();
           break;
         }
         default: ProcessKey(pressed_key);

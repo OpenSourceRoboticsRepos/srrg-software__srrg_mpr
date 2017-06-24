@@ -42,12 +42,7 @@ class ImageLoader {
         depth_plus_rgb_topic.push_back(depth_topics[i]);
         depth_plus_rgb_topic.push_back(rgb_topics[i]);
         _synchronizers[i].setTopics(depth_plus_rgb_topic);
-      }
-    } else {
-      for (size_t i = 0; i < depth_topics.size(); i++) {
-        std::vector<std::string> depth_topic;
-        depth_topic.push_back(depth_topics[i]);
-        _synchronizers[i].setTopics(depth_topic);
+        _synchronizers[i].setTimeInterval(0.03);
       }
     }
   }
@@ -58,22 +53,20 @@ class ImageLoader {
       if (!msg) { continue; }
       srrg_core::BaseImageMessage* base_img =
           dynamic_cast<srrg_core::BaseImageMessage*>(msg);
-      if (!base_img) { continue; }
+      if (!base_img) {
+        delete msg;
+        continue;
+      }
 
       srrg_core::BaseImageMessage* base_depth_img = nullptr;
       srrg_core::BaseImageMessage* base_rgb_img = nullptr;
-      for (auto& synchronizer : _synchronizers) {
-        synchronizer.putMessage(base_img);
-        if (synchronizer.messagesReady()) {
-          base_depth_img = dynamic_cast<srrg_core::BaseImageMessage*>(
-              synchronizer.messages()[0].get());
-          if (synchronizer.messages().size() > 1) {
-            base_rgb_img = dynamic_cast<srrg_core::BaseImageMessage*>(
-                synchronizer.messages()[1].get());
-          }
-          break;
-        }
-      }
+      auto& synchronizer = _synchronizers.front();
+      synchronizer.putMessage(base_img);
+      if (!synchronizer.messagesReady()) { continue; }
+      base_depth_img = dynamic_cast<srrg_core::BaseImageMessage*>(
+          synchronizer.messages()[0].get());
+      base_rgb_img = dynamic_cast<srrg_core::BaseImageMessage*>(
+          synchronizer.messages()[1].get());
       srrg_core::PinholeImageMessage* depth_img =
           dynamic_cast<srrg_core::PinholeImageMessage*>(base_depth_img);
       if (!depth_img || !base_rgb_img) { continue; }
@@ -81,6 +74,10 @@ class ImageLoader {
     }
     fprintf(stderr, "ERROR! No image pair present in reader!\n");
     return ImageMsgPair(nullptr, nullptr);
+  }
+
+  void Reset() {
+    _synchronizers.front().reset();
   }
 
  private:

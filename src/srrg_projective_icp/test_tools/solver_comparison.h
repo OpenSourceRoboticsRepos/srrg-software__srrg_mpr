@@ -131,6 +131,7 @@ class SolverComparison {
     _solvers["D+N"] = new spi::PDPSolver();
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
+      solver->setMinMaxDepth(0.3f, 5.0f);
       solver->setDamping(1);
       solver->setChannelErrorGeneration();
     }
@@ -160,9 +161,9 @@ class SolverComparison {
 
     // visualize the new image and its derivatives
     std::string input_tag = "INPUT_PREV";
-    _visualizer.VisualizeImages(prev_pyramid_levels.front().full,
-                                prev_pyramid_levels.front().full_derivative_r,
-                                prev_pyramid_levels.front().full_derivative_c,
+    _visualizer.VisualizeImages(curr_pyramid_levels.front().full,
+                                curr_pyramid_levels.front().full_derivative_r,
+                                curr_pyramid_levels.front().full_derivative_c,
                                 _params.scale(), _params.normal_window_size(),
                                 _params.normal_blur_size(), input_tag);
     _visualizer.MoveWindowIfNeeded(input_tag, 0, 100, 1000, 1000);
@@ -170,13 +171,12 @@ class SolverComparison {
     // reset all solvers
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
+      solver->setCameraMatrix(curr_pyramid_levels.front().camera_matrix);
+      solver->setFullImage(curr_pyramid_levels.front().full);
+      solver->setDerivativeRows(curr_pyramid_levels.front().full_derivative_r);
+      solver->setDerivativeCols(curr_pyramid_levels.front().full_derivative_c);
+      solver->setCloud(prev_pyramid_levels.front().cloud);
       solver->setT();
-      solver->setMinMaxDepth(0.1f, 10.0f);
-      solver->setFullImage(prev_pyramid_levels.front().full);
-      solver->setCameraMatrix(prev_pyramid_levels.front().camera_matrix);
-      solver->setDerivativeRows(prev_pyramid_levels.front().full_derivative_r);
-      solver->setDerivativeCols(prev_pyramid_levels.front().full_derivative_c);
-      solver->setCloud(curr_pyramid_levels.front().cloud);
     }
   }
 
