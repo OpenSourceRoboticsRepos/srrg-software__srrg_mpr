@@ -51,6 +51,11 @@ class PyramidCalculator {
     _cols = cols;
   }
 
+  inline void setNormalParams(int normal_window_size, int normal_blur_size) {
+    _normal_window_size = normal_window_size;
+    _normal_blur_size = normal_blur_size;
+  }
+
   inline void setImages(const srrg_core::RawDepthImage& depth_image,
                         const srrg_core::RGBImage& rgb_image) {
     assertImageSizes(depth_image, rgb_image);
@@ -149,6 +154,9 @@ class PyramidCalculator {
 
   LevelParametersVector _level_parameter_vector;
   bool _debug = false;
+
+  int _normal_blur_size = 5;
+  int _normal_window_size = 5;
 };
 
 }  // namespace srrg_projective_icp

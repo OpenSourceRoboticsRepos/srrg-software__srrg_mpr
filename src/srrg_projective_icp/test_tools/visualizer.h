@@ -4,9 +4,9 @@
 
 #include <srrg_types/types.hpp>
 
+#include <map>
 #include <string>
 #include <vector>
-#include <map>
 
 namespace sc = srrg_core;
 
@@ -16,7 +16,11 @@ class Visualizer {
   void VisualizeImages(const sc::Float5Image& image,
                        const sc::Float5Image& sobel_row_image,
                        const sc::Float5Image& sobel_col_image,
+                       int scale,
+                       int normal_window_size,
+                       int normal_blur_size,
                        const std::string& image_name = "INPUT") {
+    cv::namedWindow(image_name, CV_WINDOW_NORMAL);
     cv::Mat image_dst;
     cv::Mat image3_dst;
     std::vector<cv::Mat> splitted_img;
@@ -82,11 +86,22 @@ class Visualizer {
     cv::vconcat(image3_dst, normal_sobel_col_image, image3_dst);
 
     cv::hconcat(image_dst_replicated_channels, image3_dst, image3_dst);
+    std::string iter_str = "scale: 1/" + std::to_string(scale);
+    cv::putText(image3_dst, iter_str, cv::Point(0, 10),
+                CV_FONT_HERSHEY_PLAIN, 1.0f, cvScalar(255, 255, 255));
+    iter_str = "normal window: " + std::to_string(normal_window_size);
+    cv::putText(image3_dst, iter_str, cv::Point(0, 20),
+                CV_FONT_HERSHEY_PLAIN, 1.0f, cvScalar(255, 255, 255));
+    iter_str = "normal blur: " + std::to_string(normal_blur_size);
+    cv::putText(image3_dst, iter_str, cv::Point(0, 30),
+                CV_FONT_HERSHEY_PLAIN, 1.0f, cvScalar(255, 255, 255));
     cv::imshow(image_name, image3_dst);
   }
 
   void VisualizeErrorImage(const sc::Float5Image& error_image,
+                           int iteration,
                            const std::string& image_name = "ERROR Image") {
+    cv::namedWindow(image_name, CV_WINDOW_NORMAL);
     cv::Mat image_dst;
     cv::Mat image3_dst;
     std::vector<cv::Mat> splitted_img;
@@ -109,17 +124,23 @@ class Visualizer {
     cv::merge(image_dst_replicated, image_dst_replicated_channels);
 
     cv::hconcat(image_dst_replicated_channels, normal_image, image3_dst);
+    std::string iter_str = "iteration: " + std::to_string(iteration);
+    cv::putText(image3_dst, iter_str, cv::Point(0, 10),
+                CV_FONT_HERSHEY_PLAIN, 1.0f, cvScalar(255, 255, 255));
     cv::imshow(image_name, image3_dst);
   }
 
-  void MoveWindowIfNeeded(const std::string& image_name, int xpos, int ypos) {
-    if (_window_status[image_name] == WindowStatus::MOVED) {
-        return;
-    }
+  void MoveWindowIfNeeded(const std::string& image_name,
+                          int xpos,
+                          int ypos,
+                          int resize_x = 400,
+                          int resize_y = 100) {
+    if (_window_status[image_name] == WindowStatus::MOVED) { return; }
+    cv::resizeWindow(image_name, resize_x, resize_y);
     cv::moveWindow(image_name, xpos, ypos);
     _window_status[image_name] = WindowStatus::MOVED;
   }
 
  private:
-    std::map<std::string, WindowStatus> _window_status;
+  std::map<std::string, WindowStatus> _window_status;
 };
