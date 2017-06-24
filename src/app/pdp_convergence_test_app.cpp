@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
-  
+
   float min_distance=0.3f;
   float max_distance=5.f;
 
@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
 
   // The Cloud and pyramid
   PyramidLevelVector previous_pyramid;
-  
+
   // Transfor to be found by the solver
   Vector6f guess_t;
   guess_t << 0.0, 0.0, 0.0, 0.0, 0.0, 0.0;
@@ -182,20 +182,20 @@ int main(int argc, char** argv) {
     if (! synchronizers[0].messagesReady()) {
       continue;
     }
-    cerr << "messages ready" << endl; 
+    cerr << "messages ready" << endl;
     count++;
     if (count<skip){
       synchronizers[0].reset();
       continue;
     }
     count=0;
-     
+
     PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
     depth_msg =
       dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
     rgb_msg =
       dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
-    
+
     if (!depth_msg || ! rgb_msg) { continue; }
 
     RGBImage rgb_image;
@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
       previous_pyramid=pyramid_calculator.pyramidLevels();
       continue;
     }
-  
+
     const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
     // reset the Solver transform to identity() (since here we are testing 1
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
       }
       const PyramidLevel& pyr=pyramid_levels[idx];
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
-      
+
       cerr << "showing images" << endl;
       assemblePyramidImages(total_pyramid_image,
 			    pyr.full, pyr.full_derivative_r, pyr.full_derivative_c);
@@ -254,7 +254,7 @@ int main(int argc, char** argv) {
       cv::imshow("pyramid", total_pyramid_image);
       cerr << "camera matrix: " << endl;
       cerr << pyr.camera_matrix << endl;
-	
+
       cerr << "image_id: " << image_id++ << endl;
 
       full_solver.setCameraMatrix(pyr.camera_matrix);
@@ -281,7 +281,7 @@ int main(int argc, char** argv) {
       int computed_iteration = 0;
       bool next_scale = false;
 
-	
+
       Float5Image channel_error_image, id_channel_error_image, dn_channel_error_image;
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
@@ -350,7 +350,7 @@ int main(int argc, char** argv) {
 
 	  if(next_scale || next_image)
 	    break;
-	
+
 	  if (optimize) {
 	    full_solver.compute();
 	    id_solver.compute();
@@ -363,7 +363,7 @@ int main(int argc, char** argv) {
 	    std::cerr << "error: " << full_solver.totalError() << endl;
 	    printTransform(t2v(T), min_value);
 	    std::cerr << endl;
-	  
+
 	    const Eigen::Isometry3f& T_id = guess_T * id_solver.T();
 	    std::cerr << "I+D:   ";
 	    std::cerr << "error: " << id_solver.totalError() << endl;
@@ -381,11 +381,11 @@ int main(int argc, char** argv) {
 	    int cols=full_solver.cols();
 	    total_error_image.create(rows*3, cols*3);
 	    Float3Image full_error_image=total_error_image(cv::Rect(0,0,cols*3,rows));
-	    cerr << "full_error, rows: " << full_error_image.rows << " " << full_error_image.cols << endl;	  assembleErrorImage(full_error_image, full_solver.channelErrorImage()); 
+	    cerr << "full_error, rows: " << full_error_image.rows << " " << full_error_image.cols << endl;	  assembleErrorImage(full_error_image, full_solver.channelErrorImage());
 	    Float3Image id_error_image=total_error_image(cv::Rect(0, rows,  cols*3, rows));
-	    assembleErrorImage(id_error_image, id_solver.channelErrorImage()); 
+	    assembleErrorImage(id_error_image, id_solver.channelErrorImage());
 	    Float3Image dn_error_image=total_error_image(cv::Rect(0, rows*2,  cols*3, rows));
-	    assembleErrorImage(dn_error_image, dn_solver.channelErrorImage()); 
+	    assembleErrorImage(dn_error_image, dn_solver.channelErrorImage());
 
 	    if (! total_error_image.empty())
 	      cv::imshow("total error tot, id, dn", total_error_image);
@@ -397,7 +397,7 @@ int main(int argc, char** argv) {
     previous_pyramid=pyramid_levels;
 
     ++number_of_frames_current_window;
-    
+
   }
   return 0;
 }

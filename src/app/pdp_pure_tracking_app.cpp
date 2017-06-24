@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
   std::string filename = "";
   std::string output_filename = "";
   bool solver_verbosity = false;
-  
+
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
-    } else if (!strcmp(argv[c], "-verbose")) {      
+    } else if (!strcmp(argv[c], "-verbose")) {
       solver_verbosity = true;
     } else {
       filename = argv[c];
@@ -92,18 +92,18 @@ int main(int argc, char** argv) {
 
   float min_depth=0.3;
   float max_depth=10;
-    
+
   /// Pyramid Calculator
   ///
   PyramidCalculator pyramid_calculator;
   pyramid_calculator.setDebug(false);
   pyramid_calculator.setMinMaxDepth(min_depth, max_depth);
- 
-  
+
+
   //pyramid_calculator.addLevelParameter(2, 3);
   pyramid_calculator.addLevelParameter(4, 10);
   pyramid_calculator.addLevelParameter(8, 50);
-  
+
   const LevelParametersVector& level_parameter_vector =
       pyramid_calculator.levelParametersVector();
 
@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
   solver.setDamping(1);
   solver.setVerbosity(solver_verbosity);
   solver.setOmegas(1.f, 1.f, 1.f);
-  
+
   bool pyramid_init = false;
 
   /// Stats
@@ -136,10 +136,11 @@ int main(int argc, char** argv) {
   Eigen::Isometry3f odom;
   odom.setIdentity();
 
-  
+<<<<<<< HEAD
+
   // The Cloud and pyramid
   PyramidLevelVector previous_pyramid;
-  
+
   int skip=1;
   int count = 0;
 
@@ -149,6 +150,11 @@ int main(int argc, char** argv) {
   double time_pyramid_cumulative = 0;
   double time_jacobian_cumulative = 0;
 #endif // __PROFILE__
+=======
+  // The Cloud
+  Cloud cloud;
+
+>>>>>>> test_farm
 
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
@@ -173,7 +179,7 @@ int main(int argc, char** argv) {
       dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
     rgb_msg =
       dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
-    
+
     if (!depth_msg || ! rgb_msg) {
       continue;
     }
@@ -194,7 +200,7 @@ int main(int argc, char** argv) {
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }
-    
+
 #ifdef __PROFILE__
     double time_pyramid_frame = getTime();
 #endif // __PROFILE__
@@ -212,7 +218,7 @@ int main(int argc, char** argv) {
     time_pyramid_cumulative += time_pyramid_frame;
 #endif // __PROFILE__
 
-      
+
     const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
     solver.setT();
@@ -258,11 +264,11 @@ int main(int argc, char** argv) {
     line_stream << "time_pyramid_frame: "
 		<< time_pyramid_frame  << "'\n";
 #endif // __PROFILE__
-    
+
     line_stream << "**********************************************************" << endl;
     cerr << line_stream.str() << endl;
-    
-      
+
+
     const Eigen::Isometry3f& T = solver.T();
     odom = odom * T.inverse();
 
@@ -293,7 +299,7 @@ int main(int argc, char** argv) {
     time_solver_cumulative << endl;
 #endif // __PROFILE__
 
-  
+
   if (writing) {
     cerr
         << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
@@ -304,7 +310,7 @@ int main(int argc, char** argv) {
         << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
         << endl
         << endl;
-    
+
   }
 
   return 0;
