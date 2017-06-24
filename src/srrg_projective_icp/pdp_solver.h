@@ -2,7 +2,6 @@
 #include <limits>
 #include <iostream>
 #include "pyramid_calculator.h"
-#include "srrg_types/vector_2d.h"
 #include "pdp_workspace.h"
 
 namespace srrg_projective_icp {
@@ -20,15 +19,15 @@ using srrg_core::Vec5f;
     TODO: @ ladies
     here i ignore the occlusions. We would need a proper Z buffer
     Me is thiking on how to put it in.
-    
+
     We can't avoid double iteration on points
     unless we implement a subtraction policy from H, that would require
     bookkeeoing what we added. Complex.
 
-    Solution: 
-    two passes, and cache the computed quantities (T*p, R*n, predicted_image_point) 
+    Solution:
+    two passes, and cache the computed quantities (T*p, R*n, predicted_image_point)
     1st pass: point decimation
-    2nd pass: J calculation on surviving points, with less 
+    2nd pass: J calculation on surviving points, with less
     branch prediction hurting  checks
 
     .G
@@ -39,10 +38,10 @@ using srrg_core::Vec5f;
    */
 
 class PDPSolver {
-  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   using Cloud=srrg_core::Cloud3D;
-  
+
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   enum PointStatus {
     Good=0x00,
     NormalDerivative=0x1,
@@ -57,14 +56,14 @@ class PDPSolver {
   };
 
   static const int _num_point_states=10;
-  
+
   PDPSolver();
   ~PDPSolver() {}
   inline int rows() const { return _rows; }
   inline int cols() const { return _cols; }
-  
+
   void setFullImage(const Float5Image& full_image);
-  
+
   inline void setDerivativeRows(const Float5Image& derivative_rows) { _derivative_rows = derivative_rows; }
   inline void setDerivativeCols(const Float5Image& derivative_cols) { _derivative_cols = derivative_cols; }
 
@@ -77,16 +76,16 @@ class PDPSolver {
     _cloud = cloud;
     _point_states.resize(cloud.size());
   }
-  
+
   inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
     _camera_matrix = camera_matrix;
   }
-  
+
   inline void setMinMaxDepth(const float& min_depth, const float& max_depth) {
     _min_depth = min_depth;
     _max_depth = max_depth;
   }
-  
+
   inline void setDamping(const float& damping) { _damping = damping; }
   inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
   inline void setChannelErrorGeneration() {_generate_error_image = true;}
@@ -94,7 +93,7 @@ class PDPSolver {
   void setOmegas(const float& intensity,
 			    const float& depth,
 			    const float& normal);
-  
+
   inline Eigen::Isometry3f T() { return _T; }
 
   inline Float5Image channelErrorImage() {
@@ -114,7 +113,7 @@ class PDPSolver {
 
   const std::vector<PointStatus>& measurementStates() const {return _point_states;}
   const int* measurementStatesStats() const {return _point_states_stats;}
-  
+
   inline double timeJacobian() const { return _time_jacobian; }
   inline double timeLinearize() const { return _time_linearize; }
 
@@ -127,13 +126,13 @@ protected:
   // this one performs the occlusion check
   // using  az buffer, and caching some quantities
   // that will be used later on to compute the jacobian
-  
+
   void initWorkspace();
   PointStatus errorAndJacobian(Vector5f& error,
 				     Matrix5_6f& jacobian,
 				     const WorkspaceEntry& entry);
   void updateStats();
-  
+
   void checkCompute();
 private:
   Eigen::Isometry3f _T;
@@ -150,7 +149,7 @@ private:
   float _damping;
   float _total_error;
   int _num_inliers;
-  
+
   UnsignedCharImage _mask_image;
   Float5Image _full_image;
   Float5Image _derivative_rows;
@@ -177,13 +176,13 @@ private:
 
   // what happened to each point in the cloud
   std::vector<PointStatus> _point_states;
-  // statistics 
+  // statistics
   int _point_states_stats[_num_point_states];
 
   /*workspace part to handle occlusions*/
   WorkspaceImage _workspace;
 
-  
-  
+
+
 };
 }

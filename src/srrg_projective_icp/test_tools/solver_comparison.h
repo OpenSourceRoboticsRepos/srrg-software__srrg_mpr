@@ -5,15 +5,13 @@
 #include <string>
 #include <vector>
 
-#include "srrg_projective_icp/cloud_sparsifier.h"
-#include "srrg_projective_icp/minimal_solver.h"
+#include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/pyramid_calculator.h"
 
 #include "srrg_projective_icp/test_tools/image_loader.h"
 #include "srrg_projective_icp/test_tools/visualizer.h"
 
 namespace sc = srrg_core;
-namespace sn = srrg_nicp;
 namespace spi = srrg_projective_icp;
 
 class SolverComparison {
@@ -127,20 +125,18 @@ class SolverComparison {
   SolverComparison() : _params{this} {
     _pyramid_calculator.setDebug(false);
     _pyramid_calculator.addLevelParameter(_params.scale(), 1);
-    _cloud_sparsifier.setLevelParametersVector(
-        _pyramid_calculator.levelParametersVector());
 
-    _solvers["I+D+N"] = spi::MinimalSolver();
-    _solvers["I+D"] = spi::MinimalSolver();
-    _solvers["D+N"] = spi::MinimalSolver();
+    _solvers["I+D+N"] = new spi::PDPSolver();
+    _solvers["I+D"] = new spi::PDPSolver();
+    _solvers["D+N"] = new spi::PDPSolver();
     for (auto& kv : _solvers) {
-      spi::MinimalSolver& solver = kv.second;
-      solver.setDamping(1);
-      solver.setChannelErrorGeneration();
+      spi::PDPSolver* solver = kv.second;
+      solver->setDamping(1);
+      solver->setChannelErrorGeneration();
     }
-    _solvers["I+D+N"].setOmegas(1.f, 1.f, 1.f);
-    _solvers["I+D"].setOmegas(1.f, 1.f, 0.f);
-    _solvers["D+N"].setOmegas(0.f, 1.f, 1.f);
+    _solvers["I+D+N"]->setOmegas(1.f, 1.f, 1.f);
+    _solvers["I+D"]->setOmegas(1.f, 1.f, 0.f);
+    _solvers["D+N"]->setOmegas(0.f, 1.f, 1.f);
   }
 
   void Reset() {
@@ -153,48 +149,34 @@ class SolverComparison {
     _pyramid_calculator.addLevelParameter(_params.scale(), 1);
     _pyramid_calculator.setRowsCols(_rows, _cols);
     _pyramid_calculator.setImages(_prev_depth_image, _prev_rgb_image);
-    _pyramid_calculator.setNormalParams(_params.normal_window_size(),
-                                        _params.normal_blur_size());
+    _pyramid_calculator.setNormalCrossRegionSize(_params.normal_window_size());
+    _pyramid_calculator.setNormalBlurRegionSize(_params.normal_blur_size());
+    _pyramid_calculator.setMinMaxDepth(0.1f, 10.0f);
     _pyramid_calculator.compute();
-
-    _camera_info_ptr->setCameraMatrix(_K);
-    _projector_ptr->setCameraInfo(_camera_info_ptr.get());
-    _projector_ptr->setMinDistance(0.1f);
-    _projector_ptr->setMaxDistance(10.0f);
+    const auto prev_pyramid_levels = _pyramid_calculator.pyramidLevels();
+    _pyramid_calculator.setImages(_depth_image, _rgb_image);
+    _pyramid_calculator.compute();
+    const auto curr_pyramid_levels = _pyramid_calculator.pyramidLevels();
 
     // visualize the new image and its derivatives
     std::string input_tag = "INPUT_PREV";
-    _visualizer.VisualizeImages(
-        _pyramid_calculator.fullImageVector().front(),
-        _pyramid_calculator.fullImageDerivativeRowVector().front(),
-        _pyramid_calculator.fullImageDerivativeColVector().front(),
-        _params.scale(), _params.normal_window_size(),
-        _params.normal_blur_size(), input_tag);
+    _visualizer.VisualizeImages(prev_pyramid_levels.front().full,
+                                prev_pyramid_levels.front().full_derivative_r,
+                                prev_pyramid_levels.front().full_derivative_c,
+                                _params.scale(), _params.normal_window_size(),
+                                _params.normal_blur_size(), input_tag);
     _visualizer.MoveWindowIfNeeded(input_tag, 0, 100, 1000, 1000);
-
-    sc::RGBImage gray_image_fuck = grayFromRgb(_rgb_image);
-    _projector_ptr->unproject(_cloud, _depth_image, gray_image_fuck);
-    _cloud.transformInPlace(_params.guess_T());
-    _cloud_sparsifier.setLevelParametersVector(
-        _pyramid_calculator.levelParametersVector());
-    _cloud_sparsifier.setCameraMatrix(_K);
-    _cloud_sparsifier.setRowsCols(_rows, _cols);
-    _cloud_sparsifier.setCloud(_cloud);
-    _cloud_sparsifier.compute();
 
     // reset all solvers
     for (auto& kv : _solvers) {
-      spi::MinimalSolver& solver = kv.second;
-      solver.resetT();
-      solver.setMinMaxDepth(_projector_ptr->minDistance(),
-                            _projector_ptr->maxDistance());
-      solver.setFullImage(_pyramid_calculator.fullImageVector().front());
-      solver.setCameraMatrix(_pyramid_calculator.cameraMatrixVector().front());
-      solver.setDerivativeRows(
-          _pyramid_calculator.fullImageDerivativeRowVector().front());
-      solver.setDerivativeCols(
-          _pyramid_calculator.fullImageDerivativeColVector().front());
-      solver.setCloud(_cloud_sparsifier.cloudsVector().front());
+      spi::PDPSolver* solver = kv.second;
+      solver->setT();
+      solver->setMinMaxDepth(0.1f, 10.0f);
+      solver->setFullImage(prev_pyramid_levels.front().full);
+      solver->setCameraMatrix(prev_pyramid_levels.front().camera_matrix);
+      solver->setDerivativeRows(prev_pyramid_levels.front().full_derivative_r);
+      solver->setDerivativeCols(prev_pyramid_levels.front().full_derivative_c);
+      solver->setCloud(curr_pyramid_levels.front().cloud);
     }
   }
 
@@ -202,7 +184,6 @@ class SolverComparison {
     // save previous images
     _prev_depth_image = _depth_image;
     _prev_rgb_image = _rgb_image;
-    _prev_cloud = _cloud;
     // now set current
     _depth_image = image_msg_pair.depth_msg()->image();
     _rgb_image = image_msg_pair.rgb_msg()->image();
@@ -224,15 +205,15 @@ class SolverComparison {
     for (auto& kv : _solvers) {
       auto& key = kv.first;
       auto& solver = kv.second;
-      solver.compute();
-      const Eigen::Isometry3f& T = _params.guess_T() * solver.T();
-      std::string colored_t = Colored(sc::t2v(T), min_red_val);
-      fprintf(stderr, "%s : %s\n", key.c_str(), colored_t.c_str());
-      sc::Vector6f diff_vector = sc::t2v(solver.T()) - _prev_t_vector;
-      _prev_t_vector = sc::t2v(solver.T());
-      std::string colored_t_diff = Colored(diff_vector, min_red_val);
-      fprintf(stderr, "diff %s : %s\n", key.c_str(), colored_t_diff.c_str());
-      _visualizer.VisualizeErrorImage(solver.channelErrorImage(), _iteration,
+      solver->compute();
+      // const Eigen::Isometry3f& T = _params.guess_T() * solver->T();
+      // std::string colored_t = Colored(sc::t2v(T), min_red_val);
+      // fprintf(stderr, "%s : %s\n", key.c_str(), colored_t.c_str());
+      // sc::Vector6f diff_vector = sc::t2v(solver.T()) - _prev_t_vector;
+      // _prev_t_vector = sc::t2v(solver.T());
+      // std::string colored_t_diff = Colored(diff_vector, min_red_val);
+      // fprintf(stderr, "diff %s : %s\n", key.c_str(), colored_t_diff.c_str());
+      _visualizer.VisualizeErrorImage(solver->channelErrorImage(), _iteration,
                                       key);
       _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos, 900, 300);
       start_y_pos += y_increment;
@@ -278,21 +259,13 @@ class SolverComparison {
     return gray_image_fuck;
   }
 
-  std::unique_ptr<sc::PinholeCameraInfo> _camera_info_ptr =
-      std::unique_ptr<sc::PinholeCameraInfo>(new sc::PinholeCameraInfo);
-  std::unique_ptr<sn::PinholeProjector> _projector_ptr =
-      std::unique_ptr<sn::PinholeProjector>(new sn::PinholeProjector);
-
   spi::PyramidCalculator _pyramid_calculator;
-  spi::CloudSparsifier _cloud_sparsifier;
 
   // solvers 0: full, 1: id solver, 2: dn solver
-  std::map<std::string, spi::MinimalSolver> _solvers;
+  std::map<std::string, spi::PDPSolver*> _solvers;
 
   Eigen::Matrix3f _K;
 
-  sc::Cloud3D _cloud;
-  sc::Cloud3D _prev_cloud;
   sc::RGBImage _rgb_image;
   sc::RawDepthImage _depth_image;
   sc::RGBImage _prev_rgb_image;

@@ -17,4 +17,11 @@ target_link_libraries(pdp_convergence_test_app
   ${Boost_LIBRARIES}
  )
 
+add_executable(pdp_convergence_alternative pdp_convergence_alternative.cpp)
+target_link_libraries(pdp_convergence_alternative
+  projective_icp
+  ${OpenCV_LIBS}
+  ${catkin_LIBRARIES}
+  ${Boost_LIBRARIES}
+ )
 

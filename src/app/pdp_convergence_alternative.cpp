@@ -1,8 +1,6 @@
 #include <iostream>
 #include <vector>
 
-#include <opencv2/opencv.hpp>
-
 #include "srrg_projective_icp/test_tools/image_loader.h"
 #include "srrg_projective_icp/test_tools/solver_comparison.h"
 

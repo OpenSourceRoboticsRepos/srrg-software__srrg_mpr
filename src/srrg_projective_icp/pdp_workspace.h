@@ -34,14 +34,14 @@ namespace srrg_projective_icp {
       this->normal=normal;
       this->camera_point=camera_point;
       this->image_point=image_point;
-    }  
+    }
     int index; //< index of projected point
     float intensity; //< intensity
     float depth; //< depth
     Eigen::Vector3f point; //< point after applying transform
     Eigen::Vector3f normal; //< normal after applying transform
-    Eigen::Vector3f camera_point; //< point in camera coords before hom division 
-    Eigen::Vector2f image_point; //< point in image coords 
+    Eigen::Vector3f camera_point; //< point in camera coords before hom division
+    Eigen::Vector2f image_point; //< point in image coords
   };
 
   typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
