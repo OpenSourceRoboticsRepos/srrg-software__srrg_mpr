@@ -1,5 +1,4 @@
 add_library(projective_icp SHARED
-  config.cpp
   pyramid_calculator.cpp
   pdp_solver.cpp
   )
