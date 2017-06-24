@@ -55,6 +55,10 @@ int main(int argc, char** argv) {
   std::string rgb_topic = "";
   std::string filename = "";
   std::string output_filename = "";
+  std::string result_window_name = "total error tot, id, dn";
+  std::string pyramid_window_name = "pyramid";
+  cv::namedWindow(result_window_name, CV_WINDOW_NORMAL);
+  cv::namedWindow(pyramid_window_name, CV_WINDOW_NORMAL);
   bool solver_verbosity = false;
 
   std::vector<std::string> depth_topics;
@@ -262,7 +266,7 @@ int main(int argc, char** argv) {
 		   full_assembled_drow,
 		   full_assembled_dcol);
 
-      cv::imshow("pyramid", total_pyramid_image);
+      cv::imshow(pyramid_window_name, total_pyramid_image);
       cerr << "camera matrix: " << endl;
       cerr << pyr.camera_matrix << endl;
 
@@ -292,6 +296,7 @@ int main(int argc, char** argv) {
       int computed_iteration = 0;
       bool next_scale = false;
 
+      float prev_error = 0.0f;
 
       Float5Image channel_error_image, id_channel_error_image, dn_channel_error_image;
       // continue computing, depending on the pressed key
@@ -371,7 +376,11 @@ int main(int argc, char** argv) {
 	    std::cerr << "T:     " << guess_t.transpose() << std::endl;
 	    const Eigen::Isometry3f& T = guess_T * full_solver.T();
 	    std::cerr << "I+D+N: ";
-	    std::cerr << "error: " << full_solver.totalError() << endl;
+            std::cerr << "error: " << full_solver.totalError() << endl;
+	    std::cerr << "error diff: "
+              << fabs(full_solver.totalError() - prev_error) << endl;
+            std::cerr << "iteration: " << computed_iteration++ << std::endl;
+            prev_error = full_solver.totalError();
 	    printTransform(t2v(T), min_value);
 	    std::cerr << endl;
 
@@ -399,7 +408,7 @@ int main(int argc, char** argv) {
 			 dn_error_image);
 
 	    if (! total_error_image.empty())
-	      cv::imshow("total error tot, id, dn", total_error_image);
+	      cv::imshow(result_window_name, total_error_image);
 	    optimize=false;
 	  }
 	}
