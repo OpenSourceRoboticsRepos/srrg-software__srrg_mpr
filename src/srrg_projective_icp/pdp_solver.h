@@ -1,6 +1,8 @@
 #pragma once
-#include "pyramid_calculator.h"
+#include <limits>
 #include <iostream>
+#include "pyramid_calculator.h"
+#include "srrg_types/vector_2d.h"
 
 namespace srrg_projective_icp {
 
@@ -38,58 +40,56 @@ class PDPSolver {
  public:
   enum MeasurementStatus {
     Good=0x00,
-    Outside=0x01,
-    DepthOutOfRange=0x02,
-    Masked=0x03,
-    DepthError=0x4,
-    DepthDerivative=0x5,
-    NormalDerivative=0x6
+    NormalDerivative=0x1,
+    Bad=0x2,
+    Outside=0x3,
+    DepthOutOfRange=0x4,
+    Masked=0x5,
+    Occluded=0x6,
+    DepthError=0x7,
+    DepthDerivative=0x8,
+    Invalid=0x9
   };
 
+  static const int _num_point_states=10;
+  
   PDPSolver();
   ~PDPSolver() {}
   inline int rows() const { return _rows; }
   inline int cols() const { return _cols; }
   
-  // set
-  inline void setFullImage(const Float5Image& full_image) {
-    _full_image = full_image;
-    _rows = _full_image.rows;
-    _cols = _full_image.cols;
-  }
-  inline void setDerivativeRows(const Float5Image& derivative_rows) {
-    _derivative_rows = derivative_rows;
-  }
-  inline void setDerivativeCols(const Float5Image& derivative_cols) {
-    _derivative_cols = derivative_cols;
-  }
+  void setFullImage(const Float5Image& full_image);
+  
+  inline void setDerivativeRows(const Float5Image& derivative_rows) { _derivative_rows = derivative_rows; }
+  inline void setDerivativeCols(const Float5Image& derivative_cols) { _derivative_cols = derivative_cols; }
+
   inline void setMask(const UnsignedCharImage& mask_image) {
     _mask_image = mask_image;
     _mask_images_set = true;
   }
-  inline void setCloud(const Cloud& cloud) { _cloud = cloud; }
+
+  inline void setCloud(const Cloud& cloud) {
+    _cloud = cloud;
+    _point_states.resize(cloud.size());
+  }
+  
   inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
     _camera_matrix = camera_matrix;
   }
+  
   inline void setMinMaxDepth(const float& min_depth, const float& max_depth) {
     _min_depth = min_depth;
     _max_depth = max_depth;
   }
+  
   inline void setDamping(const float& damping) { _damping = damping; }
   inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
   inline void setChannelErrorGeneration() {_generate_error_image = true;}
-  inline void setOmegas(const float& intensity,
-                        const float& depth,
-                        const float& normal) {
-    _omega_intensity = intensity;
-    _omega_depth = depth;
-    _omega_normal = normal;
-    _omega_normal_sqrt=std::sqrt(_omega_intensity);
-    _omega_depth_sqrt=std::sqrt(_omega_depth);
-    _omega_normal_sqrt=std::sqrt(_omega_normal);
-  }
+
+  void setOmegas(const float& intensity,
+			    const float& depth,
+			    const float& normal);
   
-  // get
   inline Eigen::Isometry3f T() { return _T; }
 
   inline Float5Image channelErrorImage() {
@@ -99,12 +99,9 @@ class PDPSolver {
     return _channel_error_image;
   }
 
-  // do stuff
   inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) {
     _T = T_;
   }
-  
-  void compute();
 
   inline float totalError() const  {return _total_error;}
   inline float numInliers() const {return _num_inliers;}
@@ -113,16 +110,55 @@ class PDPSolver {
   inline double timeJacobian() const { return _time_jacobian; }
   inline double timeLinearize() const { return _time_linearize; }
 
+  void compute();
+
+
 protected:
+  struct WorkspaceEntry {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+    WorkspaceEntry(const int index=-1,
+		   const float intensity=0.f,
+		   const float depth=std::numeric_limits<float>::max(),
+		   const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
+		   const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
+		   const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
+		   const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
+      this->index=index;
+      this->depth=depth;
+      this->intensity=intensity;
+      this->point=point;
+      this->normal=normal;
+      this->camera_point=camera_point;
+      this->image_point=image_point;
+    }  
+    int index;
+    float intensity;
+    float depth;
+    Eigen::Vector3f point;
+    Eigen::Vector3f normal;
+    Eigen::Vector3f camera_point;
+    Eigen::Vector2f image_point;
+  };
+
+  typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
+  WorkspaceImage;
+
   
   void linearize();
   
   MeasurementStatus errorAndJacobian(int& irow,
-                        int& icol,
-                        Vector5f& error,
-                        Matrix5_6f& jacobian,
-                        const RichPoint3D& full_point);
+				     int& icol,
+				     Vector5f& error,
+				     Matrix5_6f& jacobian,
+				     const RichPoint3D& full_point);
 
+  void linearizeOcclusions();
+  void initWorkspace();
+  MeasurementStatus errorAndJacobian(int& irow,
+				     int& icol,
+				     Vector5f& error,
+				     Matrix5_6f& jacobian,
+				     const WorkspaceEntry& entry);
  private:
   Eigen::Isometry3f _T;
 
@@ -160,8 +196,15 @@ protected:
 
   FloatImage _error_image;
   Float5Image _channel_error_image;
-  int _stats[7];
+  int _stats[_num_point_states];
   double _time_jacobian;
   double _time_linearize;
+  
+  /*workspace part to handle occlusions*/
+
+  std::vector<bool> _point_states;
+
+  WorkspaceImage _workspace;
+  
 };
 }
