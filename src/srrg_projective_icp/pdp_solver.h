@@ -3,6 +3,7 @@
 #include <iostream>
 #include "pyramid_calculator.h"
 #include "srrg_types/vector_2d.h"
+#include "pdp_workspace.h"
 
 namespace srrg_projective_icp {
 
@@ -31,6 +32,10 @@ using srrg_core::Vec5f;
     branch prediction hurting  checks
 
     .G
+
+    24/6/2017: update
+    I have done it
+    .G
    */
 
 class PDPSolver {
@@ -38,7 +43,7 @@ class PDPSolver {
   using Cloud=srrg_core::Cloud3D;
   
  public:
-  enum MeasurementStatus {
+  enum PointStatus {
     Good=0x00,
     NormalDerivative=0x1,
     Bad=0x2,
@@ -106,7 +111,10 @@ class PDPSolver {
   inline float totalError() const  {return _total_error;}
   inline float numInliers() const {return _num_inliers;}
 
-  const int* stats() const {return _stats;}
+
+  const std::vector<PointStatus>& measurementStates() const {return _point_states;}
+  const int* measurementStatesStats() const {return _point_states_stats;}
+  
   inline double timeJacobian() const { return _time_jacobian; }
   inline double timeLinearize() const { return _time_linearize; }
 
@@ -114,52 +122,20 @@ class PDPSolver {
 
 
 protected:
-  struct WorkspaceEntry {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-    WorkspaceEntry(const int index=-1,
-		   const float intensity=0.f,
-		   const float depth=std::numeric_limits<float>::max(),
-		   const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
-		   const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
-		   const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
-		   const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
-      this->index=index;
-      this->depth=depth;
-      this->intensity=intensity;
-      this->point=point;
-      this->normal=normal;
-      this->camera_point=camera_point;
-      this->image_point=image_point;
-    }  
-    int index;
-    float intensity;
-    float depth;
-    Eigen::Vector3f point;
-    Eigen::Vector3f normal;
-    Eigen::Vector3f camera_point;
-    Eigen::Vector2f image_point;
-  };
-
-  typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
-  WorkspaceImage;
-
-  
   void linearize();
-  
-  MeasurementStatus errorAndJacobian(int& irow,
-				     int& icol,
-				     Vector5f& error,
-				     Matrix5_6f& jacobian,
-				     const RichPoint3D& full_point);
 
-  void linearizeOcclusions();
+  // this one performs the occlusion check
+  // using  az buffer, and caching some quantities
+  // that will be used later on to compute the jacobian
+  
   void initWorkspace();
-  MeasurementStatus errorAndJacobian(int& irow,
-				     int& icol,
-				     Vector5f& error,
+  PointStatus errorAndJacobian(Vector5f& error,
 				     Matrix5_6f& jacobian,
 				     const WorkspaceEntry& entry);
- private:
+  void updateStats();
+  
+  void checkCompute();
+private:
   Eigen::Isometry3f _T;
 
   int _rows;
@@ -196,15 +172,18 @@ protected:
 
   FloatImage _error_image;
   Float5Image _channel_error_image;
-  int _stats[_num_point_states];
   double _time_jacobian;
   double _time_linearize;
-  
+
+  // what happened to each point in the cloud
+  std::vector<PointStatus> _point_states;
+  // statistics 
+  int _point_states_stats[_num_point_states];
+
   /*workspace part to handle occlusions*/
-
-  std::vector<bool> _point_states;
-
   WorkspaceImage _workspace;
+
+  
   
 };
 }
