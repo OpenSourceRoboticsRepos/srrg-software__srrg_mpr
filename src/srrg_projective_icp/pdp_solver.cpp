@@ -1,14 +1,17 @@
-#include "minimal_solver.h"
+#include "pdp_solver.h"
 #include "srrg_types/defs.h"
 #include <omp.h>
 
 using namespace std;  // evaffangulo
 
-//#define _GO_PARALLEL_
+// profiling at solver level is invasive, getTime takes substantial CPU
+// enable this only if you need to measure the time of the jacobian
+// #define __PROFILE_JACOBIAN__
+
 namespace srrg_projective_icp {
   using namespace srrg_core;
   
-  MinimalSolver::MinimalSolver() {
+  PDPSolver::PDPSolver() {
     _T = Eigen::Isometry3f::Identity();
     _camera_matrix = Eigen::Matrix3f::Identity();
     _H = Matrix6f::Identity();
@@ -45,20 +48,25 @@ namespace srrg_projective_icp {
     int y1 = y0 + 1;
     if (y1 >= img.rows) return false;
 
-    float dx = image_point.x() - (float)x0;
-    float dy = image_point.y() - (float)y0;
-
+     
     const T& v00 = img.at<T>(y0, x0);
     const T& v01 = img.at<T>(y0, x1);
     const T& v10 = img.at<T>(y1, x0);
     const T& v11 = img.at<T>(y1, x1);
 
-    value = (v00 * (1.f - dx) + v01 * dx) * (1.f - dy) +
-      (v10 * (1.f - dx) + v11 * dx) * dy;
+    
+    const float dx = image_point.x() - (float)x0;
+    const float dy = image_point.y() - (float)y0;
+    const float dx1 = 1.f-dx;
+    const float dy1 = 1.f-dy;
+
+    value =
+      (v00 * dx1 + v01 * dx) * dy1 +
+      (v10 * dx1 + v11 * dx) * dy;
     return true;
   }
 
-  MinimalSolver::MeasurementStatus MinimalSolver::errorAndJacobian(int& irow,
+  PDPSolver::MeasurementStatus PDPSolver::errorAndJacobian(int& irow,
 				       int& icol,
 				       Vector5f& error,
 				       Matrix5_6f& jacobian,
@@ -70,7 +78,7 @@ namespace srrg_projective_icp {
     MeasurementStatus status=Good;
     // remap the point
     const float intensity =
-      full_point.rgb().x(); /*pointRgb2Gray(full_point.rgb());*/
+      full_point.rgb().x(); 
     const Eigen::Vector3f robot_point = _T * full_point.point();
     const Eigen::Vector3f predicted_normal = _T.linear() * full_point.normal();
 
@@ -177,8 +185,6 @@ namespace srrg_projective_icp {
     // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
     J_proj.block<2, 3>(0, 3) *= J_pose_R;
 
-    // cerr << "reference" << error.transpose() << endl;
-
     
     // chain rule to get the jacobian
     jacobian = image_derivatives * J_proj;
@@ -188,7 +194,7 @@ namespace srrg_projective_icp {
     jacobian.block<1, 3>(1, 3) += J_pose_R.row(2);
     jacobian(1, 2) += 1;
 
-    // J_normal/dPert -= -skew(predicted normal)
+    // J_normal/dPert += skew(-predicted normal)
     jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -predicted_normal);
 
     // Omega is diagonal matrix
@@ -206,7 +212,25 @@ namespace srrg_projective_icp {
     
   }
 
-  void MinimalSolver::linearize() {
+  // speed by computing only upper prod part
+  inline void sumAAtScaled(Matrix6f& H,
+			   const Matrix5_6f& J,
+			   const float lambda) {
+    const int size=H.rows();
+    for (int r=0; r<size; r++)
+      for (int c=0; c<size; c++)
+	H(r,c)+=J.col(r).dot(J.col(c))*lambda;
+  }
+
+  inline void copyUpperPart(Matrix6f& H){
+    const int size=H.rows();
+    for (int r=0; r<size; r++)
+      for (int c=0; c<size; c++)
+	H(c,r)=H(r,c);
+  }
+  
+  void PDPSolver::linearize() {
+    _time_jacobian=0;
     _H.setZero();
     _b.setZero();
     size_t num_points = _cloud.size();
@@ -229,13 +253,22 @@ namespace srrg_projective_icp {
     srrg_core::Vec5f vec5one = 1.f;
     srrg_core::Vec5f vec5half = .5f;
     for (const RichPoint3D& rich_point : _cloud) {
+
+#ifdef  __PROFILE_JACOBIAN__
+      double t_jacobian=getTime();
+#endif //__PROFILE_JACOBIAN__
+
       MeasurementStatus status=errorAndJacobian(irow, icol, e, J, rich_point);
       _stats[status]++;
+
+#ifdef  __PROFILE_JACOBIAN__
+      _time_jacobian+=getTime()-t_jacobian;
+#endif //__PROFILE_JACOBIAN__
       
       if (status!=Good && status!=NormalDerivative) {
 	continue;
       }
-      float chi = e.transpose() * e;
+      float chi = e.dot(e);
       if (_generate_error_image) {
 	_channel_error_image.at<srrg_core::Vec5f>(irow, icol) =
           srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
@@ -251,8 +284,11 @@ namespace srrg_projective_icp {
       }
       _total_error += chi;
       _H.noalias() += J.transpose() * J * lambda;
+      //sumAAtScaled(_H,J,lambda);
       _b.noalias() += J.transpose() * e * lambda;
     }
+    //copyUpperPart(_H);
+    
     if (_verbose) {
       std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
 		<< "\t_cloud_size: " << _cloud.size() << std::endl;
@@ -262,7 +298,7 @@ namespace srrg_projective_icp {
     }
   }
 
-  void MinimalSolver::compute() {
+  void PDPSolver::compute() {
     if (_rows == 0 || _cols == 0)
       throw std::runtime_error("You forgot to setup image!");
     if (_rows != _derivative_rows.rows || _cols != _derivative_rows.cols)
@@ -279,7 +315,11 @@ namespace srrg_projective_icp {
       std::cerr
         << "You leave the damping to 0.f by default\nMay the force be with you";
 
+    
+    _time_linearize = getTime();
     linearize();
+    _time_linearize = getTime() - _time_linearize;
+    
     _H += Matrix6f::Identity() * _damping;
 
     

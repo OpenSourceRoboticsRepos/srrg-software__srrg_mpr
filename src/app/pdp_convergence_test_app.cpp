@@ -12,7 +12,7 @@
 #include <iostream>
 #include <vector>
 #include "srrg_projective_icp/pyramid_calculator.h"
-#include "srrg_projective_icp/minimal_solver.h"
+#include "srrg_projective_icp/pdp_solver.h"
 #include "cv_display_utils.h"
 
 
@@ -111,21 +111,21 @@ int main(int argc, char** argv) {
     pyramid_calculator.levelParametersVector();
 
   ///
-  MinimalSolver full_solver;
+  PDPSolver full_solver;
   full_solver.setMinMaxDepth(min_distance, max_distance);
   full_solver.setDamping(1);
   full_solver.setVerbosity(solver_verbosity);
   full_solver.setChannelErrorGeneration();
   full_solver.setOmegas(1.f, 1.f, 1.f);
 
-  MinimalSolver id_solver;
+  PDPSolver id_solver;
   id_solver.setMinMaxDepth(min_distance, max_distance);
   id_solver.setDamping(1);
   id_solver.setVerbosity(solver_verbosity);
   id_solver.setChannelErrorGeneration();
   id_solver.setOmegas(1.f, 1.f, 0.f);
 
-  MinimalSolver dn_solver;
+  PDPSolver dn_solver;
   dn_solver.setMinMaxDepth(min_distance, max_distance);
   dn_solver.setDamping(1);
   dn_solver.setVerbosity(solver_verbosity);

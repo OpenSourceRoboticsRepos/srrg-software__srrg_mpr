@@ -3,7 +3,7 @@
 #include <opencv/cv.h>
 #include <opencv/highgui.h>
 #include <srrg_system_utils/system_utils.h>
-#include "srrg_projective_icp/minimal_solver.h"
+#include "srrg_projective_icp/pdp_solver.h"
 #include <string>
 namespace srrg_projective_icp {
 

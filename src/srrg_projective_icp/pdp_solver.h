@@ -31,7 +31,7 @@ using srrg_core::Vec5f;
     .G
    */
 
-class MinimalSolver {
+class PDPSolver {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
   using Cloud=srrg_core::Cloud3D;
   
@@ -46,8 +46,8 @@ class MinimalSolver {
     NormalDerivative=0x6
   };
 
-  MinimalSolver();
-  ~MinimalSolver() {}
+  PDPSolver();
+  ~PDPSolver() {}
   inline int rows() const { return _rows; }
   inline int cols() const { return _cols; }
   
@@ -110,7 +110,10 @@ class MinimalSolver {
   inline float numInliers() const {return _num_inliers;}
 
   const int* stats() const {return _stats;}
- protected:
+  inline double timeJacobian() const { return _time_jacobian; }
+  inline double timeLinearize() const { return _time_linearize; }
+
+protected:
   
   void linearize();
   
@@ -158,5 +161,7 @@ class MinimalSolver {
   FloatImage _error_image;
   Float5Image _channel_error_image;
   int _stats[7];
+  double _time_jacobian;
+  double _time_linearize;
 };
 }

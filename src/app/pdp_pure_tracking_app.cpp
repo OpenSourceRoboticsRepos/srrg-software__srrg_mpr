@@ -7,12 +7,12 @@
 #include "srrg_messages/message_reader.h"
 #include "srrg_messages/message_writer.h"
 #include "srrg_projective_icp/pyramid_calculator.h"
-#include "srrg_projective_icp/minimal_solver.h"
+#include "srrg_projective_icp/pdp_solver.h"
 #include "cv_display_utils.h"
 
 
 //uncomment for timing stats
-#define __ANALE__
+#define __PROFILE__
 
 using namespace std;
 using namespace srrg_core;
@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
 
   /// Minimal Solver
   ///
-  MinimalSolver solver;
+  PDPSolver solver;
   solver.setMinMaxDepth(min_depth, max_depth);
   solver.setDamping(1);
   solver.setVerbosity(solver_verbosity);
@@ -142,6 +142,14 @@ int main(int argc, char** argv) {
   
   int skip=1;
   int count = 0;
+
+#ifdef __PROFILE__
+  double time_linearize_cumulative = 0;
+  double time_solver_cumulative = 0;
+  double time_pyramid_cumulative = 0;
+  double time_jacobian_cumulative = 0;
+#endif // __PROFILE__
+
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -187,9 +195,9 @@ int main(int argc, char** argv) {
       pyramid_init = true;
     }
     
-#ifdef __ANALE__
-    double bocchini_con_ingoio_pyramid_start_anale = getTime();
-#endif // __ANALE__
+#ifdef __PROFILE__
+    double time_pyramid_frame = getTime();
+#endif // __PROFILE__
     // compute a test on PyramidCalculator
     pyramid_calculator.setImages(depth_image, rgb_image);
     pyramid_calculator.compute();
@@ -199,23 +207,23 @@ int main(int argc, char** argv) {
       cerr << "first frame created" << endl;
       continue;
     }
-#ifdef  __ANALE__
-    double bocchini_con_ingoio_pyramid_total_anale =
-      getTime() - bocchini_con_ingoio_pyramid_start_anale;
-    std::cerr << "bocchini_con_ingoio_pyramid_total_anale: "
-	      << bocchini_con_ingoio_pyramid_total_anale << " anale" << endl;
-#endif // __ANALE__
+#ifdef  __PROFILE__
+    time_pyramid_frame = getTime() - time_pyramid_frame;
+    time_pyramid_cumulative += time_pyramid_frame;
+#endif // __PROFILE__
 
       
     const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
 
     solver.setT();
 
-#ifdef __ANALE__
-    double il_cazzo_solver_start_anale = getTime();
-#endif // __ANALE__
+#ifdef __PROFILE__
+    double time_solver_frame = getTime();
+#endif // __PROFILE__
     // //from lower resolution to higher
     std::ostringstream line_stream;
+    line_stream << "**********************************************************\n";
+    line_stream << "FRAME: " << number_of_frames_current_window << endl;
     for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
       int num_iterations=level_parameter_vector[idx].iterations;
 
@@ -231,6 +239,8 @@ int main(int argc, char** argv) {
       solver.setCloud(previous_pyramid[idx].cloud);
       for (size_t i = 0; i < num_iterations; ++i) {
 	solver.compute();
+	time_jacobian_cumulative += solver.timeJacobian();
+	time_linearize_cumulative += solver.timeLinearize();
 	if (i==0 || i == num_iterations-1) {
 	  line_stream << "chi: " << solver.totalError() << ", ";
 	  line_stream << "inl: " << solver.numInliers();
@@ -238,20 +248,24 @@ int main(int argc, char** argv) {
       }
       line_stream << "}, \n";
     }
-    
-    cerr << line_stream.str() << endl;
+#ifdef  __PROFILE__
+    time_solver_frame  =
+      getTime() - time_solver_frame;
+    time_solver_cumulative += time_solver_frame;
 
-#ifdef  __ANALE__
-    double il_cazzo_solver_total_anale =
-      getTime() - il_cazzo_solver_start_anale;
-    std::cerr << "il_cazzo_solver_total_anale: "
-	      << il_cazzo_solver_total_anale << " anale" << endl;
-#endif // __ANALE__
+    line_stream << "time_solver_frame: "
+		<< time_solver_frame <<  "\n";
+    line_stream << "time_pyramid_frame: "
+		<< time_pyramid_frame  << "'\n";
+#endif // __PROFILE__
+    
+    line_stream << "**********************************************************" << endl;
+    cerr << line_stream.str() << endl;
+    
       
     const Eigen::Isometry3f& T = solver.T();
     odom = odom * T.inverse();
-    std::cerr << srrg_core::t2v(odom).transpose() << std::endl;
-      
+
     ++number_of_frames_current_window;
 
     if (writing) {
@@ -265,18 +279,21 @@ int main(int argc, char** argv) {
     previous_pyramid=pyramid_levels;
 
 
-    // show timing stats
-    const double total_duration_seconds_current =
-        srrg_core::getTime() - start_time;
-    if (total_duration_seconds_current > measurement_interval_seconds) {
-      printf("\t\tcurrent fps: %5.2f\n",
-             (double)number_of_frames_current_window /
-                 total_duration_seconds_current);
-      number_of_frames_current_window = 0;
-      start_time = srrg_core::getTime();
-    }
   }
 
+#ifdef  __PROFILE__
+  std::cerr <<  "number of frames: " << number_of_frames_current_window << endl << endl;
+  std::cerr << "cumulative pyramid time: " <<
+    time_pyramid_cumulative << endl;
+  std::cerr << "cumulative jacobian time: " <<
+    time_jacobian_cumulative << endl;
+  std::cerr << "cumulative linearize time: " <<
+    time_linearize_cumulative << endl;
+  std::cerr << "cumulative solver time: " <<
+    time_solver_cumulative << endl;
+#endif // __PROFILE__
+
+  
   if (writing) {
     cerr
         << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
@@ -287,6 +304,7 @@ int main(int argc, char** argv) {
         << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
         << endl
         << endl;
+    
   }
 
   return 0;
