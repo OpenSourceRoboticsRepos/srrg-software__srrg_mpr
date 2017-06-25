@@ -1,7 +1,7 @@
 #pragma once
 #include <limits>
 #include <iostream>
-#include "pdp_pyramid_generator.h"
+#include "pdp_pyramid.h"
 #include "srrg_types/vector_2d.h"
 #include "pdp_workspace.h"
 
@@ -59,24 +59,12 @@ class PDPSolver {
   ~PDPSolver() {}
   inline int rows() const { return _rows; }
   inline int cols() const { return _cols; }
-  
-  void setFullImage(const Float5Image& full_image);
-  
-  inline void setDerivativeRows(const Float5Image& derivative_rows) { _derivative_rows = derivative_rows; }
-  inline void setDerivativeCols(const Float5Image& derivative_cols) { _derivative_cols = derivative_cols; }
 
-  inline void setMask(const UnsignedCharImage& mask_image) {
-    _mask_image = mask_image;
-    _mask_images_set = true;
-  }
-
+  void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
+  
   inline void setCloud(const Cloud& cloud) {
     _cloud = cloud;
     _point_states.resize(cloud.size());
-  }
-  
-  inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
-    _camera_matrix = camera_matrix;
   }
   
   inline void setMinMaxDepth(const float& min_depth, const float& max_depth) {
@@ -147,11 +135,9 @@ private:
   float _damping;
   float _total_error;
   int _num_inliers;
-  
-  UnsignedCharImage _mask_image;
-  Float5Image _full_image;
-  Float5Image _derivative_rows;
-  Float5Image _derivative_cols;
+
+
+  const PDPPyramidLevel* _level_ptr;
   srrg_core::Cloud3D _cloud;
 
   float _omega_intensity, _omega_intensity_sqrt;
@@ -163,13 +149,12 @@ private:
   //debug vars
   bool _verbose;
   bool _generate_error_image;
-  bool _mask_images_set;
 
   FloatImage _error_image;
   Float5Image _channel_error_image;
   double _time_jacobian;
   double _time_linearize;
-
+  
   // what happened to each point in the cloud
   std::vector<PointStatus> _point_states;
   // statistics 

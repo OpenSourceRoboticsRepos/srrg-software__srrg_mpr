@@ -227,11 +227,7 @@ int main(int argc, char** argv) {
 	          << "iter: " << num_iterations << ", "
 		  << "points: " << previous_pyramid[idx].cloud.size() << ", ";
       const PDPPyramidLevel& pyr=pyramid_levels[idx];
-      solver.setCameraMatrix(pyr.camera_matrix);
-      solver.setFullImage(pyr.full);
-      solver.setDerivativeRows(pyr.full_derivative_r);
-      solver.setDerivativeCols(pyr.full_derivative_c);
-      solver.setMask(pyr.mask);
+      solver.setPyramidLevel(pyr);
       solver.setCloud(previous_pyramid[idx].cloud);
       for (size_t i = 0; i < num_iterations; ++i) {
 	solver.compute();

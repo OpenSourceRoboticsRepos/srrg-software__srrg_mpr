@@ -47,9 +47,47 @@ namespace srrg_projective_icp {
     Float5Image full_derivative_c; //< derivative on cols of full
     Cloud3D cloud;                 //< cloud of rich points (point, normal, rgb)
 
-    void updatePyramidImage();
+    void updatePyramidFromImages();
+    void updateImagesFromPyramid();
+    inline bool getSubPixel(Vector5f& p, Matrix5_2f& d, const Eigen::Vector2f& image_point) const;
+    
     PyramidImage pyramid_image;    //< image with all stuff;
   };
+
+  bool PDPPyramidLevel::getSubPixel(Vector5f& point,
+				    Matrix5_2f& derivative,
+				    const Eigen::Vector2f& image_point) const {
+    int x0 = image_point.x();
+    int y0 = image_point.y();
+    if (! pyramid_image.inside(y0,x0)) return false;
+
+    int x1 = x0 + 1;
+    int y1 = y0 + 1;
+    if (! pyramid_image.inside(y1,x1)) return false;
+    if (mask.at<unsigned char>(y0,x0)
+	|| mask.at<unsigned char>(y0,x1)
+	|| mask.at<unsigned char>(y1,x0)
+	|| mask.at<unsigned char>(y1,x1))
+      return false;
+
+    const PyramidImageEntry& p00 = pyramid_image(y0,x0);
+    const PyramidImageEntry& p01 = pyramid_image(y0,x1);
+    const PyramidImageEntry& p10 = pyramid_image(y1,x0);
+    const PyramidImageEntry& p11 = pyramid_image(y1,x1);
+    const float dx = image_point.x() - (float)x0;
+    const float dy = image_point.y() - (float)y0;
+    const float dx1 = 1.f-dx;
+    const float dy1 = 1.f-dy;
+
+    point =
+      (p00.point * dx1 + p01.point * dx) * dy1 +
+      (p10.point * dx1 + p11.point * dx) * dy;
+
+    derivative =
+      (p00.derivatives * dx1 + p01.derivatives * dx) * dy1 +
+      (p10.derivatives * dx1 + p11.derivatives * dx) * dy;
+    return true;
+  }
 
   // vector to store a pyramid of images
   typedef std::vector<PDPPyramidLevel, Eigen::aligned_allocator<PDPPyramidLevel> > PDPPyramidLevelVector;

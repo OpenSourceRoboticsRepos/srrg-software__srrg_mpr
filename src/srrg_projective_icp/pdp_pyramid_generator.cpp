@@ -280,10 +280,12 @@ namespace srrg_projective_icp {
       }
 
       computeDerivatives(pyr);
+      pyr.updatePyramidFromImages();
       makeCloud(current_cloud,
 		current_full_image,
 		_direction_vectors_pyramid[level_num],
 		current_mask_image);
+      pyr.updateImagesFromPyramid();
       
     }
 

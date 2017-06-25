@@ -266,26 +266,14 @@ int main(int argc, char** argv) {
 	
       cerr << "image_id: " << image_id++ << endl;
 
-      full_solver.setCameraMatrix(pyr.camera_matrix);
-      full_solver.setFullImage(pyr.full);
-      full_solver.setDerivativeRows(pyr.full_derivative_r);
-      full_solver.setDerivativeCols(pyr.full_derivative_c);
       full_solver.setCloud(previous_cloud);
-      full_solver.setMask(pyr.mask);
+      full_solver.setPyramidLevel(pyr);
 
-      id_solver.setCameraMatrix(pyr.camera_matrix);
-      id_solver.setFullImage(pyr.full);
-      id_solver.setDerivativeRows(pyr.full_derivative_r);
-      id_solver.setDerivativeCols(pyr.full_derivative_c);
       id_solver.setCloud(previous_cloud);
-      id_solver.setMask(pyr.mask);
+      id_solver.setPyramidLevel(pyr);
 
-      dn_solver.setCameraMatrix(pyr.camera_matrix);
-      dn_solver.setFullImage(pyr.full);
-      dn_solver.setDerivativeRows(pyr.full_derivative_r);
-      dn_solver.setDerivativeCols(pyr.full_derivative_c);
       dn_solver.setCloud(previous_cloud);
-      dn_solver.setMask(pyr.mask);
+      dn_solver.setPyramidLevel(pyr);
 
       int computed_iteration = 0;
       bool next_scale = false;

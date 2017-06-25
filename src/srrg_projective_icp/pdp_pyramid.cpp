@@ -29,13 +29,13 @@ namespace srrg_projective_icp {
     }
   }
 
-  void PDPPyramidLevel::updatePyramidImage() {
+  void PDPPyramidLevel::updatePyramidFromImages() {
     for (int r=0; r<rows; ++r){
       const Vec5f* p_ptr = full.ptr<const Vec5f>(r);
       const Vec5f* dr_ptr = full_derivative_r.ptr<const Vec5f>(r);
       const Vec5f* dc_ptr = full_derivative_c.ptr<const Vec5f>(r);
       PyramidImageEntry* dest_ptr=pyramid_image.rowPtr(r);
-      for (int c=0; c<cols; ++c, +p_ptr, ++ dr_ptr, ++dc_ptr, ++dest_ptr){
+      for (int c=0; c<cols; ++c, ++p_ptr, ++dr_ptr, ++dc_ptr, ++dest_ptr){
 	const Vec5f& p=*p_ptr;
 	const Vec5f& dr=*dr_ptr;
 	const Vec5f& dc=*dc_ptr;
@@ -49,6 +49,39 @@ namespace srrg_projective_icp {
 	  dc[4], dr[4];
       }
     }
-      
   }
+
+  void PDPPyramidLevel::updateImagesFromPyramid() {
+    for (int r=0; r<rows; ++r){
+      Vec5f* p_ptr = full.ptr<Vec5f>(r);
+      Vec5f* dr_ptr = full_derivative_r.ptr<Vec5f>(r);
+      Vec5f* dc_ptr = full_derivative_c.ptr<Vec5f>(r);
+      const PyramidImageEntry* src_ptr=pyramid_image.rowPtr(r);
+      for (int c=0; c<cols; ++c, ++p_ptr, ++ dr_ptr, ++dc_ptr, ++src_ptr){
+	Vec5f& p=*p_ptr;
+	Vec5f& dr=*dr_ptr;
+	Vec5f& dc=*dc_ptr;
+	const PyramidImageEntry& src=*src_ptr;
+	p[0]=src.point(0);
+	p[1]=src.point(1);
+	p[2]=src.point(2);
+	p[3]=src.point(3);
+	p[4]=src.point(4);
+
+	dc[0]=src.derivatives(0,0);
+	dc[1]=src.derivatives(1,0);
+	dc[2]=src.derivatives(2,0);
+	dc[3]=src.derivatives(3,0);
+	dc[4]=src.derivatives(4,0);
+
+	dr[0]=src.derivatives(0,1);
+	dr[1]=src.derivatives(1,1);
+	dr[2]=src.derivatives(2,1);
+	dr[3]=src.derivatives(3,1);
+	dr[4]=src.derivatives(4,1);
+      }
+      
+    }
+  }
+
 }

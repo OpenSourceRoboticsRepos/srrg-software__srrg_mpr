@@ -33,7 +33,8 @@ namespace srrg_projective_icp {
     const float dy = image_point.y() - (float)y0;
     const float dx1 = 1.f-dx;
     const float dy1 = 1.f-dy;
-
+    std::cerr << "{" << x0 << "," << y0 << ":" << v00[0] << "}" << std::endl;  
+    
     value =
       (v00 * dx1 + v01 * dx) * dy1 +
       (v10 * dx1 + v11 * dx) * dy;

@@ -35,6 +35,12 @@ namespace srrg_projective_icp {
       this->camera_point=camera_point;
       this->image_point=image_point;
     }  
+    Vector5f  prediction() const {
+      Vector5f pred;
+      pred << intensity, depth, normal[0], normal[1], normal[2];
+      return pred;
+    }
+    
     int index; //< index of projected point
     float intensity; //< intensity
     float depth; //< depth
