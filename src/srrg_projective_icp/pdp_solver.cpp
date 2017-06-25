@@ -112,12 +112,10 @@ namespace srrg_projective_icp {
   }
   
   PDPSolver::PointStatus PDPSolver::errorAndJacobian(Vector5f& error,
-							   Matrix5_6f& jacobian,
-							   const WorkspaceEntry& entry) {
+						     Matrix5_6f& jacobian,
+						     const WorkspaceEntry& entry) {
     using namespace std;
-    if (entry.index<0)
-      return Invalid;
-    
+   
     PointStatus status=Good;
     const float& intensity = entry.intensity;
     const float& z = entry.depth;
@@ -157,8 +155,8 @@ namespace srrg_projective_icp {
       return DepthError;
 
     //fetch the derivatives
-    getSubpixel(dx, _derivative_rows, image_point);
-    getSubpixel(dy, _derivative_cols, image_point);
+    getSubpixel(dy, _derivative_rows, image_point);
+    getSubpixel(dx, _derivative_cols, image_point);
 
     //... with the '-' sign already, they are derivatives of  a subtracted quantity
     Matrix5_2f image_derivatives;  
@@ -250,7 +248,7 @@ namespace srrg_projective_icp {
 	  continue;
 	PointStatus status=errorAndJacobian(e, J, entry);
 	_point_states[entry.index]=status;
-	if (status!=Good && status!=NormalDerivative) {
+	if (status!=Good) {
 	  continue;
 	}
 	float chi = e.dot(e);

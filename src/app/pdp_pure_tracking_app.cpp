@@ -6,11 +6,9 @@
 #include "srrg_messages/message_timestamp_synchronizer.h"
 #include "srrg_messages/message_reader.h"
 #include "srrg_messages/message_writer.h"
-#include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/pdp_utils.h"
-
-
 
 //uncomment for timing stats
 #define __PROFILE__
@@ -18,25 +16,6 @@
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
-
-void visualizeImages(const Float5Image& image) {
-  std::vector<cv::Mat> splitted_img;
-  cv::split(image, splitted_img);
-
-  cv::imshow("channel #1", splitted_img[0]);
-  cv::imshow("channel #2", splitted_img[1]);
-
-  std::vector<cv::Mat> normal_splitted;
-  normal_splitted.resize(3);
-  normal_splitted[0] = splitted_img[2];
-  normal_splitted[1] = splitted_img[3];
-  normal_splitted[2] = splitted_img[4];
-  cv::Mat normal_image;
-  cv::merge(normal_splitted, normal_image);
-
-  cv::imshow("channel #3~#5", normal_image);
-  cv::waitKey(0);
-}
 
 const char* banner[] = {
     "\n\nUsage:   "
@@ -111,17 +90,17 @@ int main(int argc, char** argv) {
     
   /// Pyramid Calculator
   ///
-  PyramidCalculator pyramid_calculator;
-  pyramid_calculator.setDebug(false);
-  pyramid_calculator.setMinMaxDepth(min_depth, max_depth);
+  PDPPyramidGenerator pdp_pyramid_generator;
+  pdp_pyramid_generator.setDebug(false);
+  pdp_pyramid_generator.setMinMaxDepth(min_depth, max_depth);
  
   
-  //pyramid_calculator.addLevelParameter(2, 3);
-  pyramid_calculator.addLevelParameter(4, 10);
-  pyramid_calculator.addLevelParameter(8, 50);
+  //pdp_pyramid_generator.addLevelParameter(2, 3);
+  pdp_pyramid_generator.addLevelParameter(4, 10);
+  pdp_pyramid_generator.addLevelParameter(8, 50);
   
-  const LevelParametersVector& level_parameter_vector =
-      pyramid_calculator.levelParameters();
+  const PDPLevelParametersVector& level_parameter_vector =
+      pdp_pyramid_generator.levelParameters();
 
   /// Minimal Solver
   ///
@@ -156,7 +135,7 @@ int main(int argc, char** argv) {
 
   
   // The Cloud and pyramid
-  PyramidLevelVector previous_pyramid;
+  PDPPyramidLevelVector previous_pyramid;
   
   int skip=1;
   int count = 0;
@@ -207,8 +186,8 @@ int main(int argc, char** argv) {
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
-      pyramid_calculator.setRowsCols(rows, cols);
-      pyramid_calculator.setCameraMatrix(K);
+      pdp_pyramid_generator.setRowsCols(rows, cols);
+      pdp_pyramid_generator.setCameraMatrix(K);
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }
@@ -216,12 +195,12 @@ int main(int argc, char** argv) {
 #ifdef __PROFILE__
     double time_pyramid_frame = getTime();
 #endif // __PROFILE__
-    // compute a test on PyramidCalculator
-    pyramid_calculator.setImages(depth_image, rgb_image);
-    pyramid_calculator.compute();
+    // compute a test on PDPPyramidGenerator
+    pdp_pyramid_generator.setImages(depth_image, rgb_image);
+    pdp_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pyramid_calculator.pyramidLevels();
+      previous_pyramid=pdp_pyramid_generator.pyramidLevels();
       cerr << "first frame created" << endl;
       continue;
     }
@@ -231,7 +210,7 @@ int main(int argc, char** argv) {
 #endif // __PROFILE__
 
       
-    const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
+    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramidLevels();
 
     solver.setT();
 
@@ -248,7 +227,7 @@ int main(int argc, char** argv) {
       line_stream << "Level: " << " { num: " << idx << ", "
 	          << "iter: " << num_iterations << ", "
 		  << "points: " << previous_pyramid[idx].cloud.size() << ", ";
-      const PyramidLevel& pyr=pyramid_levels[idx];
+      const PDPPyramidLevel& pyr=pyramid_levels[idx];
       solver.setCameraMatrix(pyr.camera_matrix);
       solver.setFullImage(pyr.full);
       solver.setDerivativeRows(pyr.full_derivative_r);

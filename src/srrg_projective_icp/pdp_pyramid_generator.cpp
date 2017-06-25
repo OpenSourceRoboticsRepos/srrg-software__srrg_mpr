@@ -1,7 +1,7 @@
 #include <srrg_image_utils/point_image_utils.h>
 #include <srrg_image_utils/depth_utils.h>
 #include "pdp_utils.h"
-#include "pyramid_calculator.h"
+#include "pdp_pyramid_generator.h"
 
 // uncomment to visualize the derivatives(Sobel)
 //#define __CHECK_DERIVATIVES__
@@ -17,38 +17,34 @@ namespace srrg_projective_icp {
   //    Float5image, by using srrg_types Array2D, where an item of the array
   //    has all required fields (int, depth, normal, and derivatives)
   // 2. reimplement the resize on this
-  // 3. reimplement a derivative (not SOBEL!!!!) on this structure
+  // 3. reimplement a derivative (not SOBEL!!!!) on this structure /*done*/
   // ALL OF THE ABOVE AFTER THE PAPER
   //
   // .G
   
   
-
   
-  PyramidCalculator::PyramidCalculator() {
+  PDPPyramidGenerator::PDPPyramidGenerator(const Eigen::Matrix3f& K) {
     _normal_cross_region_size=3;
     _normal_blur_region_size=3;
     _min_depth=0.3f;
     _max_depth=10.f;
-    _max_normal_endpoint_distance=0.3;
+    _normal_max_endpoint_distance=0.3;
     
     // filtering policies
     _intensity_derivative_threshold=10;
     _depth_derivative_threshold = 0.5;
-    _normals_derivative_threshold= 0.01;
+    _normals_derivative_threshold= 0.1;
     _intensity_policy=Ignore;
     _depth_policy=Suppress;
     _normals_policy=Clamp;
-
-
-  }
-
-  PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K)
-    : PyramidCalculator() {
+    _rows=0;
+    _cols=0;
+    _containers_ready = false;
     setCameraMatrix(K);
   }
 
-  void PyramidCalculator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
+  void PDPPyramidGenerator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
 					   const srrg_core::RGBImage& rgb_image) {
     if (depth_image.size()!=cv::Size(_cols, _rows)) {
       cerr << depth_image.rows << "x" << depth_image.cols << endl;
@@ -61,7 +57,7 @@ namespace srrg_projective_icp {
   }
 
   
-  void PyramidCalculator::setImages(const srrg_core::RawDepthImage& depth_image,
+  void PDPPyramidGenerator::setImages(const srrg_core::RawDepthImage& depth_image,
 				    const srrg_core::RGBImage& rgb_image) {
     checkImageSizes(depth_image, rgb_image);
     // transform millimeters to meters
@@ -79,18 +75,14 @@ namespace srrg_projective_icp {
     _gray_image = gray_image * (1. / 255);
   }
 
-  void PyramidCalculator::addLevelParameter(const int s, const int it) {
-    _level_parameter_vector.push_back(LevelParameters(s, it));
-    _k_vec_computed = false;
-    if (_debug) {
-      std::cerr << "|PyramidCalculator|addLevelParameter(" << s << ", " << it
-		<< ")|" << std::endl;
-    }
+  void PDPPyramidGenerator::addLevelParameter(const int s, const int it) {
+    _level_parameter_vector.push_back(PDPLevelParameters(s, it));
+    _containers_ready = false;
   }
 
-  void PyramidCalculator::prepareContainers() {
-    if (_k_vec_computed) { return; }
-    if (_K == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0) {
+  void PDPPyramidGenerator::prepareContainers() {
+    if (_containers_ready) { return; }
+    if (_camera_matrix == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0) {
       throw std::runtime_error("Cannot prepare containers.");
     }
 
@@ -98,51 +90,74 @@ namespace srrg_projective_icp {
     _pyramid_levels.resize(num_levels);
     _direction_vectors_pyramid.resize(num_levels);
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
-      const LevelParameters& param=_level_parameter_vector[level_num];
-      PyramidLevel& level=_pyramid_levels[level_num];
+      const PDPLevelParameters& param=_level_parameter_vector[level_num];
+      PDPPyramidLevel& level=_pyramid_levels[level_num];
       Float3Image& direction_image=_direction_vectors_pyramid[level_num];
 
       const float& camera_scaling = 1. / (float)param.scale;
       const float rows = camera_scaling * (float)_rows;
       const float cols = camera_scaling * (float)_cols;
       
-      level=PyramidLevel(rows,cols);
+      level=PDPPyramidLevel(rows,cols);
       Eigen::Matrix3f& scaled_K = level.camera_matrix;
-      scaled_K=_K; 
+      scaled_K=_camera_matrix; 
       scaled_K.block<2, 3>(0, 0) *= camera_scaling;
       scaled_K.row(2) << 0, 0, 1;
       direction_image.create(rows, cols);
       srrg_core::initializePinholeDirections(direction_image, scaled_K); 
       
     }
-    _k_vec_computed = true;
+    _containers_ready = true;
     // compute image directions
     _direction_vectors_image.create(_rows, _cols);
-    srrg_core::initializePinholeDirections(_direction_vectors_image, _K); 
+    srrg_core::initializePinholeDirections(_direction_vectors_image, _camera_matrix); 
 
   }
 
-  void PyramidCalculator::filterDerivatives(PyramidLevel& level) {
-    // squared norms
+  void PDPPyramidGenerator::computeDerivatives(PDPPyramidLevel&  pyr) {
+    using namespace srrg_core;
+    const Float5Image& full_img=pyr.full;
+    Float5Image& dr_img=pyr.full_derivative_r;
+    Float5Image& dc_img=pyr.full_derivative_c;
+
+    // these are for the normalization
     const float i2 = pow(_intensity_derivative_threshold,2);
     const float d2 = pow(_depth_derivative_threshold,2);
     const float n2 = pow(_depth_derivative_threshold,2);
-    const int rows=level.full_derivative_r.rows;
-    const int cols=level.full_derivative_r.cols;
     
-    for (int r=0; r<rows; ++r){
-      srrg_core::Vec5f* dr_ptr=level.full_derivative_r.ptr<srrg_core::Vec5f>(r);
-      srrg_core::Vec5f* dc_ptr=level.full_derivative_c.ptr<srrg_core::Vec5f>(r);
-      unsigned char* mask_ptr=level.mask.ptr<unsigned char>(r);
-      for (int c=0; c<cols; ++c, ++dc_ptr, ++dr_ptr, ++mask_ptr) {
-	//cerr << "r: " << r << ", c: " << c << endl;
-	// if point already masted, we ignore it
-	if (*mask_ptr) 
-	  continue;
-	srrg_core::Vec5f dr=*dr_ptr;
-	srrg_core::Vec5f dc=*dc_ptr;
+    const int rows=pyr.rows;
+    const int cols=pyr.cols;
 
-	// compute norms and implement policy
+    // we start from 1st row
+    for (int r=1; r<rows; ++r){
+
+      // fetch the row vectors
+      // in the iteration below we start from the 1st column
+      // so we increment the pointers by 1 
+
+      unsigned char* mask_ptr=pyr.mask.ptr<unsigned char>(r)+1;
+      const Vec5f* full_ptr_r0=full_img.ptr<const Vec5f>(r-1)+1;
+      const Vec5f* full_ptr=full_img.ptr<const Vec5f>(r)+1;
+      const Vec5f* full_ptr_r1=full_img.ptr<const Vec5f>(r+1)+1;
+      Vec5f* dr_ptr=dr_img.ptr<Vec5f>(r)+1;
+      Vec5f* dc_ptr=dc_img.ptr<Vec5f>(r)+1;
+
+      for (int c=1; c<cols-1;
+	     ++c, ++full_ptr_r0, ++full_ptr, ++full_ptr_r1,
+	       ++dc_ptr, ++dr_ptr, ++mask_ptr){
+	
+	const Vec5f& point_r0=*full_ptr_r0;
+	const Vec5f& point_r1=*full_ptr_r1;
+	const Vec5f& point_c0=*(full_ptr-1);
+	const Vec5f& point_c1=*(full_ptr+1);
+	Vec5f& dr = *dr_ptr;
+	Vec5f& dc = *dc_ptr;
+	
+	dr = .5*point_r1 - .5*point_r0;
+	dc = .5*point_c1 - .5*point_c0;
+
+	// here we ignore, clamp or suppress
+	// the derivatives according to the selected policy
 	float inorm2=dr[0]*dr[0]+dc[0]*dc[0];
 	if (inorm2>i2) {
 	  float nfactor=sqrt(i2/inorm2);
@@ -196,7 +211,7 @@ namespace srrg_projective_icp {
     }
   }
 
-  void PyramidCalculator::compute() {
+  void PDPPyramidGenerator::compute() {
     using namespace std;
     using namespace srrg_core;
 
@@ -220,7 +235,7 @@ namespace srrg_projective_icp {
     
     computeSimpleNormals(normal_image, points_image,
 			 _normal_cross_region_size,
-			 _normal_cross_region_size, _max_normal_endpoint_distance);
+			 _normal_cross_region_size, _normal_max_endpoint_distance);
     
     normalBlur(computed_normals, normal_image,
 	       _normal_blur_region_size);
@@ -228,14 +243,12 @@ namespace srrg_projective_icp {
 
     Float5Image source_full_image;
     foldFloat5Image(source_full_image, _gray_image, _depth_image, computed_normals);
-    cv::Mat source_full_image_derivative_row, source_full_image_derivative_col;
-
 
     // iterate over _level_parameter_vector
     // double start_time = srrg_core::getTime();
     size_t num_levels=_pyramid_levels.size();
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
-      PyramidLevel& pyr=_pyramid_levels[level_num];
+      PDPPyramidLevel& pyr=_pyramid_levels[level_num];
       const Eigen::Matrix3f& K = pyr.camera_matrix;
       const float& fx = K(0, 0);
       const float& fy = K(1, 1);
@@ -266,22 +279,14 @@ namespace srrg_projective_icp {
 	current_mask_image = _mask_image;
       }
 
-      
-      cv::Sobel(current_full_image, current_full_image_derivative_r, CV_32F, 1, 0,
-		3, 1, 0, cv::BORDER_DEFAULT);
-
-      cv::Sobel(current_full_image, current_full_image_derivative_c, CV_32F, 0, 1,
-		3, 1, 0, cv::BORDER_DEFAULT);
-
-      filterDerivatives(pyr); 
-      
+      computeDerivatives(pyr);
       makeCloud(current_cloud,
 		current_full_image,
 		_direction_vectors_pyramid[level_num],
 		current_mask_image);
       
       if (_debug) {
-	std::cerr << "|PyramidCalculator|compute|Sobel|done|" << std::endl;
+	std::cerr << "|PDPPyramidGenerator|compute|Sobel|done|" << std::endl;
       }
 
       if (_debug) { cv::waitKey(1); }

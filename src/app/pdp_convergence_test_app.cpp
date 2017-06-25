@@ -11,7 +11,7 @@
 #include <srrg_messages/pinhole_image_message.h>
 #include <iostream>
 #include <vector>
-#include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/pdp_utils.h"
 
@@ -98,16 +98,16 @@ int main(int argc, char** argv) {
 
   /// Pyramid Calculator
   ///
-  PyramidCalculator pyramid_calculator;
-  pyramid_calculator.setDebug(false);
+  PDPPyramidGenerator pdp_pyramid_generator;
+  pdp_pyramid_generator.setDebug(false);
 
-  //pyramid_calculator.addLevelParameter(1, 2);
-  pyramid_calculator.addLevelParameter(2, 4);
-  pyramid_calculator.addLevelParameter(4, 8);
-  pyramid_calculator.addLevelParameter(8, 20);
+  //pdp_pyramid_generator.addLevelParameter(1, 2);
+  pdp_pyramid_generator.addLevelParameter(2, 4);
+  pdp_pyramid_generator.addLevelParameter(4, 8);
+  pdp_pyramid_generator.addLevelParameter(8, 20);
 
-  const LevelParametersVector& level_parameter_vector =
-    pyramid_calculator.levelParameters();
+  const PDPLevelParametersVector& level_parameter_vector =
+    pdp_pyramid_generator.levelParameters();
 
   ///
   PDPSolver full_solver;
@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
   odom.setIdentity();
 
   // The Cloud and pyramid
-  PyramidLevelVector previous_pyramid;
+  PDPPyramidLevelVector previous_pyramid;
   
   // Transfor to be found by the solver
   Vector6f guess_t;
@@ -208,22 +208,22 @@ int main(int argc, char** argv) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
-      pyramid_calculator.setRowsCols(rows, cols);
-      pyramid_calculator.setCameraMatrix(K);
+      pdp_pyramid_generator.setRowsCols(rows, cols);
+      pdp_pyramid_generator.setCameraMatrix(K);
       pyramid_init = true;
     }
 
 
-    // compute a test on PyramidCalculator
-    pyramid_calculator.setImages(depth_image, rgb_image);
-    pyramid_calculator.compute();
+    // compute a test on PDPPyramidGenerator
+    pdp_pyramid_generator.setImages(depth_image, rgb_image);
+    pdp_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pyramid_calculator.pyramidLevels();
+      previous_pyramid=pdp_pyramid_generator.pyramidLevels();
       continue;
     }
   
-    const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
+    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramidLevels();
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)
@@ -243,7 +243,7 @@ int main(int argc, char** argv) {
 	next_image = false;
 	break;
       }
-      const PyramidLevel& pyr=pyramid_levels[idx];
+      const PDPPyramidLevel& pyr=pyramid_levels[idx];
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
       
       cerr << "showing images" << endl;

@@ -1,7 +1,7 @@
 #pragma once
 #include <limits>
 #include <iostream>
-#include "pyramid_calculator.h"
+#include "pdp_pyramid_generator.h"
 #include "srrg_types/vector_2d.h"
 
 namespace srrg_projective_icp {

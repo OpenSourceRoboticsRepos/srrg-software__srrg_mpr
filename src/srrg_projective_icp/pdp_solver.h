@@ -1,7 +1,7 @@
 #pragma once
 #include <limits>
 #include <iostream>
-#include "pyramid_calculator.h"
+#include "pdp_pyramid_generator.h"
 #include "srrg_types/vector_2d.h"
 #include "pdp_workspace.h"
 
@@ -45,18 +45,15 @@ class PDPSolver {
  public:
   enum PointStatus {
     Good=0x00,
-    NormalDerivative=0x1,
-    Bad=0x2,
-    Outside=0x3,
-    DepthOutOfRange=0x4,
-    Masked=0x5,
-    Occluded=0x6,
-    DepthError=0x7,
-    DepthDerivative=0x8,
-    Invalid=0x9
+    Outside=0x1,
+    DepthOutOfRange=0x2,
+    Masked=0x3,
+    Occluded=0x4,
+    DepthError=0x5,
+    Invalid=0x7
   };
 
-  static const int _num_point_states=10;
+  static const int _num_point_states=8;
   
   PDPSolver();
   ~PDPSolver() {}
