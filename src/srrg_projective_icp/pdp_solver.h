@@ -141,8 +141,6 @@ namespace srrg_projective_icp {
 
     /*workspace part to handle occlusions*/
     WorkspaceImage _workspace;
-
-  
-  
   };
+
 }

@@ -54,6 +54,10 @@ int main(int argc, char** argv) {
   std::string rgb_topic = "";
   std::string filename = "";
   std::string output_filename = "";
+  std::string result_window_name = "total error tot, id, dn";
+  std::string pyramid_window_name = "pyramid";
+  cv::namedWindow(result_window_name, CV_WINDOW_NORMAL);
+  cv::namedWindow(pyramid_window_name, CV_WINDOW_NORMAL);
   bool solver_verbosity = false;
 
   std::vector<std::string> depth_topics;
@@ -92,7 +96,7 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
-  
+
   float min_distance=0.3f;
   float max_distance=5.f;
 
@@ -180,20 +184,20 @@ int main(int argc, char** argv) {
     if (! synchronizers[0].messagesReady()) {
       continue;
     }
-    cerr << "messages ready" << endl; 
+    cerr << "messages ready" << endl;
     count++;
     if (count<skip){
       synchronizers[0].reset();
       continue;
     }
     count=0;
-     
+
     PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
     depth_msg =
       dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
     rgb_msg =
       dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
-    
+
     if (!depth_msg || ! rgb_msg) { continue; }
 
     RGBImage rgb_image;
@@ -244,7 +248,7 @@ int main(int argc, char** argv) {
       }
       const PDPPyramidLevel& pyr=pyramid_levels[idx];
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
-      
+
       cerr << "showing images" << endl;
       Float3Image full_assembled_dcol;
       // no offset no scaling on intensity
@@ -284,9 +288,10 @@ int main(int argc, char** argv) {
 		   full_dcol_assembled);
       
       cv::imshow("pyramid", total_pyramid_image);
+
       cerr << "camera matrix: " << endl;
       cerr << pyr.camera_matrix << endl;
-	
+
       cerr << "image_id: " << image_id++ << endl;
 
       full_solver.setCloud(previous_cloud);
@@ -301,7 +306,8 @@ int main(int argc, char** argv) {
       int computed_iteration = 0;
       bool next_scale = false;
 
-	
+      float prev_error = 0.0f;
+
       Float5Image channel_error_image, id_channel_error_image, dn_channel_error_image;
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
@@ -370,7 +376,7 @@ int main(int argc, char** argv) {
 
 	  if(next_scale || next_image)
 	    break;
-	
+
 	  if (optimize) {
 	    full_solver.compute();
 	    id_solver.compute();
@@ -380,10 +386,14 @@ int main(int argc, char** argv) {
 	    std::cerr << "T:     " << guess_t.transpose() << std::endl;
 	    const Eigen::Isometry3f& T = guess_T * full_solver.T();
 	    std::cerr << "I+D+N: ";
-	    std::cerr << "error: " << full_solver.totalError() << endl;
+            std::cerr << "error: " << full_solver.totalError() << endl;
+	    std::cerr << "error diff: "
+              << fabs(full_solver.totalError() - prev_error) << endl;
+            std::cerr << "iteration: " << computed_iteration++ << std::endl;
+            prev_error = full_solver.totalError();
 	    printTransform(t2v(T), min_value);
 	    std::cerr << endl;
-	  
+
 	    const Eigen::Isometry3f& T_id = guess_T * id_solver.T();
 	    std::cerr << "I+D:   ";
 	    std::cerr << "error: " << id_solver.totalError() << endl;
@@ -395,7 +405,6 @@ int main(int argc, char** argv) {
 	    std::cerr << "D+N:   ";
 	    printTransform(t2v(T_dn),min_value);
 	    std::cerr << endl;
-
 
 	    Float3Image full_error_image;
 	    Float3Image id_error_image;
@@ -409,7 +418,7 @@ int main(int argc, char** argv) {
 			 dn_error_image);
 
 	    if (! total_error_image.empty())
-	      cv::imshow("total error tot, id, dn", total_error_image);
+	      cv::imshow(result_window_name, total_error_image);
 	    optimize=false;
 	  }
 	}
@@ -418,7 +427,7 @@ int main(int argc, char** argv) {
     previous_pyramid=pyramid_levels;
 
     ++number_of_frames_current_window;
-    
+
   }
   return 0;
 }
