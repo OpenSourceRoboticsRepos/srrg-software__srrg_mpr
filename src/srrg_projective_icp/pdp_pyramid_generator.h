@@ -1,18 +1,10 @@
 #pragma once
 #include <iostream>
-#include <srrg_system_utils/system_utils.h>
 #include <srrg_types/cloud_3d.h>
 #include <vector>
+#include "pdp_pyramid.h"
 
 namespace srrg_projective_icp {
-  using srrg_core::Float3Image;
-  using srrg_core::RawDepthImage;
-  using srrg_core::Float5Image;
-  using srrg_core::FloatImage;
-  using srrg_core::IntImage;
-  using srrg_core::UnsignedCharImage;
-  using srrg_core::Cloud3D;
-
 
   /** Parameters for one level */
   struct PDPLevelParameters {
@@ -31,39 +23,6 @@ namespace srrg_projective_icp {
   typedef std::vector<PDPLevelParameters> PDPLevelParametersVector;
 
 
-  /**
-     this contains one level of the images and cloud in the pyramid
-   */
-  struct PDPPyramidLevel {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-    PDPPyramidLevel(int rows_=0, int cols_=0) {
-      rows=rows_;
-      cols=cols_;
-      if (rows && cols) {
-	depth.create(rows, cols);
-	gray.create(rows, cols);
-	normals.create(rows,cols);
-	mask.create(rows, cols);
-	full.create(rows,cols);
-	full_derivative_r.create(rows, cols);
-	full_derivative_c.create(rows, cols);
-      }
-    }
-    int rows;                      //< num rows of all images the level
-    int cols;                      //< num cols of all images
-    Eigen::Matrix3f camera_matrix; //< camera matrix for level
-    FloatImage depth;              //< depth image (mm) 
-    FloatImage gray;               //< gray image, white is 1.0f 
-    Float3Image normals;           //<3 channels of normals
-    UnsignedCharImage mask;        //< mask of invalid pixels, 1 means pixel is bad
-    Float5Image full;              //< 5 channels image [intensity, depth, nx, ny, nz]
-    Float5Image full_derivative_r; //< derivative on rows of full
-    Float5Image full_derivative_c; //< derivative on cols of full
-    Cloud3D cloud;                 //< cloud of rich points (point, normal, rgb)
-  };
-
-  // vector to store a pyramid of images
-  typedef std::vector<PDPPyramidLevel, Eigen::aligned_allocator<PDPPyramidLevel> > PDPPyramidLevelVector;
 
   /**
      Pyramid Generator class. Follows the init, set, compute paradigm.
@@ -81,7 +40,7 @@ namespace srrg_projective_icp {
      - set it with setImages(...)
      - call compute(). This will do the job
 
-     The result is stored in a PDPPyramidLevelVector kept internally.
+     The result is stored in a PDPPyramid kept internally.
      You can copy the result if you need
   */
   
@@ -97,9 +56,6 @@ namespace srrg_projective_icp {
 
     // d_tors
     ~PDPPyramidGenerator() {}
-
-    //! enable/disable debug information
-    inline void setDebug(const bool debug) { _debug = debug; }
 
     //! sets camera matrix
     inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
@@ -128,7 +84,7 @@ namespace srrg_projective_icp {
     }
 
     //! retrieves the pyramid vector calculated after compute
-    inline PDPPyramidLevelVector& pyramidLevels() {return _pyramid_levels;}
+    inline PDPPyramid& pyramidLevels() {return _pyramid_levels;}
     
     // adds a level at the end of the parameter vector
     void addLevelParameter(const int scale, const int iterations);
@@ -196,7 +152,7 @@ namespace srrg_projective_icp {
     // computes the derivatives and applies the filtering
     void computeDerivatives(PDPPyramidLevel& level);
     
-    PDPPyramidLevelVector _pyramid_levels;                      //< configuration
+    PDPPyramid _pyramid_levels;                      //< configuration
     Eigen::Matrix3f _camera_matrix;                          //< camera_matrix
     int _rows;                                               //< rows of the input image
     int _cols;                                               //< cols of input image
@@ -217,8 +173,6 @@ namespace srrg_projective_icp {
 
     //! where the parameters are stored
     PDPLevelParametersVector _level_parameter_vector;
-    bool _debug = false;
-
     
     float _min_depth;                                        //< min depth (below is masked)
     float _max_depth;                                        //< max depth (above is masked)

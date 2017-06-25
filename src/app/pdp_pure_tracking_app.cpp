@@ -91,7 +91,6 @@ int main(int argc, char** argv) {
   /// Pyramid Calculator
   ///
   PDPPyramidGenerator pdp_pyramid_generator;
-  pdp_pyramid_generator.setDebug(false);
   pdp_pyramid_generator.setMinMaxDepth(min_depth, max_depth);
  
   

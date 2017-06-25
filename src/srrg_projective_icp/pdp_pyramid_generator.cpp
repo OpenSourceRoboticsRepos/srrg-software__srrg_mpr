@@ -285,11 +285,6 @@ namespace srrg_projective_icp {
 		_direction_vectors_pyramid[level_num],
 		current_mask_image);
       
-      if (_debug) {
-	std::cerr << "|PDPPyramidGenerator|compute|Sobel|done|" << std::endl;
-      }
-
-      if (_debug) { cv::waitKey(1); }
     }
 
     double end_method = srrg_core::getTime();

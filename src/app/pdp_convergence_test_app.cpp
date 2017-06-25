@@ -99,8 +99,7 @@ int main(int argc, char** argv) {
   /// Pyramid Calculator
   ///
   PDPPyramidGenerator pdp_pyramid_generator;
-  pdp_pyramid_generator.setDebug(false);
-
+  
   //pdp_pyramid_generator.addLevelParameter(1, 2);
   pdp_pyramid_generator.addLevelParameter(2, 4);
   pdp_pyramid_generator.addLevelParameter(4, 8);
