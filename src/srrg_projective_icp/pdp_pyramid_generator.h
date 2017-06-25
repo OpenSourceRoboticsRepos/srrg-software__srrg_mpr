@@ -59,6 +59,8 @@ namespace srrg_projective_icp {
 
     //! sets camera matrix
     inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
+      if (_camera_matrix==camera_matrix)
+	return;
       _camera_matrix=camera_matrix;
       _containers_ready=false;
     }
@@ -137,6 +139,8 @@ namespace srrg_projective_icp {
     void compute();
     
   private:
+
+    
     //! prepares the storage
     void prepareContainers();
 
@@ -151,6 +155,9 @@ namespace srrg_projective_icp {
 
     // computes the derivatives and applies the filtering
     void computeDerivatives(PDPPyramidLevel& level);
+
+    void makeCloud(PDPPyramidLevel& level,
+		   const Float3Image& direction_vectors);
     
     PDPPyramid _pyramid_levels;                      //< configuration
     Eigen::Matrix3f _camera_matrix;                          //< camera_matrix
@@ -168,9 +175,7 @@ namespace srrg_projective_icp {
     //! of pixels, to compute cloud from image
     Float3Image _direction_vectors_image;
 
-    //! pyramid of direction vectors for fast cloud computation
-    std::vector<Float3Image> _direction_vectors_pyramid;
-
+    
     //! where the parameters are stored
     PDPLevelParametersVector _level_parameter_vector;
     
@@ -209,5 +214,22 @@ namespace srrg_projective_icp {
     float _normals_derivative_threshold;
     //! policy: default is clamp
     FilterPolicy _normals_policy;
+
+    // this contains some temporaries
+    // rewritten during the iterations to avoid newing stuff
+    // it will be blasted when we implement the resize operation
+    // for pyramid_levels
+    struct WorkspaceEntry {
+      void resize(int rows, int cols);
+      int rows=0;
+      int cols=0;
+      Float3Image direction_vectors;
+      FloatImage  intensity;
+      FloatImage  depth;
+      Float3Image scaled_normals;
+      Float3Image normals;
+    };
+    std::vector<WorkspaceEntry> _workspace;
+
   };
 }

@@ -34,7 +34,9 @@ namespace srrg_projective_icp {
       this->normal=normal;
       this->camera_point=camera_point;
       this->image_point=image_point;
-    }  
+    }
+    
+    // sugar
     Vector5f  prediction() const {
       Vector5f pred;
       pred << intensity, depth, normal[0], normal[1], normal[2];

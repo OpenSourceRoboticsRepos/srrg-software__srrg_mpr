@@ -246,19 +246,42 @@ int main(int argc, char** argv) {
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
       
       cerr << "showing images" << endl;
-      Float3Image full_assembled;
-      Float3Image full_assembled_drow;
       Float3Image full_assembled_dcol;
       // no offset no scaling on intensity
       // no offset, scaling at 0.3 on depth
       // default for normals
-      assembleFloat5Image(full_assembled, pyr.full, 0.0, 1., 0.0, 0.3);
-      assembleFloat5Image(full_assembled_drow, pyr.full_derivative_r, 0.5, 0.5, 0.5, 0.5);
-      assembleFloat5Image(full_assembled_dcol, pyr.full_derivative_c, 0.5, 0.5, 0.5, 0.5);
+
+      FloatImage full_depth     = pyr.getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::Plain);
+      FloatImage full_intensity = pyr.getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::Plain);
+      Float3Image full_normals  = pyr.getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::Plain);
+      Float5Image full_folded;
+      foldFloat5Image(full_folded, full_intensity, full_depth, full_normals);
+      Float3Image full_assembled;
+      assembleFloat5Image(full_assembled, full_folded, 0.0, 1., 0.0, 0.3);
+
+
+      FloatImage full_drow_depth     = pyr.getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::RowDerivative);
+      FloatImage full_drow_intensity = pyr.getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::RowDerivative);
+      Float3Image full_drow_normals  = pyr.getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::RowDerivative);
+      Float5Image full_drow_folded;
+      foldFloat5Image(full_drow_folded, full_drow_intensity, full_drow_depth, full_drow_normals);
+      Float3Image full_drow_assembled;
+      assembleFloat5Image(full_drow_assembled, full_drow_folded, 0.0, 1., 0.0, 0.3);
+
+
+      FloatImage full_dcol_depth     = pyr.getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::ColumnDerivative);
+      FloatImage full_dcol_intensity = pyr.getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::ColumnDerivative);
+      Float3Image full_dcol_normals  = pyr.getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::ColumnDerivative);
+      Float5Image full_dcol_folded;
+      foldFloat5Image(full_dcol_folded, full_dcol_intensity, full_dcol_depth, full_dcol_normals);
+      Float3Image full_dcol_assembled;
+      assembleFloat5Image(full_dcol_assembled, full_dcol_folded, 0.0, 1., 0.0, 0.3);
+
+      
       stack3Images(total_pyramid_image,
 		   full_assembled,
-		   full_assembled_drow,
-		   full_assembled_dcol);
+		   full_drow_assembled,
+		   full_dcol_assembled);
       
       cv::imshow("pyramid", total_pyramid_image);
       cerr << "camera matrix: " << endl;

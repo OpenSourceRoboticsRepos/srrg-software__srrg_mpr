@@ -18,70 +18,109 @@ namespace srrg_projective_icp {
     PDPPyramidLevel::rows=rows_;
     PDPPyramidLevel::cols=cols_;
     if (rows && cols) {
-      depth.create(rows, cols);
-      gray.create(rows, cols);
-      normals.create(rows,cols);
       mask.create(rows, cols);
-      full.create(rows,cols);
-      full_derivative_r.create(rows, cols);
-      full_derivative_c.create(rows, cols);
       pyramid_image.resize(rows,cols);
     }
   }
 
-  void PDPPyramidLevel::updatePyramidFromImages() {
+  void PDPPyramidLevel::initialize(const FloatImage& intensity,
+				   const FloatImage& depth,
+				   const Float3Image& normals) {
+    cv::Size s(cols, rows);
+    if (intensity.size()!=s || depth.size()!=s || normals.size()!=s ){
+      throw std::runtime_error("image size mismatch");
+    }
     for (int r=0; r<rows; ++r){
-      const Vec5f* p_ptr = full.ptr<const Vec5f>(r);
-      const Vec5f* dr_ptr = full_derivative_r.ptr<const Vec5f>(r);
-      const Vec5f* dc_ptr = full_derivative_c.ptr<const Vec5f>(r);
+      const float* i_ptr = intensity.ptr<const float>(r);
+      const float* d_ptr = depth.ptr<const float>(r);
+      const cv::Vec3f* n_ptr = normals.ptr<const cv::Vec3f>(r);
       PyramidImageEntry* dest_ptr=pyramid_image.rowPtr(r);
-      for (int c=0; c<cols; ++c, ++p_ptr, ++dr_ptr, ++dc_ptr, ++dest_ptr){
-	const Vec5f& p=*p_ptr;
-	const Vec5f& dr=*dr_ptr;
-	const Vec5f& dc=*dc_ptr;
+      for (int c=0; c<cols; ++c, ++i_ptr, ++d_ptr, ++n_ptr, ++dest_ptr){
+	const cv::Vec3f& n=*n_ptr;
 	PyramidImageEntry& dest=*dest_ptr;
-	dest.point << p[0], p[1], p[2], p[3], p[4];
-	dest.derivatives <<
-	  dc[0], dr[0],
-	  dc[1], dr[1],
-	  dc[2], dr[2],
-	  dc[3], dr[3],
-	  dc[4], dr[4];
+	dest.point << *i_ptr , *d_ptr, n[0], n[1], n[2];
       }
     }
   }
 
-  void PDPPyramidLevel::updateImagesFromPyramid() {
+  bool PDPPyramidLevel::getSubPixel(Vector5f& point,
+				    Matrix5_2f& derivative,
+				    const Eigen::Vector2f& image_point) const {
+    int x0 = image_point.x();
+    int y0 = image_point.y();
+    if (! pyramid_image.inside(y0,x0)) return false;
+
+    int x1 = x0 + 1;
+    int y1 = y0 + 1;
+    if (! pyramid_image.inside(y1,x1)) return false;
+    if (mask.at<unsigned char>(y0,x0)
+	|| mask.at<unsigned char>(y0,x1)
+	|| mask.at<unsigned char>(y1,x0)
+	|| mask.at<unsigned char>(y1,x1))
+      return false;
+
+    const PyramidImageEntry& p00 = pyramid_image(y0,x0);
+    const PyramidImageEntry& p01 = pyramid_image(y0,x1);
+    const PyramidImageEntry& p10 = pyramid_image(y1,x0);
+    const PyramidImageEntry& p11 = pyramid_image(y1,x1);
+    const float dx = image_point.x() - (float)x0;
+    const float dy = image_point.y() - (float)y0;
+    const float dx1 = 1.f-dx;
+    const float dy1 = 1.f-dy;
+
+    point =
+      (p00.point * dx1 + p01.point * dx) * dy1 +
+      (p10.point * dx1 + p11.point * dx) * dy;
+
+    derivative =
+      (p00.derivatives * dx1 + p01.derivatives * dx) * dy1 +
+      (p10.derivatives * dx1 + p11.derivatives * dx) * dy;
+    return true;
+  }
+  
+  cv::Mat PDPPyramidLevel::getChannel(PDPPyramidLevel::ChannelType type,
+				      PDPPyramidLevel::ChannelMode mode) const {
+    cv::Mat dest;
+    int cv_type=0;
+    int offset=0;
+    int count=1;
+    
+    switch (type){
+    case Intensity:
+      cv_type=CV_32FC1;
+      offset=0;
+      count=1;
+      break;
+    case Depth:
+      cv_type=CV_32FC1;
+      offset=1;
+      count=1;
+      break;
+     case Normals:
+      cv_type=CV_32FC3;
+      count=3;
+      offset=2;
+      break;
+    }
+    dest.create(rows, cols, cv_type);
     for (int r=0; r<rows; ++r){
-      Vec5f* p_ptr = full.ptr<Vec5f>(r);
-      Vec5f* dr_ptr = full_derivative_r.ptr<Vec5f>(r);
-      Vec5f* dc_ptr = full_derivative_c.ptr<Vec5f>(r);
-      const PyramidImageEntry* src_ptr=pyramid_image.rowPtr(r);
-      for (int c=0; c<cols; ++c, ++p_ptr, ++ dr_ptr, ++dc_ptr, ++src_ptr){
-	Vec5f& p=*p_ptr;
-	Vec5f& dr=*dr_ptr;
-	Vec5f& dc=*dc_ptr;
-	const PyramidImageEntry& src=*src_ptr;
-	p[0]=src.point(0);
-	p[1]=src.point(1);
-	p[2]=src.point(2);
-	p[3]=src.point(3);
-	p[4]=src.point(4);
-
-	dc[0]=src.derivatives(0,0);
-	dc[1]=src.derivatives(1,0);
-	dc[2]=src.derivatives(2,0);
-	dc[3]=src.derivatives(3,0);
-	dc[4]=src.derivatives(4,0);
-
-	dr[0]=src.derivatives(0,1);
-	dr[1]=src.derivatives(1,1);
-	dr[2]=src.derivatives(2,1);
-	dr[3]=src.derivatives(3,1);
-	dr[4]=src.derivatives(4,1);
+      const PyramidImageEntry* entry_ptr=pyramid_image.rowPtr(r);
+      float* dest_ptr=dest.ptr<float>(r);
+      for (int c=0; c<cols; ++c, ++entry_ptr){
+	const PyramidImageEntry& entry = *entry_ptr;
+	Vector5f src;
+	switch (mode) {
+	case Plain:
+	  src=entry.point; break;
+	case RowDerivative:
+	  src=entry.derivatives.col(1); break;
+	case ColumnDerivative:
+	  src=entry.derivatives.col(0); break;
+	}
+	for(int k=0; k<count; ++k, ++dest_ptr)
+	  *dest_ptr=src[offset+k];
       }
-      
     }
+    return dest;
   }
-
 }

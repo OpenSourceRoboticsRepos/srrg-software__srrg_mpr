@@ -57,43 +57,6 @@ namespace srrg_projective_icp {
     }
   }
 
-  void makeCloud(srrg_core::Cloud3D& cloud,
-		 const Float5Image& src,
-		 const Float3Image& direction_vectors,
-		 const UnsignedCharImage& mask){
-    int rows=src.rows;
-    int cols=src.cols;
-    cloud.resize(rows*cols);
-    int num_points=0;
-    for (int r=0; r<rows; ++r){
-      const unsigned char* mask_ptr= mask.empty() ? 0 : mask.ptr<const unsigned char>(r);
-      const srrg_core::Vec5f* src_ptr=src.ptr<const srrg_core::Vec5f>(r);
-      const cv::Vec3f* dir_ptr=direction_vectors.ptr<const cv::Vec3f>(r);
-      for (int c=0; c<cols; ++c, ++src_ptr, ++dir_ptr) {
-	const srrg_core::Vec5f& p=*src_ptr;
-	if (!mask_ptr || !*mask_ptr){
-	  srrg_core::RichPoint3D& cloud_point = cloud[num_points];
-	  Eigen::Map<const Eigen::Vector3f> dir(&((*dir_ptr)[0]));
-	  Eigen::Map<const Eigen::Vector3f> normal(&p[2]);
-	  const float& intensity=p[0];
-	  const float& depth=p[1];
-	  cloud_point=srrg_core::RichPoint3D(dir*depth,
-					     normal,
-					     1.,
-					     Eigen::Vector3f(intensity, intensity, intensity));
-	  ++num_points;
-	}
-	
-	if (mask_ptr){
-	  ++mask_ptr;
-	}
-      }
-    }
-    if (num_points)
-      cloud.resize(num_points);
-    else
-      cloud.clear();
-  }
 
 
     void assembleFloat5Image(Float3Image& image3_dst,
