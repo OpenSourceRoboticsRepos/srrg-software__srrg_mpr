@@ -8,7 +8,8 @@
 #include "srrg_messages/message_writer.h"
 #include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/pdp_solver.h"
-#include "cv_display_utils.h"
+#include "srrg_projective_icp/pdp_utils.h"
+
 
 
 //uncomment for timing stats
@@ -120,7 +121,7 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(8, 50);
   
   const LevelParametersVector& level_parameter_vector =
-      pyramid_calculator.levelParametersVector();
+      pyramid_calculator.levelParameters();
 
   /// Minimal Solver
   ///

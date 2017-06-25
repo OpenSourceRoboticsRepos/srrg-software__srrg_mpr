@@ -3,10 +3,10 @@
 #include <opencv/cv.h>
 #include <opencv/highgui.h>
 #include <srrg_system_utils/system_utils.h>
-#include "srrg_projective_icp/pdp_solver.h"
+#include "srrg_projective_icp/pdp_utils.h"
 #include <string>
 namespace srrg_projective_icp {
-
+  
 
   void assembleFloat5Image(Float3Image& image3_dst,
 			   const Float5Image& error_image,

@@ -25,16 +25,6 @@ namespace srrg_projective_icp {
   
   typedef std::vector<LevelParameters> LevelParametersVector;
 
-  void foldFloat5Image(Float5Image& dest,
-		       const FloatImage& intensity,
-		       const FloatImage& depth,
-		       const Float3Image& normals);
-
-  void unfoldFloat5Image(FloatImage& intensity,
-			 FloatImage& depth,
-			 Float3Image& normals,
-			 const Float5Image& src);
- 
   struct PyramidLevel {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
     PyramidLevel(int rows_=0, int cols_=0) {
@@ -70,6 +60,8 @@ namespace srrg_projective_icp {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
+    enum FilterPolicy { Ignore, Suppress, Clamp };
+
     // c_tors
     PyramidCalculator();
     PyramidCalculator(const Eigen::Matrix3f& K);
@@ -93,7 +85,7 @@ namespace srrg_projective_icp {
     
     // get
     inline Eigen::Matrix3f K() { return _K; }
-    inline LevelParametersVector levelParametersVector() {
+    inline LevelParametersVector levelParameters() {
       return _level_parameter_vector;
     }
     inline PyramidLevelVector& pyramidLevels() {return _pyramid_levels;}
@@ -101,15 +93,14 @@ namespace srrg_projective_icp {
     // do stuff
     void addLevelParameter(const int scale, const int iterations);
     
-    inline void addLevelParameterVector(const LevelParametersVector& l_p_v) {
+    inline void addLevelParameter(const LevelParametersVector& l_p_v) {
       _level_parameter_vector = l_p_v;
     }
-    void scaleCameraMatrixVector();
-
+ 
     void prepareContainers();
     void compute();
   
-    bool inline valid() const {
+    inline  bool valid() const {
       return _rows > 0 && _cols > 0 && _k_vec_computed;
     }
 
@@ -126,11 +117,27 @@ namespace srrg_projective_icp {
 
     inline void setMaxNormalEndpointDistance(float med) { _max_normal_endpoint_distance=med; }
     inline float maxNormalEndpointDistance() const { _max_normal_endpoint_distance; }
-    
+
+    inline void setDerivativeFilteringThresholds(float intensity, float depth, float normals) {
+      _intensity_derivative_threshold=intensity;
+      _depth_derivative_threshold=depth;
+      _normals_derivative_threshold=normals;
+    }
+
+    inline void setDerivativeFilteringPolicies(FilterPolicy intensity,
+					       FilterPolicy depth,
+					       FilterPolicy normals){
+      _intensity_policy=intensity;
+      _depth_policy=depth;
+      _normals_policy=normals;
+    }
+					       
   private:
-   void checkImageSizes(const srrg_core::RawDepthImage& depth_image,
+    void checkImageSizes(const srrg_core::RawDepthImage& depth_image,
 			  const srrg_core::RGBImage& rgb_image);
 
+    void filterDerivatives(PyramidLevel& level);
+    
     PyramidLevelVector _pyramid_levels;
     Eigen::Matrix3f _K = Eigen::Matrix3f::Identity();  // camera_matrix
     int _rows = 0;
@@ -150,5 +157,13 @@ namespace srrg_projective_icp {
     int _normal_blur_region_size;
     float _min_depth, _max_depth;
     float _max_normal_endpoint_distance;
+
+    // derivatives filtering
+    float _intensity_derivative_threshold;
+    float _depth_derivative_threshold;
+    float _normals_derivative_threshold;
+    FilterPolicy _intensity_policy;
+    FilterPolicy _depth_policy;
+    FilterPolicy _normals_policy;
   };
 }

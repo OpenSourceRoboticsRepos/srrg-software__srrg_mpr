@@ -1,7 +1,7 @@
-#include "pyramid_calculator.h"
-//#include "normal_computer.h"
 #include <srrg_image_utils/point_image_utils.h>
 #include <srrg_image_utils/depth_utils.h>
+#include "pdp_utils.h"
+#include "pyramid_calculator.h"
 
 // uncomment to visualize the derivatives(Sobel)
 //#define __CHECK_DERIVATIVES__
@@ -22,97 +22,6 @@ namespace srrg_projective_icp {
   //
   // .G
   
-  void foldFloat5Image(Float5Image& dest,
-		       const FloatImage& intensity,
-		       const FloatImage& depth,
-		       const Float3Image& normals) {
-    assert(intensity.size()==depth.size()&&
-	   intensity.size()==normals.size());
-    int rows=intensity.rows;
-    int cols=intensity.cols;
-    dest.create(rows,cols);
-    for (int r=0; r<rows; ++r){
-      const float* intensity_ptr=intensity.ptr<const float>(r);
-      const float* depth_ptr=depth.ptr<const float>(r);
-      const cv::Vec3f* normals_ptr=normals.ptr<const cv::Vec3f>(r);
-      srrg_core::Vec5f* dest_ptr=dest.ptr<srrg_core::Vec5f>(r);
-      for (int c=0; c<cols; ++c, ++intensity_ptr, ++depth_ptr, ++normals_ptr, ++dest_ptr) {
-	srrg_core::Vec5f& point=*dest_ptr;
-	const cv::Vec3f& n=*normals_ptr;
-	point[0]=*intensity_ptr;
-	point[1]=*depth_ptr;
-	point[2]=n[0];
-	point[3]=n[1];
-	point[4]=n[2];
-      }
-    }
-  }
-  
-
-    void unfoldFloat5Image(FloatImage& intensity,
-			   FloatImage& depth,
-			   Float3Image& normals,
-			   const Float5Image& src) {
-    int rows=src.rows;
-    int cols=src.cols;
-    intensity.create(rows,cols);
-    depth.create(rows,cols);
-    normals.create(rows,cols);
-    
-    for (int r=0; r<rows; ++r){
-      float* intensity_ptr=intensity.ptr<float>(r);
-      float* depth_ptr=depth.ptr<float>(r);
-      cv::Vec3f* normals_ptr=normals.ptr<cv::Vec3f>(r);
-      const srrg_core::Vec5f* src_ptr=src.ptr<const srrg_core::Vec5f>(r);
-      for (int c=0; c<cols; ++c, ++intensity_ptr, ++depth_ptr, ++normals_ptr, ++src_ptr) {
-	const srrg_core::Vec5f& point=*src_ptr;
-	cv::Vec3f& n=*normals_ptr;
-	*intensity_ptr=point[0];
-	*depth_ptr=point[1];
-	n[0]=point[2];
-	n[1]=point[3];
-	n[2]=point[4];
-      }
-    }
-  }
-
-  void makeCloud(srrg_core::Cloud3D& cloud,
-		 const Float5Image& src,
-		 const Float3Image& direction_vectors,
-		 const UnsignedCharImage& mask=UnsignedCharImage()){
-    int rows=src.rows;
-    int cols=src.cols;
-    cloud.resize(rows*cols);
-    int num_points=0;
-    for (int r=0; r<rows; ++r){
-      const unsigned char* mask_ptr= mask.empty() ? 0 : mask.ptr<const unsigned char>(r);
-      const srrg_core::Vec5f* src_ptr=src.ptr<const srrg_core::Vec5f>(r);
-      const cv::Vec3f* dir_ptr=direction_vectors.ptr<const cv::Vec3f>(r);
-      for (int c=0; c<cols; ++c, ++src_ptr, ++dir_ptr) {
-	const srrg_core::Vec5f& p=*src_ptr;
-	if (!mask_ptr || !*mask_ptr){
-	  srrg_core::RichPoint3D& cloud_point = cloud[num_points];
-	  Eigen::Map<const Eigen::Vector3f> dir(&((*dir_ptr)[0]));
-	  Eigen::Map<const Eigen::Vector3f> normal(&p[2]);
-	  const float& intensity=p[0];
-	  const float& depth=p[1];
-	  cloud_point=srrg_core::RichPoint3D(dir*depth,
-					     normal,
-					     1.,
-					     Eigen::Vector3f(intensity, intensity, intensity));
-	  ++num_points;
-	}
-	
-	if (mask_ptr){
-	  ++mask_ptr;
-	}
-      }
-    }
-    if (num_points)
-      cloud.resize(num_points);
-    else
-      cloud.clear();
-  }
   
 
   
@@ -122,6 +31,16 @@ namespace srrg_projective_icp {
     _min_depth=0.3f;
     _max_depth=10.f;
     _max_normal_endpoint_distance=0.3;
+    
+    // filtering policies
+    _intensity_derivative_threshold=10;
+    _depth_derivative_threshold = 0.5;
+    _normals_derivative_threshold= 0.01;
+    _intensity_policy=Ignore;
+    _depth_policy=Suppress;
+    _normals_policy=Clamp;
+
+
   }
 
   PyramidCalculator::PyramidCalculator(const Eigen::Matrix3f& K)
@@ -203,6 +122,80 @@ namespace srrg_projective_icp {
 
   }
 
+  void PyramidCalculator::filterDerivatives(PyramidLevel& level) {
+    // squared norms
+    const float i2 = pow(_intensity_derivative_threshold,2);
+    const float d2 = pow(_depth_derivative_threshold,2);
+    const float n2 = pow(_depth_derivative_threshold,2);
+    const int rows=level.full_derivative_r.rows;
+    const int cols=level.full_derivative_r.cols;
+    
+    for (int r=0; r<rows; ++r){
+      srrg_core::Vec5f* dr_ptr=level.full_derivative_r.ptr<srrg_core::Vec5f>(r);
+      srrg_core::Vec5f* dc_ptr=level.full_derivative_c.ptr<srrg_core::Vec5f>(r);
+      unsigned char* mask_ptr=level.mask.ptr<unsigned char>(r);
+      for (int c=0; c<cols; ++c, ++dc_ptr, ++dr_ptr, ++mask_ptr) {
+	//cerr << "r: " << r << ", c: " << c << endl;
+	// if point already masted, we ignore it
+	if (*mask_ptr) 
+	  continue;
+	srrg_core::Vec5f dr=*dr_ptr;
+	srrg_core::Vec5f dc=*dc_ptr;
+
+	// compute norms and implement policy
+	float inorm2=dr[0]*dr[0]+dc[0]*dc[0];
+	if (inorm2>i2) {
+	  float nfactor=sqrt(i2/inorm2);
+	  switch(_intensity_policy) {
+	  case Suppress:
+	    *mask_ptr=1;
+	    continue;
+	  case Clamp:
+	    dr[0]*=nfactor;
+	    dc[0]*=nfactor;
+	    break;
+	  default:;
+	  }
+	}
+	
+	float dnorm2=dr[1]*dr[1]+dc[1]*dc[1];
+	if (dnorm2>d2) {
+	  float nfactor=sqrt(d2/dnorm2);
+	  switch(_depth_policy) {
+	  case Suppress:
+	    *mask_ptr=1;
+	    continue;
+	  case Clamp:
+	    dr[1]*=nfactor;
+	    dc[1]*=nfactor;
+	    break;
+	  default:;
+	  }
+	}
+
+	float nnorm2=
+	  dr[2]*dr[2]+dc[2]*dc[2]+
+	  dr[3]*dr[3]+dc[3]*dc[3]+
+	  dr[4]*dr[4]+dc[4]*dc[4];
+
+	if (nnorm2>n2) {
+	  float nfactor=sqrt(n2/nnorm2);
+	  switch(_normals_policy) {
+	  case Suppress:
+	    *mask_ptr=1;
+	    continue;
+	  case Clamp:
+	    dr[2]*=nfactor; dc[2]*=nfactor;
+	    dr[3]*=nfactor; dc[3]*=nfactor;
+	    dr[4]*=nfactor; dc[4]*=nfactor;
+	    break;
+	  default:;
+	  }
+	}
+      }
+    }
+  }
+
   void PyramidCalculator::compute() {
     using namespace std;
     using namespace srrg_core;
@@ -280,6 +273,8 @@ namespace srrg_projective_icp {
       cv::Sobel(current_full_image, current_full_image_derivative_c, CV_32F, 0, 1,
 		3, 1, 0, cv::BORDER_DEFAULT);
 
+      filterDerivatives(pyr); 
+      
       makeCloud(current_cloud,
 		current_full_image,
 		_direction_vectors_pyramid[level_num],

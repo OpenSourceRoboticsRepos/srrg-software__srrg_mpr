@@ -13,8 +13,7 @@
 #include <vector>
 #include "srrg_projective_icp/pyramid_calculator.h"
 #include "srrg_projective_icp/pdp_solver.h"
-#include "cv_display_utils.h"
-
+#include "srrg_projective_icp/pdp_utils.h"
 
 using namespace std;
 using namespace srrg_core;
@@ -108,7 +107,7 @@ int main(int argc, char** argv) {
   pyramid_calculator.addLevelParameter(8, 20);
 
   const LevelParametersVector& level_parameter_vector =
-    pyramid_calculator.levelParametersVector();
+    pyramid_calculator.levelParameters();
 
   ///
   PDPSolver full_solver;

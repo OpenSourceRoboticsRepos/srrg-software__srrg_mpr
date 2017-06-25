@@ -1,6 +1,6 @@
 #include "pdp_solver.h"
 #include "srrg_types/defs.h"
-#include <omp.h>
+#include "pdp_utils.h"
 
 using namespace std;  // evaffangulo
 
@@ -10,42 +10,6 @@ using namespace std;  // evaffangulo
 
 namespace srrg_projective_icp {
   using namespace srrg_core;
-
-  
-  template <typename T>
-  inline bool getSubpixel(T& value,
-			  const cv::Mat& img,
-			  const Eigen::Vector2f& image_point) {
-    if (image_point.x() < 0) return false;
-
-    if (image_point.y() < 0) return false;
-
-    int x0 = image_point.x();
-    int x1 = x0 + 1;
-
-    if (x1 >= img.cols) return false;
-
-    int y0 = image_point.y();
-    int y1 = y0 + 1;
-    if (y1 >= img.rows) return false;
-
-     
-    const T& v00 = img.at<T>(y0, x0);
-    const T& v01 = img.at<T>(y0, x1);
-    const T& v10 = img.at<T>(y1, x0);
-    const T& v11 = img.at<T>(y1, x1);
-
-    
-    const float dx = image_point.x() - (float)x0;
-    const float dy = image_point.y() - (float)y0;
-    const float dx1 = 1.f-dx;
-    const float dy1 = 1.f-dy;
-
-    value =
-      (v00 * dx1 + v01 * dx) * dy1 +
-      (v10 * dx1 + v11 * dx) * dy;
-    return true;
-  }
 
   PDPSolver::PDPSolver() {
     _T = Eigen::Isometry3f::Identity();
@@ -62,8 +26,6 @@ namespace srrg_projective_icp {
     _mask_images_set = false;
     setOmegas(1,1,1);
     _depth_error_threshold=0.25;
-    _depth_derivative_threshold = 0.5;
-    _normal_derivative_threshold= 0.01;
     _max_chi_threshold=1.;
   }
 
@@ -208,22 +170,6 @@ namespace srrg_projective_icp {
       -dx[4], -dy[4];
 
     
-    // the following is a outlier rejection
-    // rude as a drunken Viking under cocaine
-
-    // if we have a depth jump, the point is not a stable one
-    if (image_derivatives.row(1).squaredNorm() > _depth_derivative_threshold)
-      return DepthDerivative;
-
-    // if the normal has some funky evolutions, we lower the contribution
-    // of the normal derivative part.
-    // Normals are unstable on RGBD data
-    const float nden = image_derivatives.block<3, 2>(2, 0).squaredNorm();
-    if (nden > _normal_derivative_threshold) {
-      image_derivatives.block<3, 2>(2, 0) *= sqrt(_normal_derivative_threshold/nden);
-      status = NormalDerivative;
-    }
-
     // compute the rotational part of the pose jacobian, the translation is the
     // identity
     const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -robot_point);

@@ -162,8 +162,6 @@ private:
   float _omega_normal, _omega_normal_sqrt;
 
   float _depth_error_threshold;
-  float _depth_derivative_threshold;
-  float _normal_derivative_threshold;
   float _max_chi_threshold;
   //debug vars
   bool _verbose;
