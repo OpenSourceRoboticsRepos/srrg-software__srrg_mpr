@@ -48,7 +48,7 @@ namespace srrg_projective_icp {
   }
 
 
-  void PDPSolver::initWorkspace() {
+  void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
     for (size_t i=0; i<_cloud.size(); ++i) {
       const RichPoint3D& full_point=_cloud[i];
@@ -197,10 +197,8 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::linearize() {
-    _time_jacobian=0;
     _H.setZero();
     _b.setZero();
-    initWorkspace();
     size_t num_points = _cloud.size();
     if (_generate_error_image) {
       _channel_error_image.create(_rows, _cols);
@@ -260,6 +258,10 @@ namespace srrg_projective_icp {
 
   void PDPSolver::compute() {
     checkCompute();
+    _time_projections = getTime();
+    computeProjections();
+    _time_projections = getTime() - _time_projections;
+    
     _time_linearize = getTime();
     linearize();
     _time_linearize = getTime() - _time_linearize;

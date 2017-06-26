@@ -79,8 +79,8 @@ namespace srrg_projective_icp {
     const std::vector<PointStatus>& measurementStates() const {return _point_states;}
     const int* measurementStatesStats() const {return _point_states_stats;}
   
-    inline double timeJacobian() const { return _time_jacobian; }
     inline double timeLinearize() const { return _time_linearize; }
+    inline double timeProjections() const { return _time_projections; }
 
     void compute();
 
@@ -92,7 +92,7 @@ namespace srrg_projective_icp {
     // using  az buffer, and caching some quantities
     // that will be used later on to compute the jacobian
   
-    void initWorkspace();
+    void computeProjections();
     PointStatus errorAndJacobian(Vector5f& error,
 				 Matrix5_6f& jacobian,
 				 const WorkspaceEntry& entry);
@@ -131,8 +131,9 @@ namespace srrg_projective_icp {
 
     FloatImage _error_image;
     Float5Image _channel_error_image;
-    double _time_jacobian;
     double _time_linearize;
+    double _time_projections;
+    
   
     // what happened to each point in the cloud
     std::vector<PointStatus> _point_states;

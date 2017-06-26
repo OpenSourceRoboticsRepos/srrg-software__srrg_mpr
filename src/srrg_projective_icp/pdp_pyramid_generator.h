@@ -73,8 +73,8 @@ namespace srrg_projective_icp {
     }
 
     //! sets the images. Remember to call compute() affterwards
-    void setImages(const srrg_core::RawDepthImage& depth_image,
-		   const srrg_core::RGBImage& rgb_image);
+    void setImages(const srrg_core::RawDepthImage& raw_depth,
+		   const srrg_core::RGBImage& raw_rgb);
     
     
     //! input image camera matrix accessor
@@ -82,7 +82,7 @@ namespace srrg_projective_icp {
 
     //! parameters for the levels
     inline PDPLevelParametersVector levelParameters() {
-      return _level_parameter_vector;
+      return _level_parameters;
     }
 
     //! retrieves the pyramid vector calculated after compute
@@ -92,7 +92,7 @@ namespace srrg_projective_icp {
     void addLevelParameter(const int scale, const int iterations);
     
     inline void setPDPLevelParameters(const PDPLevelParametersVector& l_p_v) {
-      _level_parameter_vector = l_p_v;
+      _level_parameters = l_p_v;
       _containers_ready=false;
     }
  
@@ -160,24 +160,14 @@ namespace srrg_projective_icp {
 		   const Float3Image& direction_vectors);
     
     PDPPyramid _pyramid_levels;                      //< configuration
-    Eigen::Matrix3f _camera_matrix;                          //< camera_matrix
-    int _rows;                                               //< rows of the input image
-    int _cols;                                               //< cols of input image
-    srrg_core::RawDepthImage _raw_depth_image;               //< depth image (uint16)
-    srrg_core::FloatImage _depth_image;                      //< depth image (mm)
-    srrg_core::FloatImage _gray_image;                       //< grayscale image
-    srrg_core::UnsignedCharImage _mask_image;                //< high level mask
-
+    
     bool _containers_ready;                                  //< true if the storage has been prepared
 
 
-    //! image of the direction vectors
-    //! of pixels, to compute cloud from image
-    Float3Image _direction_vectors_image;
-
+    
     
     //! where the parameters are stored
-    PDPLevelParametersVector _level_parameter_vector;
+    PDPLevelParametersVector _level_parameters;
     
     float _min_depth;                                        //< min depth (below is masked)
     float _max_depth;                                        //< max depth (above is masked)
@@ -191,7 +181,23 @@ namespace srrg_projective_icp {
     //! max metric distance between points in normal calculation
     float _normal_max_endpoint_distance;                      
 
-  
+
+    /*parameters computed from the current image pair*/
+
+    Eigen::Matrix3f _camera_matrix;                          //< camera_matrix
+    int _rows;                                               //< rows of the input image
+    int _cols;                                               //< cols of input image
+    srrg_core::RawDepthImage _raw_depth;                     //< depth image (uint16)
+    srrg_core::UnsignedCharImage _raw_intensity;             //< intensity (0-255) (uint8)
+    srrg_core::FloatImage _depth;                            //< depth image (mm)
+    srrg_core::FloatImage _intensity;                        //< grayscale image
+    srrg_core::UnsignedCharImage _mask;                      //< invalid pixels in source
+    Float3Image _normals;                                    //< normals of input image
+    Float3Image _points;                                     //< 2D points of input image
+    
+
+
+    
     /* derivatives filtering */
     
     //! if der intensity is above this value, something happens
@@ -215,7 +221,19 @@ namespace srrg_projective_icp {
     //! policy: default is clamp
     FilterPolicy _normals_policy;
 
-    // this contains some temporaries
+
+
+
+
+    /* cached quantities */
+    //! image of the direction vectors
+    //! of pixels, to compute cloud from image
+
+    Float3Image _direction_vectors;
+    // normals after cross product
+    Float3Image _cross_normals;
+    
+    // this contains some per level temporaries
     // rewritten during the iterations to avoid newing stuff
     // it will be blasted when we implement the resize operation
     // for pyramid_levels
