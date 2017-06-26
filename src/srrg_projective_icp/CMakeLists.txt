@@ -1,9 +1,10 @@
 add_library(projective_icp SHARED
-  pyramid_calculator.cpp
+  pdp_utils.cpp
+  pdp_pyramid.cpp
+  pdp_pyramid_generator.cpp
   pdp_solver.cpp
   )
 
 target_link_libraries(projective_icp
-                      ${YAMLCPP_LIBRARY}
                       ${catkin_LIBRARIES}
                       ${OpenCV_LIBS})

@@ -11,10 +11,9 @@
 #include <srrg_messages/pinhole_image_message.h>
 #include <iostream>
 #include <vector>
-#include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
-#include "cv_display_utils.h"
-
+#include "srrg_projective_icp/pdp_utils.h"
 
 using namespace std;
 using namespace srrg_core;
@@ -103,16 +102,15 @@ int main(int argc, char** argv) {
 
   /// Pyramid Calculator
   ///
-  PyramidCalculator pyramid_calculator;
-  pyramid_calculator.setDebug(false);
+  PDPPyramidGenerator pdp_pyramid_generator;
+  
+  //pdp_pyramid_generator.addLevelParameter(1, 2);
+  pdp_pyramid_generator.addLevelParameter(2, 4);
+  pdp_pyramid_generator.addLevelParameter(4, 8);
+  pdp_pyramid_generator.addLevelParameter(8, 20);
 
-  //pyramid_calculator.addLevelParameter(1, 2);
-  pyramid_calculator.addLevelParameter(2, 4);
-  pyramid_calculator.addLevelParameter(4, 8);
-  pyramid_calculator.addLevelParameter(8, 20);
-
-  const LevelParametersVector& level_parameter_vector =
-    pyramid_calculator.levelParametersVector();
+  const PDPLevelParametersVector& level_parameter_vector =
+    pdp_pyramid_generator.levelParameters();
 
   ///
   PDPSolver full_solver;
@@ -158,8 +156,8 @@ int main(int argc, char** argv) {
   odom.setIdentity();
 
   // The Cloud and pyramid
-  PyramidLevelVector previous_pyramid;
-
+  PDPPyramidLevelVector previous_pyramid;
+  
   // Transfor to be found by the solver
   Vector6f guess_t;
   guess_t << 0.0, 0.0, 0.0, 0.0, 0.0, 0.0;
@@ -213,22 +211,22 @@ int main(int argc, char** argv) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
-      pyramid_calculator.setRowsCols(rows, cols);
-      pyramid_calculator.setCameraMatrix(K);
+      pdp_pyramid_generator.setRowsCols(rows, cols);
+      pdp_pyramid_generator.setCameraMatrix(K);
       pyramid_init = true;
     }
 
 
-    // compute a test on PyramidCalculator
-    pyramid_calculator.setImages(depth_image, rgb_image);
-    pyramid_calculator.compute();
+    // compute a test on PDPPyramidGenerator
+    pdp_pyramid_generator.setImages(depth_image, rgb_image);
+    pdp_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pyramid_calculator.pyramidLevels();
+      previous_pyramid=pdp_pyramid_generator.pyramidLevels();
       continue;
     }
-
-    const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
+  
+    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramidLevels();
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)
@@ -248,50 +246,62 @@ int main(int argc, char** argv) {
 	next_image = false;
 	break;
       }
-      const PyramidLevel& pyr=pyramid_levels[idx];
+      const PDPPyramidLevel& pyr=pyramid_levels[idx];
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
 
       cerr << "showing images" << endl;
-      Float3Image full_assembled;
-      Float3Image full_assembled_drow;
       Float3Image full_assembled_dcol;
       // no offset no scaling on intensity
       // no offset, scaling at 0.3 on depth
       // default for normals
-      assembleFloat5Image(full_assembled, pyr.full, 0.0, 1., 0.0, 0.3);
-      assembleFloat5Image(full_assembled_drow, pyr.full_derivative_r, 0.5, 0.5, 0.5, 0.5);
-      assembleFloat5Image(full_assembled_dcol, pyr.full_derivative_c, 0.5, 0.5, 0.5, 0.5);
+
+      FloatImage full_depth     = pyr.getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::Plain);
+      FloatImage full_intensity = pyr.getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::Plain);
+      Float3Image full_normals  = pyr.getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::Plain);
+      Float5Image full_folded;
+      foldFloat5Image(full_folded, full_intensity, full_depth, full_normals);
+      Float3Image full_assembled;
+      assembleFloat5Image(full_assembled, full_folded, 0.0, 1., 0.0, 0.3);
+
+
+      FloatImage full_drow_depth     = pyr.getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::RowDerivative);
+      FloatImage full_drow_intensity = pyr.getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::RowDerivative);
+      Float3Image full_drow_normals  = pyr.getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::RowDerivative);
+      Float5Image full_drow_folded;
+      foldFloat5Image(full_drow_folded, full_drow_intensity, full_drow_depth, full_drow_normals);
+      Float3Image full_drow_assembled;
+      assembleFloat5Image(full_drow_assembled, full_drow_folded, 0.0, 1., 0.0, 0.3);
+
+
+      FloatImage full_dcol_depth     = pyr.getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::ColumnDerivative);
+      FloatImage full_dcol_intensity = pyr.getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::ColumnDerivative);
+      Float3Image full_dcol_normals  = pyr.getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::ColumnDerivative);
+      Float5Image full_dcol_folded;
+      foldFloat5Image(full_dcol_folded, full_dcol_intensity, full_dcol_depth, full_dcol_normals);
+      Float3Image full_dcol_assembled;
+      assembleFloat5Image(full_dcol_assembled, full_dcol_folded, 0.0, 1., 0.0, 0.3);
+
+      
       stack3Images(total_pyramid_image,
 		   full_assembled,
-		   full_assembled_drow,
-		   full_assembled_dcol);
+		   full_drow_assembled,
+		   full_dcol_assembled);
+      
+      cv::imshow("pyramid", total_pyramid_image);
 
-      cv::imshow(pyramid_window_name, total_pyramid_image);
       cerr << "camera matrix: " << endl;
       cerr << pyr.camera_matrix << endl;
 
       cerr << "image_id: " << image_id++ << endl;
 
-      full_solver.setCameraMatrix(pyr.camera_matrix);
-      full_solver.setFullImage(pyr.full);
-      full_solver.setDerivativeRows(pyr.full_derivative_r);
-      full_solver.setDerivativeCols(pyr.full_derivative_c);
       full_solver.setCloud(previous_cloud);
-      full_solver.setMask(pyr.mask);
+      full_solver.setPyramidLevel(pyr);
 
-      id_solver.setCameraMatrix(pyr.camera_matrix);
-      id_solver.setFullImage(pyr.full);
-      id_solver.setDerivativeRows(pyr.full_derivative_r);
-      id_solver.setDerivativeCols(pyr.full_derivative_c);
       id_solver.setCloud(previous_cloud);
-      id_solver.setMask(pyr.mask);
+      id_solver.setPyramidLevel(pyr);
 
-      dn_solver.setCameraMatrix(pyr.camera_matrix);
-      dn_solver.setFullImage(pyr.full);
-      dn_solver.setDerivativeRows(pyr.full_derivative_r);
-      dn_solver.setDerivativeCols(pyr.full_derivative_c);
       dn_solver.setCloud(previous_cloud);
-      dn_solver.setMask(pyr.mask);
+      dn_solver.setPyramidLevel(pyr);
 
       int computed_iteration = 0;
       bool next_scale = false;

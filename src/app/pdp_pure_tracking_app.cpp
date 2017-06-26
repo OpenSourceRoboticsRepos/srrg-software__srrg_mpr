@@ -6,10 +6,9 @@
 #include "srrg_messages/message_timestamp_synchronizer.h"
 #include "srrg_messages/message_reader.h"
 #include "srrg_messages/message_writer.h"
-#include "srrg_projective_icp/pyramid_calculator.h"
+#include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
-#include "cv_display_utils.h"
-
+#include "srrg_projective_icp/pdp_utils.h"
 
 //uncomment for timing stats
 #define __PROFILE__
@@ -17,25 +16,6 @@
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
-
-void visualizeImages(const Float5Image& image) {
-  std::vector<cv::Mat> splitted_img;
-  cv::split(image, splitted_img);
-
-  cv::imshow("channel #1", splitted_img[0]);
-  cv::imshow("channel #2", splitted_img[1]);
-
-  std::vector<cv::Mat> normal_splitted;
-  normal_splitted.resize(3);
-  normal_splitted[0] = splitted_img[2];
-  normal_splitted[1] = splitted_img[3];
-  normal_splitted[2] = splitted_img[4];
-  cv::Mat normal_image;
-  cv::merge(normal_splitted, normal_image);
-
-  cv::imshow("channel #3~#5", normal_image);
-  cv::waitKey(0);
-}
 
 const char* banner[] = {
     "\n\nUsage:   "
@@ -49,6 +29,7 @@ const char* banner[] = {
     "-omega-normals   <float>    set omega for normals channel (default 1.f)"
     "projective_icp",
     "-h                          this help\n", 0};
+
 
 int main(int argc, char** argv) {
   std::string depth_topic = "";
@@ -110,17 +91,16 @@ int main(int argc, char** argv) {
 
   /// Pyramid Calculator
   ///
-  PyramidCalculator pyramid_calculator;
-  pyramid_calculator.setDebug(false);
-  pyramid_calculator.setMinMaxDepth(min_depth, max_depth);
-
-
-  //pyramid_calculator.addLevelParameter(2, 3);
-  pyramid_calculator.addLevelParameter(4, 10);
-  pyramid_calculator.addLevelParameter(8, 50);
-
-  const LevelParametersVector& level_parameter_vector =
-      pyramid_calculator.levelParametersVector();
+  PDPPyramidGenerator pdp_pyramid_generator;
+  pdp_pyramid_generator.setMinMaxDepth(min_depth, max_depth);
+ 
+  
+  //pdp_pyramid_generator.addLevelParameter(2, 3);
+  pdp_pyramid_generator.addLevelParameter(4, 10);
+  pdp_pyramid_generator.addLevelParameter(8, 50);
+  
+  const PDPLevelParametersVector& level_parameter_vector =
+      pdp_pyramid_generator.levelParameters();
 
   /// Minimal Solver
   ///
@@ -154,18 +134,16 @@ int main(int argc, char** argv) {
   odom.setIdentity();
 
   // The Cloud and pyramid
-  PyramidLevelVector previous_pyramid;
-
+  PDPPyramidLevelVector previous_pyramid;
+  
   int skip=1;
   int count = 0;
 
-#ifdef __PROFILE__
-  double time_linearize_cumulative = 0;
-  double time_solver_cumulative = 0;
   double time_pyramid_cumulative = 0;
-  double time_jacobian_cumulative = 0;
-#endif // __PROFILE__
-
+  double time_projections_cumulative = 0;
+  double time_linearize_cumulative = 0;
+  double time_frame_cumulative = 0;
+  
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -200,81 +178,85 @@ int main(int argc, char** argv) {
     depth_msg->image().copyTo(depth_image);
     const Eigen::Matrix3f K = depth_msg->cameraMatrix();
 
+    double time_frame = getTime();
+    
     if (!pyramid_init) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
-      pyramid_calculator.setRowsCols(rows, cols);
-      pyramid_calculator.setCameraMatrix(K);
+      pdp_pyramid_generator.setRowsCols(rows, cols);
+      pdp_pyramid_generator.setCameraMatrix(K);
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }
 
-#ifdef __PROFILE__
     double time_pyramid_frame = getTime();
-#endif // __PROFILE__
-    // compute a test on PyramidCalculator
-    pyramid_calculator.setImages(depth_image, rgb_image);
-    pyramid_calculator.compute();
+    // compute a test on PDPPyramidGenerator
+    pdp_pyramid_generator.setImages(depth_image, rgb_image);
+    pdp_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pyramid_calculator.pyramidLevels();
+      previous_pyramid=pdp_pyramid_generator.pyramidLevels();
       cerr << "first frame created" << endl;
       continue;
     }
-#ifdef  __PROFILE__
     time_pyramid_frame = getTime() - time_pyramid_frame;
-    time_pyramid_cumulative += time_pyramid_frame;
-#endif // __PROFILE__
 
-
-    const PyramidLevelVector& pyramid_levels=pyramid_calculator.pyramidLevels();
+ 
+    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramidLevels();
 
     solver.setT();
 
-#ifdef __PROFILE__
-    double time_solver_frame = getTime();
-#endif // __PROFILE__
     // //from lower resolution to higher
     std::ostringstream line_stream;
     line_stream << "**********************************************************\n";
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
+
+    double time_linearize_frame = 0;
+    double time_projections_frame = 0;
+ 
     for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
       int num_iterations=level_parameter_vector[idx].iterations;
 
       line_stream << "Level: " << " { num: " << idx << ", "
 	          << "iter: " << num_iterations << ", "
 		  << "points: " << previous_pyramid[idx].cloud.size() << ", ";
-      const PyramidLevel& pyr=pyramid_levels[idx];
-      solver.setCameraMatrix(pyr.camera_matrix);
-      solver.setFullImage(pyr.full);
-      solver.setDerivativeRows(pyr.full_derivative_r);
-      solver.setDerivativeCols(pyr.full_derivative_c);
-      solver.setMask(pyr.mask);
+      const PDPPyramidLevel& pyr=pyramid_levels[idx];
+      solver.setPyramidLevel(pyr);
       solver.setCloud(previous_pyramid[idx].cloud);
       for (size_t i = 0; i < num_iterations; ++i) {
 	solver.compute();
-	time_jacobian_cumulative += solver.timeJacobian();
-	time_linearize_cumulative += solver.timeLinearize();
+
+	time_projections_frame+=solver.timeProjections();
+	time_linearize_frame+=solver.timeLinearize();
+
+
+	
 	if (i==0 || i == num_iterations-1) {
 	  line_stream << "chi: " << solver.totalError() << ", ";
-	  line_stream << "inl: " << solver.numInliers();
+	  line_stream << "inl: " << solver.numInliers() << ", ";
 	}
       }
       line_stream << "}, \n";
     }
-#ifdef  __PROFILE__
-    time_solver_frame  =
-      getTime() - time_solver_frame;
-    time_solver_cumulative += time_solver_frame;
 
-    line_stream << "time_solver_frame: "
-		<< time_solver_frame <<  "\n";
-    line_stream << "time_pyramid_frame: "
-		<< time_pyramid_frame  << "'\n";
-#endif // __PROFILE__
+    time_projections_cumulative += time_projections_frame;
+    time_linearize_cumulative += time_linearize_frame;
+    time_pyramid_cumulative += time_pyramid_frame;
 
+    time_frame  =
+      getTime() - time_frame;
+    time_frame_cumulative += time_frame;
+    
+
+    line_stream << "Timings: { ";
+    line_stream << "pyramid : " << time_pyramid_frame << ", ";
+    line_stream << "project : " << time_projections_frame << ", ";
+    line_stream << "linearize : " << time_linearize_frame << "},";
+    line_stream << " total : " << time_frame << " \n";
+    
+    
     line_stream << "**********************************************************" << endl;
     cerr << line_stream.str() << endl;
 
@@ -301,12 +283,12 @@ int main(int argc, char** argv) {
   std::cerr <<  "number of frames: " << number_of_frames_current_window << endl << endl;
   std::cerr << "cumulative pyramid time: " <<
     time_pyramid_cumulative << endl;
-  std::cerr << "cumulative jacobian time: " <<
-    time_jacobian_cumulative << endl;
+  std::cerr << "cumulative projections time: " <<
+    time_projections_cumulative << endl;
   std::cerr << "cumulative linearize time: " <<
     time_linearize_cumulative << endl;
   std::cerr << "cumulative solver time: " <<
-    time_solver_cumulative << endl;
+    time_frame_cumulative << endl;
 #endif // __PROFILE__
 
 

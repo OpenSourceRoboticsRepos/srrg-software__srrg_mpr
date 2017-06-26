@@ -1,8 +1,8 @@
 #include "pdp_solver.h"
 #include "srrg_types/defs.h"
-#include <omp.h>
+#include "pdp_utils.h"
 
-using namespace std;  // evaffangulo
+using namespace std;  
 
 // profiling at solver level is invasive, getTime takes substantial CPU
 // enable this only if you need to measure the time of the jacobian
@@ -11,42 +11,6 @@ using namespace std;  // evaffangulo
 namespace srrg_projective_icp {
   using namespace srrg_core;
 
-  
-  template <typename T>
-  inline bool getSubpixel(T& value,
-			  const cv::Mat& img,
-			  const Eigen::Vector2f& image_point) {
-    if (image_point.x() < 0) return false;
-
-    if (image_point.y() < 0) return false;
-
-    int x0 = image_point.x();
-    int x1 = x0 + 1;
-
-    if (x1 >= img.cols) return false;
-
-    int y0 = image_point.y();
-    int y1 = y0 + 1;
-    if (y1 >= img.rows) return false;
-
-     
-    const T& v00 = img.at<T>(y0, x0);
-    const T& v01 = img.at<T>(y0, x1);
-    const T& v10 = img.at<T>(y1, x0);
-    const T& v11 = img.at<T>(y1, x1);
-
-    
-    const float dx = image_point.x() - (float)x0;
-    const float dy = image_point.y() - (float)y0;
-    const float dx1 = 1.f-dx;
-    const float dy1 = 1.f-dy;
-
-    value =
-      (v00 * dx1 + v01 * dx) * dy1 +
-      (v10 * dx1 + v11 * dx) * dy;
-    return true;
-  }
-
   PDPSolver::PDPSolver() {
     _T = Eigen::Isometry3f::Identity();
     _camera_matrix = Eigen::Matrix3f::Identity();
@@ -54,23 +18,21 @@ namespace srrg_projective_icp {
     _b = Vector6f::Zero();
     _rows = 0;
     _cols = 0;
-    _max_depth = 0.f;  // usually taken from projector->MaxDistance()
+    _max_depth = 0.f;  
     _min_depth = 0.f;
     _damping = 0.f;
     _verbose = false;
     _generate_error_image = false;
-    _mask_images_set = false;
     setOmegas(1,1,1);
     _depth_error_threshold=0.25;
-    _depth_derivative_threshold = 0.5;
-    _normal_derivative_threshold= 0.01;
     _max_chi_threshold=1.;
   }
 
-  void PDPSolver::setFullImage(const Float5Image& full_image) {
-    _full_image = full_image;
-    _rows = _full_image.rows;
-    _cols = _full_image.cols;
+  void PDPSolver::setPyramidLevel(const PDPPyramidLevel& level) {
+    _level_ptr= &level;
+    _rows = _level_ptr->rows;
+    _cols = _level_ptr->cols;
+    _camera_matrix = _level_ptr->camera_matrix; 
     _workspace.resize(_rows,_cols);
   }
 
@@ -86,9 +48,10 @@ namespace srrg_projective_icp {
   }
 
 
-  void PDPSolver::initWorkspace() {
+  void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
     for (size_t i=0; i<_cloud.size(); ++i) {
+      _point_errors[i]=0;
       const RichPoint3D& full_point=_cloud[i];
       const float intensity = full_point.rgb().x(); 
       const Eigen::Vector3f transformed_point = _T * full_point.point();
@@ -115,7 +78,7 @@ namespace srrg_projective_icp {
       }
 
       // check if masked
-      if(_mask_images_set && _mask_image.at<unsigned char>(irow,icol)) {
+      if(!_level_ptr->mask.empty() && _level_ptr->mask.at<unsigned char>(irow,icol)) {
        	_point_states[i]=Masked;
 	continue;
       }
@@ -150,12 +113,10 @@ namespace srrg_projective_icp {
   }
   
   PDPSolver::PointStatus PDPSolver::errorAndJacobian(Vector5f& error,
-							   Matrix5_6f& jacobian,
-							   const WorkspaceEntry& entry) {
+						     Matrix5_6f& jacobian,
+						     const WorkspaceEntry& entry) {
     using namespace std;
-    if (entry.index<0)
-      return Invalid;
-    
+   
     PointStatus status=Good;
     const float& intensity = entry.intensity;
     const float& z = entry.depth;
@@ -167,63 +128,24 @@ namespace srrg_projective_icp {
     const float& row = image_point.y();
     const float& col = image_point.x();
   
-    Vec5f cv_measurement;
-    Vec5f dx;
-    Vec5f dy;
-
-    //fetch the image measurement
-    bool ok = getSubpixel(cv_measurement, _full_image, image_point);
-    if (!ok)
+    
+    Vector5f measurement;
+    Matrix5_2f image_derivatives;
+    bool ok = _level_ptr->getSubPixel(measurement, image_derivatives, image_point);
+    if (! ok)
       return Masked;
 
-    Eigen::Map<const Vector5f> measurement(&cv_measurement[0]);
-
-    // in error put the negated fetched value
-    error = - measurement;
-
-    // .. and sum the prediction
-    error[0] += intensity;
-    error[1] += z;
-    error[2] += predicted_normal[0];
-    error[3] += predicted_normal[1];
-    error[4] += predicted_normal[2];
-
+    // in error put the difference between prediction and measurement
+    error = entry.prediction() - measurement;
     
     // if the distance between a point and the corresponding one is
     // too big, we drop
     if (std::pow(error(1), 2) > _depth_error_threshold) 
       return DepthError;
 
-    //fetch the derivatives
-    getSubpixel(dx, _derivative_rows, image_point);
-    getSubpixel(dy, _derivative_cols, image_point);
-
     //... with the '-' sign already, they are derivatives of  a subtracted quantity
-    Matrix5_2f image_derivatives;  
-    image_derivatives <<
-      -dx[0], -dy[0],
-      -dx[1], -dy[1],
-      -dx[2], -dy[2],
-      -dx[3], -dy[3],
-      -dx[4], -dy[4];
-
+    image_derivatives  = -image_derivatives;
     
-    // the following is a outlier rejection
-    // rude as a drunken Viking under cocaine
-
-    // if we have a depth jump, the point is not a stable one
-    if (image_derivatives.row(1).squaredNorm() > _depth_derivative_threshold)
-      return DepthDerivative;
-
-    // if the normal has some funky evolutions, we lower the contribution
-    // of the normal derivative part.
-    // Normals are unstable on RGBD data
-    const float nden = image_derivatives.block<3, 2>(2, 0).squaredNorm();
-    if (nden > _normal_derivative_threshold) {
-      image_derivatives.block<3, 2>(2, 0) *= sqrt(_normal_derivative_threshold/nden);
-      status = NormalDerivative;
-    }
-
     // compute the rotational part of the pose jacobian, the translation is the
     // identity
     const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -robot_point);
@@ -275,11 +197,21 @@ namespace srrg_projective_icp {
     
   }
 
+  inline void computeAtxA(Matrix6f& dest, const Matrix5_6f& src, float lambda) {
+    for (int c=0; c<6; ++c)
+      for (int r=0; r<=c; ++r)
+	dest(r,c)+=src.col(r).dot(src.col(c))*lambda;
+  }
+
+  inline void copyLowerTriangleUp(Matrix6f& A) {
+    for (int c=0; c<6; ++c)
+      for (int r=0; r<c; ++r)
+	A(c,r)=A(r,c);
+  }
+
   void PDPSolver::linearize() {
-    _time_jacobian=0;
     _H.setZero();
     _b.setZero();
-    initWorkspace();
     size_t num_points = _cloud.size();
     if (_generate_error_image) {
       _channel_error_image.create(_rows, _cols);
@@ -304,10 +236,12 @@ namespace srrg_projective_icp {
 	  continue;
 	PointStatus status=errorAndJacobian(e, J, entry);
 	_point_states[entry.index]=status;
-	if (status!=Good && status!=NormalDerivative) {
+	if (status!=Good) {
 	  continue;
 	}
 	float chi = e.dot(e);
+	_point_errors[entry.index]=chi;
+	
 	if (_generate_error_image) {
 	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
 	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
@@ -322,11 +256,13 @@ namespace srrg_projective_icp {
 	  }
 	}
 	_total_error += chi;
-	_H.noalias() += J.transpose() * J * lambda;
-	_b.noalias() += J.transpose() * e * lambda;
 
+	computeAtxA(_H,J,lambda);
+	_b.noalias() += J.transpose() * e * lambda;
       }
+      
     }
+    copyLowerTriangleUp(_H);
     
     if (_verbose) {
       std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
@@ -339,6 +275,10 @@ namespace srrg_projective_icp {
 
   void PDPSolver::compute() {
     checkCompute();
+    _time_projections = getTime();
+    computeProjections();
+    _time_projections = getTime() - _time_projections;
+    
     _time_linearize = getTime();
     linearize();
     _time_linearize = getTime() - _time_linearize;
@@ -359,14 +299,8 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::checkCompute(){
-    if (_rows == 0 || _cols == 0)
+    if ( _rows == 0 || _cols == 0)
       throw std::runtime_error("You forgot to setup image!");
-    if (_rows != _derivative_rows.rows || _cols != _derivative_rows.cols)
-      throw std::runtime_error("Mismatch between image size and derivative(rows) image size!");
-    if (_rows != _derivative_cols.rows || _cols != _derivative_cols.cols)
-      throw std::runtime_error("Mismatch between image size and derivative(cols) image size!");
-    if (_camera_matrix == Eigen::Matrix3f::Identity())
-      throw std::runtime_error("You forgot to setup camera matrix!");
     if (_max_depth == 0.f || _min_depth == 0.f)
       throw std::runtime_error("You forgot to setup min&max depth!");
     if (_damping == 0.f)
