@@ -2,7 +2,7 @@
 #include "srrg_types/defs.h"
 #include "pdp_utils.h"
 
-using namespace std;  // evaffangulo
+using namespace std;  
 
 // profiling at solver level is invasive, getTime takes substantial CPU
 // enable this only if you need to measure the time of the jacobian
@@ -197,7 +197,7 @@ namespace srrg_projective_icp {
     
   }
 
-  inline void computeAAt(Matrix6f& dest, const Matrix5_6f& src, float lambda) {
+  inline void computeAtxA(Matrix6f& dest, const Matrix5_6f& src, float lambda) {
     for (int c=0; c<6; ++c)
       for (int r=0; r<=c; ++r)
 	dest(r,c)+=src.col(r).dot(src.col(c))*lambda;
@@ -257,8 +257,7 @@ namespace srrg_projective_icp {
 	}
 	_total_error += chi;
 
-	_H.noalias() += J.transpose() * J * lambda;
-	//computeAAt(_H,J,lambda);
+	computeAtxA(_H,J,lambda);
 	_b.noalias() += J.transpose() * e * lambda;
       }
       

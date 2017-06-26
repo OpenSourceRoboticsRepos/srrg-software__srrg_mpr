@@ -3,8 +3,8 @@
 #include "pdp_utils.h"
 #include "pdp_pyramid_generator.h"
 
-// uncomment to visualize the derivatives(Sobel)
-//#define __CHECK_DERIVATIVES__
+// uncomment to enable the non-opencv scaling
+#define _USE_CV_SCALING_
 
 namespace srrg_projective_icp {
   using namespace std;
@@ -109,6 +109,7 @@ namespace srrg_projective_icp {
     _direction_vectors.create(_rows, _cols);
     srrg_core::initializePinholeDirections(_direction_vectors, _camera_matrix); 
 
+    _top_pyramid.resize(_rows,_cols);
   }
 
   void PDPPyramidGenerator::computeDerivatives(PDPPyramidLevel&  pyr) {
@@ -130,9 +131,9 @@ namespace srrg_projective_icp {
       // so we increment the pointers by 1 
 
       unsigned char* mask_ptr=pyr.mask.ptr<unsigned char>(r)+1;
-      PyramidImageEntry* entry_ptr_r0=pyr.pyramid_image.rowPtr(r-1)+1;
-      PyramidImageEntry* entry_ptr=pyr.pyramid_image.rowPtr(r)+1;
-      PyramidImageEntry* entry_ptr_r1=pyr.pyramid_image.rowPtr(r+1)+1;
+      PDPPyramidImageEntry* entry_ptr_r0=pyr.image.rowPtr(r-1)+1;
+      PDPPyramidImageEntry* entry_ptr=pyr.image.rowPtr(r)+1;
+      PDPPyramidImageEntry* entry_ptr_r1=pyr.image.rowPtr(r+1)+1;
 
       for (int c=1; c<cols-1;
 	   ++c,  ++mask_ptr, ++entry_ptr_r0, ++entry_ptr, ++entry_ptr_r1){
@@ -201,11 +202,11 @@ namespace srrg_projective_icp {
     int num_points=0;
     for (int r=0; r<rows; ++r){
       const unsigned char* mask_ptr= pyr.mask.empty() ? 0 : pyr.mask.ptr<const unsigned char>(r);
-      const PyramidImageEntry* entry_ptr = pyr.pyramid_image.rowPtr(r);
+      const PDPPyramidImageEntry* entry_ptr = pyr.image.rowPtr(r);
       const cv::Vec3f* dir_ptr=direction_vectors.ptr<const cv::Vec3f>(r);
       for (int c=0; c<cols; ++c, ++entry_ptr, ++dir_ptr) {
 	if (!mask_ptr || !*mask_ptr){
-	  const PyramidImageEntry& entry = *entry_ptr;
+	  const PDPPyramidImageEntry& entry = *entry_ptr;
 	  srrg_core::RichPoint3D& cloud_point = pyr.cloud[num_points];
 	  Eigen::Map<const Eigen::Vector3f> dir(&((*dir_ptr)[0]));
 	  const float& intensity=entry.point(0);
@@ -256,6 +257,9 @@ namespace srrg_projective_icp {
     
     normalBlur(_normals, _cross_normals, _normal_blur_region_size);
 
+    _top_pyramid.initialize(_intensity, _depth, _normals);
+    _top_pyramid.mask=_mask;
+    
     // iterate over _level_parameter_vector
     // double start_time = srrg_core::getTime();
     size_t num_levels=_pyramid_levels.size();
@@ -266,19 +270,30 @@ namespace srrg_projective_icp {
       Cloud3D& current_cloud=pyr.cloud;
       const int scale=_level_parameters[level_num].scale;
       if (scale != 1) {
+#ifdef _USE_CV_SCALING_	
 	cv::resize(_intensity,  ws.intensity, level_size);
 	cv::resize(_depth, ws.depth, level_size);
 	cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws.scaled_normals, level_size);
 	normalBlur(ws.normals, ws.scaled_normals,
 		   _normal_cross_region_size/scale+1);
+#else// _USE_CV_SCALING_
+	_top_pyramid.scale(pyr);
+#endif// _USE_CV_SCALING_
+	
       } else {
+#ifdef _USE_CV_SCALING_	
 	ws.depth     = _depth;
 	ws.intensity = _intensity;
 	ws.normals   = _normals;
 	pyr.mask     = _mask;
+#else// _USE_CV_SCALING_
+	pyr=_top_pyramid;
+#endif// _USE_CV_SCALING_
       }
+#ifdef _USE_CV_SCALING_	
       pyr.initialize(ws.intensity, ws.depth, ws.normals);
+#endif// _USE_CV_SCALING_
       computeDerivatives(pyr);
 
       makeCloud(pyr, ws.direction_vectors);

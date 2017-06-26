@@ -19,7 +19,7 @@ namespace srrg_projective_icp {
     PDPPyramidLevel::cols=cols_;
     if (rows && cols) {
       mask.create(rows, cols);
-      pyramid_image.resize(rows,cols);
+      image.resize(rows,cols);
     }
   }
 
@@ -34,10 +34,10 @@ namespace srrg_projective_icp {
       const float* i_ptr = intensity.ptr<const float>(r);
       const float* d_ptr = depth.ptr<const float>(r);
       const cv::Vec3f* n_ptr = normals.ptr<const cv::Vec3f>(r);
-      PyramidImageEntry* dest_ptr=pyramid_image.rowPtr(r);
+      PDPPyramidImageEntry* dest_ptr=image.rowPtr(r);
       for (int c=0; c<cols; ++c, ++i_ptr, ++d_ptr, ++n_ptr, ++dest_ptr){
 	const cv::Vec3f& n=*n_ptr;
-	PyramidImageEntry& dest=*dest_ptr;
+	PDPPyramidImageEntry& dest=*dest_ptr;
 	dest.point << *i_ptr , *d_ptr, n[0], n[1], n[2];
       }
     }
@@ -48,21 +48,21 @@ namespace srrg_projective_icp {
 				    const Eigen::Vector2f& image_point) const {
     int x0 = image_point.x();
     int y0 = image_point.y();
-    if (! pyramid_image.inside(y0,x0)) return false;
+    if (! image.inside(y0,x0)) return false;
 
     int x1 = x0 + 1;
     int y1 = y0 + 1;
-    if (! pyramid_image.inside(y1,x1)) return false;
+    if (! image.inside(y1,x1)) return false;
     if (mask.at<unsigned char>(y0,x0)
 	|| mask.at<unsigned char>(y0,x1)
 	|| mask.at<unsigned char>(y1,x0)
 	|| mask.at<unsigned char>(y1,x1))
       return false;
 
-    const PyramidImageEntry& p00 = pyramid_image(y0,x0);
-    const PyramidImageEntry& p01 = pyramid_image(y0,x1);
-    const PyramidImageEntry& p10 = pyramid_image(y1,x0);
-    const PyramidImageEntry& p11 = pyramid_image(y1,x1);
+    const PDPPyramidImageEntry& p00 = image(y0,x0);
+    const PDPPyramidImageEntry& p01 = image(y0,x1);
+    const PDPPyramidImageEntry& p10 = image(y1,x0);
+    const PDPPyramidImageEntry& p11 = image(y1,x1);
     const float dx = image_point.x() - (float)x0;
     const float dy = image_point.y() - (float)y0;
     const float dx1 = 1.f-dx;
@@ -104,10 +104,10 @@ namespace srrg_projective_icp {
     }
     dest.create(rows, cols, cv_type);
     for (int r=0; r<rows; ++r){
-      const PyramidImageEntry* entry_ptr=pyramid_image.rowPtr(r);
+      const PDPPyramidImageEntry* entry_ptr=image.rowPtr(r);
       float* dest_ptr=dest.ptr<float>(r);
       for (int c=0; c<cols; ++c, ++entry_ptr){
-	const PyramidImageEntry& entry = *entry_ptr;
+	const PDPPyramidImageEntry& entry = *entry_ptr;
 	Vector5f src;
 	switch (mode) {
 	case Plain:
@@ -123,4 +123,35 @@ namespace srrg_projective_icp {
     }
     return dest;
   }
+
+  void PDPPyramidLevel::scale(PDPPyramidLevel& dest) const {
+    if (rows % dest.rows) {
+      throw std::runtime_error("PDPPyramidLevel::scale: the rows of dest should divide perfectly the rows of this");
+    }
+    if (cols % dest.cols) {
+      throw std::runtime_error("PDPPyramidLevel::scale: the rows of dest should divide perfectly the rows of this");
+    }
+    
+    int row_skip=rows/dest.rows;
+    int col_skip=cols/dest.cols;
+    int src_r=0;
+    for (int r=0; r<dest.rows; ++r, src_r+=row_skip){
+      const PDPPyramidImageEntry* src_ptr=image.rowPtr(src_r);
+      PDPPyramidImageEntry* dest_ptr=dest.image.rowPtr(r);
+
+      const unsigned char* src_mask_ptr=mask.ptr<const unsigned char>(src_r);
+      unsigned char* dest_mask_ptr=dest.mask.ptr<unsigned char>(r);
+      
+      for (int c=0; c<dest.cols; ++c,
+	     ++dest_ptr,
+	     ++dest_mask_ptr,
+	     src_ptr+=col_skip,
+	     src_mask_ptr+=col_skip
+	   ){
+	dest_ptr->point = src_ptr->point;
+	*dest_mask_ptr = *src_mask_ptr;
+      }
+    }
+  }
+
 }

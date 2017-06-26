@@ -30,6 +30,7 @@ const char* banner[] = {
     "projective_icp",
     "-h                          this help\n", 0};
 
+
 int main(int argc, char** argv) {
   std::string depth_topic = "";
   std::string rgb_topic = "";

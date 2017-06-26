@@ -26,22 +26,22 @@ namespace srrg_projective_icp {
      derivatives.col(0): col derivative
      derivatives.col(1): row derivative
    */
-  struct PyramidImageEntry{
+  struct PDPPyramidImageEntry{
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     Vector5f   point;  
     Matrix5_2f derivatives;
   };
 
   // this is basically a 2D grid of points
-  typedef srrg_core::Vector2D<PyramidImageEntry, Eigen::aligned_allocator<PyramidImageEntry> >
-  PyramidImage;
+  typedef srrg_core::Vector2D<PDPPyramidImageEntry, Eigen::aligned_allocator<PDPPyramidImageEntry> >
+  PDPPyramidImage;
 
   /**
      IT IS MEANT TO BE A STUPID STORAGE OBJECT
 
      this contains one level of the images and cloud in the pyramid
      stores 
-     - the image and the derivatives (in pyramid_image)
+     - the image and the derivatives (in image)
      - the valid mask
      - the camera matrix
      - the size of the images
@@ -84,9 +84,14 @@ namespace srrg_projective_icp {
     // @returns false on failure  (e.g.a point is masked)
     bool getSubPixel(Vector5f& p, Matrix5_2f& d, const Eigen::Vector2f& image_point) const;
 
+    // this one scales the level by only copying the mask and the point components of the pyramid image
+    // @param dest is the pyramid level where to write. 
+    // The scaling factor is inferred by the destination. Rows and cols of dest
+    // of dest should be perfect dividers of rows and dest of the current object;
+    void scale(PDPPyramidLevel& dest) const;
     
     UnsignedCharImage mask;        //< invalid pizels are 1
-    PyramidImage pyramid_image;    //< image with all stuff;
+    PDPPyramidImage image;    //< image with all stuff;
 
     
     int rows;                      //< num rows of all images the level

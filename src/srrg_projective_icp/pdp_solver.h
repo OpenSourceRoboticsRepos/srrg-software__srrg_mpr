@@ -3,7 +3,6 @@
 #include <iostream>
 #include "pdp_pyramid.h"
 #include "srrg_types/vector_2d.h"
-#include "pdp_workspace.h"
 
 namespace srrg_projective_icp {
 
@@ -20,7 +19,7 @@ namespace srrg_projective_icp {
   class PDPSolver {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
     using Cloud=srrg_core::Cloud3D;
-  
+    struct WorkspaceEntry;
   public:
     enum PointStatus {
       Good=0x00,
@@ -148,7 +147,44 @@ namespace srrg_projective_icp {
     int _point_states_stats[_num_point_states];
 
     /*workspace part to handle occlusions*/
-    WorkspaceImage _workspace;
+    struct WorkspaceEntry {
+      EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+      WorkspaceEntry(const int index=-1,
+			      const float intensity=0.f,
+			      const float depth=std::numeric_limits<float>::max(),
+			      const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
+			      const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
+			      const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
+			      const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
+	this->index=index;
+	this->depth=depth;
+	this->intensity=intensity;
+	this->point=point;
+	this->normal=normal;
+	this->camera_point=camera_point;
+	this->image_point=image_point;
+      }
+    
+      // sugar
+      Vector5f  prediction() const {
+	Vector5f pred;
+	pred << intensity, depth, normal[0], normal[1], normal[2];
+	return pred;
+      }
+    
+      int index; //< index of projected point
+      float intensity; //< intensity
+      float depth; //< depth
+      Eigen::Vector3f point; //< point after applying transform
+      Eigen::Vector3f normal; //< normal after applying transform
+      Eigen::Vector3f camera_point; //< point in camera coords before hom division
+      Eigen::Vector2f image_point; //< point in image coords
+    };
+
+    typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
+    Workspace;
+
+    Workspace _workspace;
   };
 
 }

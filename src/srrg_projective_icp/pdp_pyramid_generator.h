@@ -232,6 +232,8 @@ namespace srrg_projective_icp {
     Float3Image _direction_vectors;
     // normals after cross product
     Float3Image _cross_normals;
+
+    PDPPyramidLevel _top_pyramid;
     
     // this contains some per level temporaries
     // rewritten during the iterations to avoid newing stuff
