@@ -44,6 +44,7 @@ namespace srrg_projective_icp {
     inline void setCloud(const Cloud& cloud) {
       _cloud = cloud;
       _point_states.resize(cloud.size());
+      _point_errors.resize(cloud.size());
     }
   
     inline void setMinMaxDepth(const float& min_depth, const float& max_depth) {
@@ -75,8 +76,12 @@ namespace srrg_projective_icp {
     inline float totalError() const  {return _total_error;}
     inline float numInliers() const {return _num_inliers;}
 
+    
+    //! status of each individual point
+    const std::vector<PointStatus>& pointStates() const {return _point_states;}
+    const std::vector<float>& pointErrors() const {return _point_errors;}
 
-    const std::vector<PointStatus>& measurementStates() const {return _point_states;}
+
     const int* measurementStatesStats() const {return _point_states_stats;}
   
     inline double timeLinearize() const { return _time_linearize; }
@@ -137,6 +142,8 @@ namespace srrg_projective_icp {
   
     // what happened to each point in the cloud
     std::vector<PointStatus> _point_states;
+    std::vector<float> _point_errors;
+
     // statistics 
     int _point_states_stats[_num_point_states];
 

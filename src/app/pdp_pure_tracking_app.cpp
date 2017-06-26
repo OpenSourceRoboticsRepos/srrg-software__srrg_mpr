@@ -138,13 +138,11 @@ int main(int argc, char** argv) {
   int skip=1;
   int count = 0;
 
-#ifdef __PROFILE__
-  double time_linearize_cumulative = 0;
-  double time_solver_cumulative = 0;
   double time_pyramid_cumulative = 0;
   double time_projections_cumulative = 0;
-#endif // __PROFILE__
-
+  double time_linearize_cumulative = 0;
+  double time_frame_cumulative = 0;
+  
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -179,6 +177,8 @@ int main(int argc, char** argv) {
     depth_msg->image().copyTo(depth_image);
     const Eigen::Matrix3f K = depth_msg->cameraMatrix();
 
+    double time_frame = getTime();
+    
     if (!pyramid_init) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
@@ -207,13 +207,14 @@ int main(int argc, char** argv) {
 
     solver.setT();
 
-    double time_linearize_frame = 0;
-    double time_projections_frame = 0;
-    double time_solver_frame = getTime();
     // //from lower resolution to higher
     std::ostringstream line_stream;
     line_stream << "**********************************************************\n";
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
+
+    double time_linearize_frame = 0;
+    double time_projections_frame = 0;
+ 
     for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
       int num_iterations=level_parameter_vector[idx].iterations;
 
@@ -225,8 +226,12 @@ int main(int argc, char** argv) {
       solver.setCloud(previous_pyramid[idx].cloud);
       for (size_t i = 0; i < num_iterations; ++i) {
 	solver.compute();
+
 	time_projections_frame+=solver.timeProjections();
 	time_linearize_frame+=solver.timeLinearize();
+
+
+	
 	if (i==0 || i == num_iterations-1) {
 	  line_stream << "chi: " << solver.totalError() << ", ";
 	  line_stream << "inl: " << solver.numInliers() << ", ";
@@ -235,19 +240,20 @@ int main(int argc, char** argv) {
       line_stream << "}, \n";
     }
 
+    time_projections_cumulative += time_projections_frame;
+    time_linearize_cumulative += time_linearize_frame;
     time_pyramid_cumulative += time_pyramid_frame;
-    time_projections_cumulative += solver.timeProjections();
-    time_linearize_cumulative += solver.timeLinearize();
-    time_solver_frame  =
-      getTime() - time_solver_frame;
-    time_solver_cumulative += time_solver_frame;
+
+    time_frame  =
+      getTime() - time_frame;
+    time_frame_cumulative += time_frame;
     
 
     line_stream << "Timings: { ";
     line_stream << "pyramid : " << time_pyramid_frame << ", ";
     line_stream << "project : " << time_projections_frame << ", ";
     line_stream << "linearize : " << time_linearize_frame << "},";
-    line_stream << " total : " << time_solver_frame << " \n";
+    line_stream << " total : " << time_frame << " \n";
     
     
     line_stream << "**********************************************************" << endl;
@@ -281,7 +287,7 @@ int main(int argc, char** argv) {
   std::cerr << "cumulative linearize time: " <<
     time_linearize_cumulative << endl;
   std::cerr << "cumulative solver time: " <<
-    time_solver_cumulative << endl;
+    time_frame_cumulative << endl;
 #endif // __PROFILE__
 
 

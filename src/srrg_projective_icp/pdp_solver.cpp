@@ -51,6 +51,7 @@ namespace srrg_projective_icp {
   void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
     for (size_t i=0; i<_cloud.size(); ++i) {
+      _point_errors[i]=0;
       const RichPoint3D& full_point=_cloud[i];
       const float intensity = full_point.rgb().x(); 
       const Eigen::Vector3f transformed_point = _T * full_point.point();
@@ -227,6 +228,8 @@ namespace srrg_projective_icp {
 	  continue;
 	}
 	float chi = e.dot(e);
+	_point_errors[entry.index]=chi;
+	
 	if (_generate_error_image) {
 	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
 	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
@@ -241,6 +244,7 @@ namespace srrg_projective_icp {
 	  }
 	}
 	_total_error += chi;
+
 	_H.noalias() += J.transpose() * J * lambda;
 	_b.noalias() += J.transpose() * e * lambda;
 
