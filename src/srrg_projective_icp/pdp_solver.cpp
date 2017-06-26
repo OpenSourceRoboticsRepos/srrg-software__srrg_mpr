@@ -18,7 +18,7 @@ namespace srrg_projective_icp {
     _b = Vector6f::Zero();
     _rows = 0;
     _cols = 0;
-    _max_depth = 0.f;  // usually taken from projector->MaxDistance()
+    _max_depth = 0.f;  
     _min_depth = 0.f;
     _damping = 0.f;
     _verbose = false;
@@ -197,6 +197,18 @@ namespace srrg_projective_icp {
     
   }
 
+  inline void computeAAt(Matrix6f& dest, const Matrix5_6f& src, float lambda) {
+    for (int c=0; c<6; ++c)
+      for (int r=0; r<=c; ++r)
+	dest(r,c)+=src.col(r).dot(src.col(c))*lambda;
+  }
+
+  inline void copyLowerTriangleUp(Matrix6f& A) {
+    for (int c=0; c<6; ++c)
+      for (int r=0; r<c; ++r)
+	A(c,r)=A(r,c);
+  }
+
   void PDPSolver::linearize() {
     _H.setZero();
     _b.setZero();
@@ -246,10 +258,12 @@ namespace srrg_projective_icp {
 	_total_error += chi;
 
 	_H.noalias() += J.transpose() * J * lambda;
+	//computeAAt(_H,J,lambda);
 	_b.noalias() += J.transpose() * e * lambda;
-
       }
+      
     }
+    copyLowerTriangleUp(_H);
     
     if (_verbose) {
       std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
