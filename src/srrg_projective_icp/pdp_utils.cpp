@@ -112,4 +112,17 @@ namespace srrg_projective_icp {
     src3.copyTo(dest3);
   }
 
+
+  // bdc, for evaluation in TUM format only
+  Vector7f t2vFull(const Eigen::Isometry3f& iso){
+    Vector7f v;
+    v.head<3>() = iso.translation();
+    Eigen::Quaternionf q(iso.linear());
+    v(3) = q.x();
+    v(4) = q.y();
+    v(5) = q.z();
+    v(6) = q.w();
+    return v;
+  }
+
 }

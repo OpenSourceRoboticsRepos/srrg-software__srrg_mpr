@@ -1,3 +1,4 @@
+#pragma once
 #include "srrg_types/defs.h"
 #include "srrg_types/cloud_3d.h"
 
@@ -71,4 +72,8 @@ namespace srrg_projective_icp {
 		    const Float3Image& src2,
 		    const Float3Image& src3);
 
+  // bdc, for evaluation in TUM format only
+  typedef Eigen::Matrix<float, 7, 1> Vector7f;
+  Vector7f t2vFull(const Eigen::Isometry3f& iso);
+  
 }

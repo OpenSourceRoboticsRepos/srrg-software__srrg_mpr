@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pyramid_calculator.h"
 
 #include "srrg_projective_icp/test_tools/image_loader.h"
 #include "srrg_projective_icp/test_tools/visualizer.h"
@@ -115,7 +115,7 @@ class SolverComparison {
     int _normal_blur_size = 5;
 
     SolverComparison* _parent = nullptr;
-    int _scale = 2;
+    int _scale = 1;
     int _t_change_idx = 0;
     ChangeParam _active_change_param = ChangeParam::TRANSFORM;
     Eigen::Isometry3f _guess_T = Eigen::Isometry3f::Identity();
@@ -123,60 +123,64 @@ class SolverComparison {
   };
 
   SolverComparison() : _params{this} {
-    _pyramid_calculator.setDebug(false);
-    _pyramid_calculator.addLevelParameter(_params.scale(), 1);
-
     _solvers["I+D+N"] = new spi::PDPSolver();
     _solvers["I+D"] = new spi::PDPSolver();
     _solvers["D+N"] = new spi::PDPSolver();
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
-      solver->setMinMaxDepth(0.3f, 5.0f);
-      solver->setDamping(1);
-      solver->setChannelErrorGeneration();
+      solver->config().damping = 1;
+      solver->config().generate_error_images = true;
     }
-    _solvers["I+D+N"]->setOmegas(1.f, 1.f, 1.f);
-    _solvers["I+D"]->setOmegas(1.f, 1.f, 0.f);
-    _solvers["D+N"]->setOmegas(0.f, 1.f, 1.f);
+    _solvers["I+D+N"]->config().omega_intensity = 1.0f;
+    _solvers["I+D+N"]->config().omega_normals = 1.0f;
+    _solvers["I+D+N"]->config().omega_depth = 1.0f;
+    _solvers["I+D"]->config() = _solvers["I+D+N"]->config();
+    _solvers["I+D"]->config().omega_normals = 0.0f;
+    _solvers["D+N"]->config() = _solvers["I+D+N"]->config();
+    _solvers["D+N"]->config().omega_intensity = 0.0f;
   }
 
   void Reset() {
+    _prev_error = 0.0f;
     _iteration = 0;
     _rows = _depth_image.rows;
     _cols = _depth_image.cols;
-    _pyramid_calculator = spi::PyramidCalculator();
-    _pyramid_calculator.setCameraMatrix(_K);
-    _pyramid_calculator.setDebug(false);
-    _pyramid_calculator.addLevelParameter(_params.scale(), 1);
-    _pyramid_calculator.setRowsCols(_rows, _cols);
-    _pyramid_calculator.setImages(_prev_depth_image, _prev_rgb_image);
-    _pyramid_calculator.setNormalCrossRegionSize(_params.normal_window_size());
-    _pyramid_calculator.setNormalBlurRegionSize(_params.normal_blur_size());
-    _pyramid_calculator.setMinMaxDepth(0.1f, 10.0f);
-    _pyramid_calculator.compute();
-    const auto prev_pyramid_levels = _pyramid_calculator.pyramidLevels();
-    _pyramid_calculator.setImages(_depth_image, _rgb_image);
-    _pyramid_calculator.compute();
-    const auto curr_pyramid_levels = _pyramid_calculator.pyramidLevels();
+    spi::PDPPyramidGenerator pdp_pyramid_generator;
+    pdp_pyramid_generator.config().min_depth = 0.3f;
+    pdp_pyramid_generator.config().max_depth = 10.0f;
+    pdp_pyramid_generator.config().scales.push_back(_params.scale());
+
+    pdp_pyramid_generator.config().rows = _rows;
+    pdp_pyramid_generator.config().cols = _cols;
+    pdp_pyramid_generator.config().camera_matrix = _K;
+
+    pdp_pyramid_generator.config().normals_blur_region_size =
+        _params.normal_blur_size();
+    pdp_pyramid_generator.config().normals_cross_region_range =
+        _params.normal_window_size();
+
+    pdp_pyramid_generator.setImages(_prev_depth_image, _prev_rgb_image);
+    pdp_pyramid_generator.compute();
+    _prev_pyramid_levels = pdp_pyramid_generator.pyramid();
+    pdp_pyramid_generator.setImages(_depth_image, _rgb_image);
+    pdp_pyramid_generator.compute();
+    _curr_pyramid_levels = pdp_pyramid_generator.pyramid();
 
     // visualize the new image and its derivatives
-    std::string input_tag = "INPUT_PREV";
-    _visualizer.VisualizeImages(curr_pyramid_levels.front().full,
-                                curr_pyramid_levels.front().full_derivative_r,
-                                curr_pyramid_levels.front().full_derivative_c,
-                                _params.scale(), _params.normal_window_size(),
-                                _params.normal_blur_size(), input_tag);
-    _visualizer.MoveWindowIfNeeded(input_tag, 0, 100, 1000, 1000);
+    std::string input_tag_prev = "INPUT_PREV";
+    _visualizer.VisualizeImages(_prev_pyramid_levels.front(), _params.scale(),
+                                _params.normal_window_size(),
+                                _params.normal_blur_size(), input_tag_prev);
+    _visualizer.MoveWindowIfNeeded(input_tag_prev, 0, 0, 1000, 1000);
 
     // reset all solvers
     for (auto& kv : _solvers) {
+      const auto& key = kv.first;
       spi::PDPSolver* solver = kv.second;
-      solver->setCameraMatrix(curr_pyramid_levels.front().camera_matrix);
-      solver->setFullImage(curr_pyramid_levels.front().full);
-      solver->setDerivativeRows(curr_pyramid_levels.front().full_derivative_r);
-      solver->setDerivativeCols(curr_pyramid_levels.front().full_derivative_c);
-      solver->setCloud(prev_pyramid_levels.front().cloud);
-      solver->setT();
+      solver->setCloud(_prev_pyramid_levels.front().cloud);
+      solver->setPyramidLevel(_curr_pyramid_levels.front());
+      solver->setT(_params.guess_T());
+      _prev_errors[key] = 0.0f;
     }
   }
 
@@ -198,21 +202,18 @@ class SolverComparison {
 
   void SingleIteration() {
     _iteration++;
-    float min_red_val = 0.01f;
-    std::cerr << "T:     " << _params.guess_t_vector().transpose() << std::endl;
+    float min_red_val = 0.1f;
     int start_y_pos = 100;
     int y_increment = 300;
     for (auto& kv : _solvers) {
       auto& key = kv.first;
       auto& solver = kv.second;
       solver->compute();
-      // const Eigen::Isometry3f& T = _params.guess_T() * solver->T();
-      // std::string colored_t = Colored(sc::t2v(T), min_red_val);
-      // fprintf(stderr, "%s : %s\n", key.c_str(), colored_t.c_str());
-      // sc::Vector6f diff_vector = sc::t2v(solver.T()) - _prev_t_vector;
-      // _prev_t_vector = sc::t2v(solver.T());
-      // std::string colored_t_diff = Colored(diff_vector, min_red_val);
-      // fprintf(stderr, "diff %s : %s\n", key.c_str(), colored_t_diff.c_str());
+      float& prev_error = _prev_errors[key];
+      float diff = fabs(prev_error - solver->totalError());
+      fprintf(stderr, "Error diff %s: %s\n", key.c_str(),
+              Colored(diff, min_red_val).c_str());
+      prev_error = solver->totalError();
       _visualizer.VisualizeErrorImage(solver->channelErrorImage(), _iteration,
                                       key);
       _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos, 900, 300);
@@ -230,6 +231,16 @@ class SolverComparison {
 
   static std::string DecorateGreen(const std::string& str) {
     std::string res = "\033[22;32;1m" + str + "\033[0m";
+    return res;
+  }
+
+  static std::string Colored(float num, float min_red_val) {
+    std::string res = "";
+    if (fabs(num) < min_red_val) {
+      res += DecorateGreen(std::to_string(num));
+    } else {
+      res += DecorateRed(std::to_string(num));
+    }
     return res;
   }
 
@@ -259,10 +270,9 @@ class SolverComparison {
     return gray_image_fuck;
   }
 
-  spi::PyramidCalculator _pyramid_calculator;
-
   // solvers 0: full, 1: id solver, 2: dn solver
   std::map<std::string, spi::PDPSolver*> _solvers;
+  std::map<std::string, float> _prev_errors;
 
   Eigen::Matrix3f _K;
 
@@ -273,6 +283,9 @@ class SolverComparison {
 
   sc::Vector6f _prev_t_vector = sc::Vector6f::Zero();
 
+  sci::PDPPyramid _prev_pyramid_levels;
+  sci::PDPPyramid _curr_pyramid_levels;
+
   Visualizer _visualizer;
 
   Parameters _params;
@@ -281,4 +294,6 @@ class SolverComparison {
 
   int _rows = 0;
   int _cols = 0;
+
+  float _prev_error = 0.0f;
 };
