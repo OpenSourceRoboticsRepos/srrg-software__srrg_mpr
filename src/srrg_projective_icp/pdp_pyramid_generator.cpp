@@ -39,7 +39,7 @@ namespace srrg_projective_icp {
 
   
   void PDPPyramidGenerator::setImages(const srrg_core::RawDepthImage& raw_depth,
-				    const srrg_core::RGBImage& raw_rgb) {
+				      const srrg_core::RGBImage& raw_rgb) {
     checkImageSizes(raw_depth, raw_rgb);
     _raw_depth = raw_depth;
     _mask = ((_raw_depth==0));
@@ -76,9 +76,6 @@ namespace srrg_projective_icp {
       pyr=PDPPyramidLevel(rows,cols);
       pyr.min_depth=_config.min_depth;
       pyr.max_depth=_config.max_depth;
-
-      cerr << "min_depth: " << pyr.min_depth << endl;
-      cerr << "max_depth: " << pyr.max_depth << endl;
 
       Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
       scaled_K=_config.camera_matrix; 

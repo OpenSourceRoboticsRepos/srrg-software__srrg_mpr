@@ -49,7 +49,7 @@ namespace srrg_projective_icp {
 
     void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
     inline void setCloud(const Cloud& cloud) {
-      _cloud = cloud;
+      _cloud = &cloud;
       _point_states.resize(cloud.size());
       _point_errors.resize(cloud.size());
     }
@@ -101,7 +101,7 @@ namespace srrg_projective_icp {
 
     // input
     const PDPPyramidLevel* _level_ptr;
-    srrg_core::Cloud3D _cloud;
+    const srrg_core::Cloud3D* _cloud;
 
     // transform
     Eigen::Isometry3f _T;

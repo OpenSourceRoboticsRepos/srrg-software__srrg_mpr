@@ -20,6 +20,7 @@ namespace srrg_projective_icp {
     _cols = 0;
     _min_depth=0;
     _max_depth=0;
+    _cloud = 0;
   }
 
   void PDPSolver::setPyramidLevel(const PDPPyramidLevel& level) {
@@ -35,9 +36,10 @@ namespace srrg_projective_icp {
 
   void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
-    for (size_t i=0; i<_cloud.size(); ++i) {
+    const Cloud3D& cloud = *_cloud;
+    for (size_t i=0; i<_cloud->size(); ++i) {
       _point_errors[i]=0;
-      const RichPoint3D& full_point=_cloud[i];
+      const RichPoint3D& full_point=cloud[i];
       const float intensity = full_point.rgb().x(); 
       const Eigen::Vector3f transformed_point = _T * full_point.point();
 
@@ -203,7 +205,7 @@ namespace srrg_projective_icp {
 
     _H.setZero();
     _b.setZero();
-    size_t num_points = _cloud.size();
+    size_t num_points = _cloud->size();
     if (_config.generate_error_images) {
       _channel_error_image.create(_rows, _cols);
       _channel_error_image = 0.f;
@@ -252,7 +254,7 @@ namespace srrg_projective_icp {
     
     if (_config.verbose) {
       std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
-		<< "\t_cloud_size: " << _cloud.size() << std::endl;
+		<< "\t_cloud_size: " << _cloud->size() << std::endl;
       cerr << "stats: ";
       for (int i=0; i<_num_point_states; ++i)
 	cerr << _point_states_stats[i] << "\t";

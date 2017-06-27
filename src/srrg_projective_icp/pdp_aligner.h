@@ -1,0 +1,64 @@
+#pragma once
+#include "pdp_pyramid_generator.h"
+#include "pdp_solver.h"
+#include "pdp_stats.h"
+namespace srrg_projective_icp {
+  using namespace std;
+  
+  typedef std::vector<PDPSolver, Eigen::aligned_allocator<PDPSolver> > PDPSolverVector;
+  
+  class PDPAligner  {
+  public:
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    
+    struct Config {
+      std::vector<int> levels_iterations;
+      PDPPyramidGenerator::Config pyramid;
+      PDPSolver::Config solver;
+    };
+    
+    virtual ~PDPAligner();
+    
+    const int numLevels() const {return _config.levels_iterations.size(); }
+
+    
+    Config& config() {_is_ready=false; return _config; }
+    const Config& config() const {return _config;}
+
+    virtual void setFixedImages(const srrg_core::RawDepthImage& raw_depth,
+				const srrg_core::RGBImage& raw_rgb); 
+
+    virtual void setMovingImages(const srrg_core::RawDepthImage& raw_depth,
+				 const srrg_core::RGBImage& raw_rgb);
+    
+    const Eigen::Isometry3f& T() const {return _T;}
+    void setT(const Eigen::Isometry3f& T_);
+
+    virtual void setup();
+    virtual void compute();
+
+    const PDPStats& stats() const {return _stats;}
+
+    PDPPyramid _fixed_pyramid;
+    PDPPyramid _moving_pyramid;  
+
+  protected:
+    Config _config;
+    PDPStats _stats;
+    PDPPyramidGenerator _pyramid_generator;
+    std::vector<PDPSolver>  _solvers;
+
+    srrg_core::RGBImage _rgb_fixed_raw;
+    srrg_core::RGBImage _rgb_moving_raw;
+
+    srrg_core::RawDepthImage _depth_fixed_raw;
+    srrg_core::RawDepthImage _depth_moving_raw;
+
+    bool _is_ready= false;
+    Eigen::Isometry3f _T = Eigen::Isometry3f::Identity();
+    double _time_pyramid;
+    double _time_projections;
+    double _time_linearize;
+  };
+  
+}

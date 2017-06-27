@@ -16,6 +16,22 @@ target_link_libraries(pdp_convergence_test_app
   ${catkin_LIBRARIES}
  )
 
+add_executable(pdp_aligner_test pdp_aligner_test.cpp)
+target_link_libraries(pdp_aligner_test
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
+
+add_executable(pdp_tracker_test pdp_tracker_test.cpp)
+target_link_libraries(pdp_tracker_test
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
+
 # add_executable(pdp_convergence_alternative pdp_convergence_alternative.cpp)
 # target_link_libraries(pdp_convergence_alternative
 #   projective_icp
