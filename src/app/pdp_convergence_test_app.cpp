@@ -97,43 +97,43 @@ int main(int argc, char** argv) {
   }
 
 
-  float min_distance=0.3f;
-  float max_distance=5.f;
+  float min_depth=0.3f;
+  float max_depth=5.f;
 
   /// Pyramid Calculator
   ///
   PDPPyramidGenerator pdp_pyramid_generator;
-  
-  //pdp_pyramid_generator.addLevelParameter(1, 2);
-  pdp_pyramid_generator.addLevelParameter(2, 4);
-  pdp_pyramid_generator.addLevelParameter(4, 8);
-  pdp_pyramid_generator.addLevelParameter(8, 20);
 
-  const PDPLevelParametersVector& level_parameter_vector =
-    pdp_pyramid_generator.levelParameters();
+  std::vector<int> level_iterations;
+  pdp_pyramid_generator.config().min_depth=min_depth;
+  pdp_pyramid_generator.config().max_depth=max_depth;
+
+  pdp_pyramid_generator.config().scales.push_back(2);
+  level_iterations.push_back(4);
+  
+  pdp_pyramid_generator.config().scales.push_back(4);
+  level_iterations.push_back(8);
+  
+  pdp_pyramid_generator.config().scales.push_back(8);
+  level_iterations.push_back(20);
 
   ///
   PDPSolver full_solver;
-  full_solver.setMinMaxDepth(min_distance, max_distance);
-  full_solver.setDamping(1);
-  full_solver.setVerbosity(solver_verbosity);
-  full_solver.setChannelErrorGeneration();
-  full_solver.setOmegas(1.f, 1.f, 1.f);
+  full_solver.config().damping               = 1.;
+  full_solver.config().verbose               = solver_verbosity;
+  full_solver.config().generate_error_images = true;
+  full_solver.config().omega_intensity       = 1.;
+  full_solver.config().omega_depth           = 1.;
+  full_solver.config().omega_normals          = 1.;
 
   PDPSolver id_solver;
-  id_solver.setMinMaxDepth(min_distance, max_distance);
-  id_solver.setDamping(1);
-  id_solver.setVerbosity(solver_verbosity);
-  id_solver.setChannelErrorGeneration();
-  id_solver.setOmegas(1.f, 1.f, 0.f);
+  id_solver.config()=full_solver.config(); 
+  id_solver.config().omega_normals          = 0.;
 
   PDPSolver dn_solver;
-  dn_solver.setMinMaxDepth(min_distance, max_distance);
-  dn_solver.setDamping(1);
-  dn_solver.setVerbosity(solver_verbosity);
-  dn_solver.setChannelErrorGeneration();
-  dn_solver.setOmegas(0.f, 1.f, 1.f);
-
+  dn_solver.config() = full_solver.config();
+  dn_solver.config().omega_intensity       = 0.;
+  
   bool pyramid_init = false;
 
   /// Stats
@@ -208,11 +208,19 @@ int main(int argc, char** argv) {
     synchronizers[0].reset();
 
     if (!pyramid_init) {
+
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
-      pdp_pyramid_generator.setRowsCols(rows, cols);
-      pdp_pyramid_generator.setCameraMatrix(K);
+      pdp_pyramid_generator.config().rows=rows;
+      pdp_pyramid_generator.config().cols=cols;
+      
+      pdp_pyramid_generator.config().camera_matrix=K;
+
+      cerr << "Min Max Depths: "
+	   << pdp_pyramid_generator.config().min_depth << " " 
+	   << pdp_pyramid_generator.config().max_depth << endl;
+
       pyramid_init = true;
     }
 
@@ -222,11 +230,11 @@ int main(int argc, char** argv) {
     pdp_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pdp_pyramid_generator.pyramidLevels();
+      previous_pyramid=pdp_pyramid_generator.pyramid();
       continue;
     }
   
-    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramidLevels();
+    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)
@@ -312,7 +320,7 @@ int main(int argc, char** argv) {
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
 	std::cerr << "Image_ID: " << image_id
-		  << "\tLev_scale: " << level_parameter_vector[idx].scale
+		  << "\tLev_scale: " << pdp_pyramid_generator.config().scales[idx]
 		  << "\t iteration: " << computed_iteration++ << std::endl;
 	bool same_frame=true;
 	bool optimize=false;

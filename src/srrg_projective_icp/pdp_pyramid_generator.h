@@ -6,29 +6,11 @@
 
 namespace srrg_projective_icp {
 
-  /** Parameters for one level */
-  struct PDPLevelParameters {
-    PDPLevelParameters(int s = 1, int it = 10) {
-      scale = s;
-      iterations = it;
-    }
-    int scale;
-    int iterations;
-  };
-
-  
-  /** Parameters for all levels
-      lower resolution (higher scaling) goes first
-   */
-  typedef std::vector<PDPLevelParameters> PDPLevelParametersVector;
-
-
-
   /**
      Pyramid Generator class. Follows the init, set, compute paradigm.
      
      On creation: 
-     initialize it by setting: 
+     initialize it by setting the config object
      - camera matrix, 
      - source image dimensions, 
      - pyramid levels, 
@@ -49,106 +31,61 @@ namespace srrg_projective_icp {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
+    
+    struct Config{
+      EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+      enum FilterPolicy { Ignore, Suppress, Clamp };
+      int rows                              = 0;
+      int cols                              = 0;
+      Eigen::Matrix3f camera_matrix         = Eigen::Matrix3f::Identity(); 
+      float min_depth                       = 0.3;
+      float max_depth                       = 10.;
+      int normals_cross_region_range        = 3;
+      float normals_max_endpoint_distance   = 0.3;
+      int normals_blur_region_size          = 3;
+      float intensity_derivative_threshold  = 10;
+      float depth_derivative_threshold      = 0.5;
+      float normals_derivative_threshold    = 0.1;
+      FilterPolicy intensity_policy         = Ignore;
+      FilterPolicy depth_policy             = Suppress;
+      FilterPolicy normals_policy           = Clamp;
+      std::vector<int> scales;
+    };  
+
     //! policy to filter the derivatives
     enum FilterPolicy { Ignore, Suppress, Clamp };
 
-    PDPPyramidGenerator(const Eigen::Matrix3f& K=Eigen::Matrix3f::Identity());
+    PDPPyramidGenerator();
 
     // d_tors
     ~PDPPyramidGenerator() {}
 
-    //! sets camera matrix
-    inline void setCameraMatrix(const Eigen::Matrix3f& camera_matrix) {
-      if (_camera_matrix==camera_matrix)
-	return;
-      _camera_matrix=camera_matrix;
-      _containers_ready=false;
-    }
-
-    //! set rows and cols of an image
-    inline void setRowsCols(const int rows, const int cols) {
-      _rows = rows;
-      _cols = cols;
-      _containers_ready=false;
-    }
-
     //! sets the images. Remember to call compute() affterwards
     void setImages(const srrg_core::RawDepthImage& raw_depth,
 		   const srrg_core::RGBImage& raw_rgb);
-    
-    
-    //! input image camera matrix accessor
-    inline Eigen::Matrix3f cameraMatrix() { return _camera_matrix; }
-
-    //! parameters for the levels
-    inline PDPLevelParametersVector levelParameters() {
-      return _level_parameters;
-    }
 
     //! retrieves the pyramid vector calculated after compute
-    inline PDPPyramid& pyramidLevels() {return _pyramid_levels;}
-    
-    // adds a level at the end of the parameter vector
-    void addLevelParameter(const int scale, const int iterations);
-    
-    inline void setPDPLevelParameters(const PDPLevelParametersVector& l_p_v) {
-      _level_parameters = l_p_v;
-      _containers_ready=false;
-    }
- 
- 
-    //! window for computing cross product in normal calculation
-    inline void setNormalCrossRegionSize(int region) {_normal_cross_region_size=region;}
-    inline int normalCrossRegionSize() const {return _normal_cross_region_size;}
+    inline PDPPyramid& pyramid() {return _pyramid;}
 
-    //! max distance between points used in criss product for normals
-    inline void setNormalMaxEndpointDistance(float med) { _normal_max_endpoint_distance=med; }
-    inline float normalMaxEndpointDistance() const { _normal_max_endpoint_distance; }
-
-    //! window for blurring the normals after criss product
-    inline int normalBlurRegionSize() const {return _normal_blur_region_size;}
-    inline void setNormalBlurRegionSize(int region) {_normal_blur_region_size=region;}
-
-    //! sets the short and far range for the depth image
-    inline void setMinMaxDepth(float min_depth, float max_depth) {
-      _min_depth=min_depth;
-      _max_depth=max_depth;
-    }
-
-    //! image derivatives above these values are threated depending on policy 
-    inline void setDerivativeFilteringThresholds(float intensity, float depth, float normals) {
-      _intensity_derivative_threshold=intensity;
-      _depth_derivative_threshold=depth;
-      _normals_derivative_threshold=normals;
-    }
-
-    //! image derivatives above the threshold bectors are treated according to policy
-    //! Ignore: the values are unchanged
-    //! Clamp: the values are saturated to the threshold
-    //! Suppress: the point is ignored by adding a 1 to the mask
-    inline void setDerivativeFilteringPolicies(FilterPolicy intensity,
-					       FilterPolicy depth,
-					       FilterPolicy normals){
-      _intensity_policy=intensity;
-      _depth_policy=depth;
-      _normals_policy=normals;
-    }
-
-    //! calculates the pyramid (stored in _pyramid_levels)
+    //! calculates the pyramid (stored in _pyramid)
     //! based on the configuration set
     void compute();
-    
-  private:
 
+
+    inline const Config& config() const {return _config;}
+
+    inline Config& config()  {return _config; _containers_ready=false; }
+
+  private:
+    bool _containers_ready;
+    Config _config;
+    
+    PDPPyramid _pyramid;
     
     //! prepares the storage
     void prepareContainers();
 
   
-    inline  bool valid() const {
-      return _rows > 0 && _cols > 0 && _containers_ready;
-    }
-
     // asserts if the images are compatible with config
     void checkImageSizes(const srrg_core::RawDepthImage& depth_image,
 			  const srrg_core::RGBImage& rgb_image);
@@ -158,35 +95,10 @@ namespace srrg_projective_icp {
 
     void makeCloud(PDPPyramidLevel& level,
 		   const Float3Image& direction_vectors);
-    
-    PDPPyramid _pyramid_levels;                      //< configuration
-    
-    bool _containers_ready;                                  //< true if the storage has been prepared
 
 
-    
-    
-    //! where the parameters are stored
-    PDPLevelParametersVector _level_parameters;
-    
-    float _min_depth;                                        //< min depth (below is masked)
-    float _max_depth;                                        //< max depth (above is masked)
+    /*high res images and cached quantities*/
 
-    //! pixel window for cross product calc of normals
-    int _normal_cross_region_size; 
-
-    //! pixel window for blurring normals
-    int _normal_blur_region_size;                             
-
-    //! max metric distance between points in normal calculation
-    float _normal_max_endpoint_distance;                      
-
-
-    /*parameters computed from the current image pair*/
-
-    Eigen::Matrix3f _camera_matrix;                          //< camera_matrix
-    int _rows;                                               //< rows of the input image
-    int _cols;                                               //< cols of input image
     srrg_core::RawDepthImage _raw_depth;                     //< depth image (uint16)
     srrg_core::UnsignedCharImage _raw_intensity;             //< intensity (0-255) (uint8)
     srrg_core::FloatImage _depth;                            //< depth image (mm)
@@ -194,32 +106,6 @@ namespace srrg_projective_icp {
     srrg_core::UnsignedCharImage _mask;                      //< invalid pixels in source
     Float3Image _normals;                                    //< normals of input image
     Float3Image _points;                                     //< 2D points of input image
-    
-
-
-    
-    /* derivatives filtering */
-    
-    //! if der intensity is above this value, something happens
-    //! depending on the policy
-    float _intensity_derivative_threshold;
-
-    //! the policy
-    //! - Ignore: nothing happens,
-    //! - Suppress: point discarded
-    //! - Clamp: the derivative is saturated to threshold (default ignore)
-    FilterPolicy _intensity_policy;            
-
-    //! depth filtering threshold
-    float _depth_derivative_threshold;
-    //! policy: default for this is Suppress
-    FilterPolicy _depth_policy;
-    
-
-    //! normal filtering threshold
-    float _normals_derivative_threshold;
-    //! policy: default is clamp
-    FilterPolicy _normals_policy;
 
 
 

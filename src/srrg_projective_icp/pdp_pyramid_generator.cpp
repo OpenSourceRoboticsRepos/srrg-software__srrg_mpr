@@ -21,34 +21,18 @@ namespace srrg_projective_icp {
 
   
   
-  PDPPyramidGenerator::PDPPyramidGenerator(const Eigen::Matrix3f& K) {
-    _normal_cross_region_size=3;
-    _normal_blur_region_size=3;
-    _min_depth=0.3f;
-    _max_depth=10.f;
-    _normal_max_endpoint_distance=0.3;
-    
-    // filtering policies
-    _intensity_derivative_threshold=10;
-    _depth_derivative_threshold = 0.5;
-    _normals_derivative_threshold= 0.1;
-    _intensity_policy=Ignore;
-    _depth_policy=Suppress;
-    _normals_policy=Clamp;
-    _rows=0;
-    _cols=0;
+  PDPPyramidGenerator::PDPPyramidGenerator() {
     _containers_ready = false;
-    setCameraMatrix(K);
   }
 
   void PDPPyramidGenerator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
 					   const srrg_core::RGBImage& rgb_image) {
-    if (depth_image.size()!=cv::Size(_cols, _rows)) {
+    if (depth_image.size()!=cv::Size(_config.cols, _config.rows)) {
       cerr << depth_image.rows << "x" << depth_image.cols << endl;
-      cerr << _rows << "x" << _cols << endl;
+      cerr << _config.rows << "x" << _config.cols << endl;
       throw std::runtime_error("depth image size mismatch");
     }
-    if (rgb_image.size()!=cv::Size(_cols, _rows)) {
+    if (rgb_image.size()!=cv::Size(_config.cols, _config.rows)) {
       throw std::runtime_error("rgb image size mismatch");
     }
   }
@@ -63,7 +47,7 @@ namespace srrg_projective_icp {
     // grow the mask
     srrg_core::growMaskImage(_mask,
 			     _mask,
-			     _normal_blur_region_size);
+			     _config.normals_blur_region_size);
 
     // convert to mm
     _depth = _raw_depth * 1e-3f;
@@ -73,30 +57,31 @@ namespace srrg_projective_icp {
     _intensity = _raw_intensity * (1. / 255);
   }
 
-  void PDPPyramidGenerator::addLevelParameter(const int s, const int it) {
-    _level_parameters.push_back(PDPLevelParameters(s, it));
-    _containers_ready = false;
-  }
-
   void PDPPyramidGenerator::prepareContainers() {
     if (_containers_ready) { return; }
-    if (_camera_matrix == Eigen::Matrix3f::Identity() || _rows == 0 || _cols == 0) {
+    if (_config.camera_matrix == Eigen::Matrix3f::Identity() || _config.rows == 0 || _config.cols == 0) {
       throw std::runtime_error("Cannot prepare containers.");
     }
 
-    size_t num_levels=_level_parameters.size();
-    _pyramid_levels.resize(num_levels);
+    size_t num_levels=_config.scales.size();
+    _pyramid.resize(num_levels);
     _workspace.resize(num_levels);
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
-      const PDPLevelParameters& param=_level_parameters[level_num];
-      PDPPyramidLevel& level=_pyramid_levels[level_num];
-      const float& camera_scaling = 1. / (float)param.scale;
-      const float rows = camera_scaling * (float)_rows;
-      const float cols = camera_scaling * (float)_cols;
-      
-      level=PDPPyramidLevel(rows,cols);
-      Eigen::Matrix3f& scaled_K = level.camera_matrix;
-      scaled_K=_camera_matrix; 
+      int scale=_config.scales[level_num];
+      const float& camera_scaling = 1. / (float)scale;
+      const float rows = camera_scaling * (float)_config.rows;
+      const float cols = camera_scaling * (float)_config.cols;
+
+      PDPPyramidLevel& pyr=_pyramid[level_num];
+      pyr=PDPPyramidLevel(rows,cols);
+      pyr.min_depth=_config.min_depth;
+      pyr.max_depth=_config.max_depth;
+
+      cerr << "min_depth: " << pyr.min_depth << endl;
+      cerr << "max_depth: " << pyr.max_depth << endl;
+
+      Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
+      scaled_K=_config.camera_matrix; 
       scaled_K.block<2, 3>(0, 0) *= camera_scaling;
       scaled_K.row(2) << 0, 0, 1;
       
@@ -105,20 +90,21 @@ namespace srrg_projective_icp {
       srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K); 
     }
     _containers_ready = true;
-    // compute image directions
-    _direction_vectors.create(_rows, _cols);
-    srrg_core::initializePinholeDirections(_direction_vectors, _camera_matrix); 
 
-    _top_pyramid.resize(_rows,_cols);
+    // compute image directions
+    _direction_vectors.create(_config.rows, _config.cols);
+    srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 
+
+    _top_pyramid.resize(_config.rows,_config.cols);
   }
 
   void PDPPyramidGenerator::computeDerivatives(PDPPyramidLevel&  pyr) {
     using namespace srrg_core;
 
     // these are for the normalization
-    const float i2 = pow(_intensity_derivative_threshold,2);
-    const float d2 = pow(_depth_derivative_threshold,2);
-    const float n2 = pow(_depth_derivative_threshold,2);
+    const float i2 = pow(_config.intensity_derivative_threshold,2);
+    const float d2 = pow(_config.depth_derivative_threshold,2);
+    const float n2 = pow(_config.depth_derivative_threshold,2);
     
     const int rows=pyr.rows;
     const int cols=pyr.cols;
@@ -152,7 +138,7 @@ namespace srrg_projective_icp {
 	float inorm2=derivatives.row(0).squaredNorm();
 	if (inorm2>i2) {
 	  float nfactor=sqrt(i2/inorm2);
-	  switch(_intensity_policy) {
+	  switch(_config.intensity_policy) {
 	  case Suppress:
 	    *mask_ptr=1;
 	    continue;
@@ -166,7 +152,7 @@ namespace srrg_projective_icp {
 	float dnorm2=derivatives.row(1).squaredNorm();
 	if (dnorm2>d2) {
 	  float nfactor=sqrt(d2/dnorm2);
-	  switch(_depth_policy) {
+	  switch(_config.depth_policy) {
 	  case Suppress:
 	    *mask_ptr=1;
 	    continue;
@@ -180,7 +166,7 @@ namespace srrg_projective_icp {
 	float nnorm2= derivatives.block<3,2>(2,0).squaredNorm();
 	if (nnorm2>n2) {
 	  float nfactor=sqrt(n2/nnorm2);
-	  switch(_normals_policy) {
+	  switch(_config.normals_policy) {
 	  case Suppress:
 	    *mask_ptr=1;
 	    continue;
@@ -235,7 +221,7 @@ namespace srrg_projective_icp {
     using namespace std;
     using namespace srrg_core;
 
-    if (!_rows || !_cols) {
+    if (!_config.rows || !_config.cols) {
       throw std::runtime_error("brother, remember you are gonna die!");
     }
     double start_method = srrg_core::getTime();
@@ -247,28 +233,28 @@ namespace srrg_projective_icp {
     computePointsImage(_points,
 		       _direction_vectors,
 		       _depth,
-		       _min_depth,
-		       _max_depth);
+		       _config.min_depth,
+		       _config.max_depth);
     
     computeSimpleNormals(_cross_normals, _points,
-			 _normal_cross_region_size,
-			 _normal_cross_region_size,
-			 _normal_max_endpoint_distance);
+			 _config.normals_cross_region_range,
+			 _config.normals_cross_region_range,
+			 _config.normals_max_endpoint_distance);
     
-    normalBlur(_normals, _cross_normals, _normal_blur_region_size);
+    normalBlur(_normals, _cross_normals, _config.normals_blur_region_size);
 
     _top_pyramid.initialize(_intensity, _depth, _normals);
     _top_pyramid.mask=_mask;
     
     // iterate over _level_parameter_vector
     // double start_time = srrg_core::getTime();
-    size_t num_levels=_pyramid_levels.size();
+    size_t num_levels=_config.scales.size();
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
-      PDPPyramidLevel& pyr=_pyramid_levels[level_num];
+      PDPPyramidLevel& pyr=_pyramid[level_num];
       WorkspaceEntry& ws=_workspace[level_num];
       cv::Size level_size(pyr.cols, pyr.rows);
       Cloud3D& current_cloud=pyr.cloud;
-      const int scale=_level_parameters[level_num].scale;
+      const int scale=_config.scales[level_num];
       if (scale != 1) {
 #ifdef _USE_CV_SCALING_	
 	cv::resize(_intensity,  ws.intensity, level_size);
@@ -276,7 +262,7 @@ namespace srrg_projective_icp {
 	cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws.scaled_normals, level_size);
 	normalBlur(ws.normals, ws.scaled_normals,
-		   _normal_cross_region_size/scale+1);
+		   _config.normals_cross_region_range/scale+1);
 #else// _USE_CV_SCALING_
 	_top_pyramid.scale(pyr);
 #endif// _USE_CV_SCALING_

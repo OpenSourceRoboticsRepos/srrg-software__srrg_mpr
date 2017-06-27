@@ -93,7 +93,8 @@ namespace srrg_projective_icp {
     UnsignedCharImage mask;        //< invalid pizels are 1
     PDPPyramidImage image;    //< image with all stuff;
 
-    
+    float min_depth;                 //< minimum depth of the cloud
+    float max_depth;                 //< max depth of the cloud
     int rows;                      //< num rows of all images the level
     int cols;                      //< num cols of all images
     Eigen::Matrix3f camera_matrix; //< camera matrix for level

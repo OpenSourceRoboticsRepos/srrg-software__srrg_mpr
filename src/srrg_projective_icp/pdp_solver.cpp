@@ -18,33 +18,18 @@ namespace srrg_projective_icp {
     _b = Vector6f::Zero();
     _rows = 0;
     _cols = 0;
-    _max_depth = 0.f;  
-    _min_depth = 0.f;
-    _damping = 0.f;
-    _verbose = false;
-    _generate_error_image = false;
-    setOmegas(1,1,1);
-    _depth_error_threshold=0.25;
-    _max_chi_threshold=1.;
+    _min_depth=0;
+    _max_depth=0;
   }
 
   void PDPSolver::setPyramidLevel(const PDPPyramidLevel& level) {
     _level_ptr= &level;
     _rows = _level_ptr->rows;
     _cols = _level_ptr->cols;
+    _min_depth = _level_ptr->min_depth;
+    _max_depth = _level_ptr->max_depth;
     _camera_matrix = _level_ptr->camera_matrix; 
     _workspace.resize(_rows,_cols);
-  }
-
-  void PDPSolver::setOmegas(const float& intensity,
-			    const float& depth,
-			    const float& normal) {
-    _omega_intensity = intensity;
-    _omega_depth = depth;
-    _omega_normal = normal;
-    _omega_intensity_sqrt=std::sqrt(_omega_intensity);
-    _omega_depth_sqrt=std::sqrt(_omega_depth);
-    _omega_normal_sqrt=std::sqrt(_omega_normal);
   }
 
 
@@ -140,7 +125,7 @@ namespace srrg_projective_icp {
     
     // if the distance between a point and the corresponding one is
     // too big, we drop
-    if (std::pow(error(1), 2) > _depth_error_threshold) 
+    if (std::pow(error(1), 2) > _config.depth_error_rejection_threshold) 
       return DepthError;
 
     //... with the '-' sign already, they are derivatives of  a subtracted quantity
@@ -187,12 +172,12 @@ namespace srrg_projective_icp {
     // to avoid multiplications we premultiply the rows of J by sqrt of diag elements
     jacobian.row(0) *= _omega_intensity_sqrt;
     jacobian.row(1) *= _omega_depth_sqrt;
-    jacobian.block<3,2>(2,0) *= _omega_normal_sqrt;
+    jacobian.block<3,2>(2,0) *= _omega_normals_sqrt;
 
     // we do the same for the error
     error(0)*=_omega_intensity_sqrt;
     error(1)*=_omega_depth_sqrt;
-    error.block<3,1>(2,0)*=_omega_normal_sqrt;
+    error.block<3,1>(2,0)*=_omega_normals_sqrt;
     return status;
     
   }
@@ -210,14 +195,18 @@ namespace srrg_projective_icp {
   }
 
   void PDPSolver::linearize() {
+    // refresh the square roots of omegas from config, just in case
+    
+    _omega_intensity_sqrt=std::sqrt(_config.omega_intensity);
+    _omega_depth_sqrt=std::sqrt(_config.omega_depth);
+    _omega_normals_sqrt=std::sqrt(_config.omega_normals);
+
     _H.setZero();
     _b.setZero();
     size_t num_points = _cloud.size();
-    if (_generate_error_image) {
+    if (_config.generate_error_images) {
       _channel_error_image.create(_rows, _cols);
       _channel_error_image = 0.f;
-      _error_image.create(_rows,_cols);
-      _error_image=0.f;
     }
 
     _total_error=0;
@@ -242,18 +231,15 @@ namespace srrg_projective_icp {
 	float chi = e.dot(e);
 	_point_errors[entry.index]=chi;
 	
-	if (_generate_error_image) {
+	if (_config.generate_error_images) {
 	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
 	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
 	}
 
-	if (chi > _max_chi_threshold) {
-	  lambda = sqrt(_max_chi_threshold / chi);
+	if (chi > _config.kernel_chi_threshold) {
+	  lambda = sqrt(_config.kernel_chi_threshold / chi);
 	} else {
 	  _num_inliers++;
-	  if (_generate_error_image) {
-	    _error_image.at<float>(irow, icol) = chi;
-	  }
 	}
 	_total_error += chi;
 
@@ -264,7 +250,7 @@ namespace srrg_projective_icp {
     }
     copyLowerTriangleUp(_H);
     
-    if (_verbose) {
+    if (_config.verbose) {
       std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
 		<< "\t_cloud_size: " << _cloud.size() << std::endl;
       cerr << "stats: ";
@@ -283,7 +269,7 @@ namespace srrg_projective_icp {
     linearize();
     _time_linearize = getTime() - _time_linearize;
     
-    _H += Matrix6f::Identity() * _damping;
+    _H += Matrix6f::Identity() * _config.damping;
 
     // compute a solution
     Vector6f dx = _H.ldlt().solve(-_b);
@@ -303,7 +289,7 @@ namespace srrg_projective_icp {
       throw std::runtime_error("You forgot to setup image!");
     if (_max_depth == 0.f || _min_depth == 0.f)
       throw std::runtime_error("You forgot to setup min&max depth!");
-    if (_damping == 0.f)
+    if (_config.damping == 0.f)
       std::cerr
         << "You leave the damping to 0.f by default\nMay the force be with you";
   }
