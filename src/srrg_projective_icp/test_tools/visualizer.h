@@ -35,10 +35,14 @@ class Visualizer {
     sc::Float3Image full_assembled;
     sci::assembleFloat5Image(full_assembled, full_folded, 0.0, 1., 0.0, 0.3);
 
-    sc::FloatImage full_drow_depth = pyr.getChannel(
-        sci::PDPPyramidLevel::Depth, sci::PDPPyramidLevel::RowDerivative);
-    sc::FloatImage full_drow_intensity = pyr.getChannel(
-        sci::PDPPyramidLevel::Intensity, sci::PDPPyramidLevel::RowDerivative);
+    sc::FloatImage full_drow_depth =
+        pyr.getChannel(sci::PDPPyramidLevel::Depth,
+                       sci::PDPPyramidLevel::RowDerivative) +
+        0.5f;
+    sc::FloatImage full_drow_intensity =
+        pyr.getChannel(sci::PDPPyramidLevel::Intensity,
+                       sci::PDPPyramidLevel::RowDerivative) +
+        0.5f;
     sc::Float3Image full_drow_normals = pyr.getChannel(
         sci::PDPPyramidLevel::Normals, sci::PDPPyramidLevel::RowDerivative);
     sc::Float5Image full_drow_folded;
@@ -48,11 +52,14 @@ class Visualizer {
     sci::assembleFloat5Image(full_drow_assembled, full_drow_folded, 0.0, 1.,
                              0.0, 0.3);
 
-    sc::FloatImage full_dcol_depth = pyr.getChannel(
-        sci::PDPPyramidLevel::Depth, sci::PDPPyramidLevel::ColumnDerivative);
+    sc::FloatImage full_dcol_depth =
+        pyr.getChannel(sci::PDPPyramidLevel::Depth,
+                       sci::PDPPyramidLevel::ColumnDerivative) +
+        0.5f;
     sc::FloatImage full_dcol_intensity =
         pyr.getChannel(sci::PDPPyramidLevel::Intensity,
-                       sci::PDPPyramidLevel::ColumnDerivative);
+                       sci::PDPPyramidLevel::ColumnDerivative) +
+        0.5f;
     sc::Float3Image full_dcol_normals = pyr.getChannel(
         sci::PDPPyramidLevel::Normals, sci::PDPPyramidLevel::ColumnDerivative);
     sc::Float5Image full_dcol_folded;
