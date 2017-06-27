@@ -103,13 +103,9 @@ int main(int argc, char** argv) {
   /// Minimal Solver
   ///
   PDPSolver solver;
-  solver.setMinMaxDepth(pdp_pyramid_generator.config().min_depth,
-			pdp_pyramid_generator.config().max_depth);
-  solver.setDamping(1);
-  solver.setVerbosity(solver_verbosity);
-  solver.setOmegas(omega_intensity,
-		   omega_depth,
-		   omega_normals);
+  solver.config().omega_intensity = omega_intensity;
+  solver.config().omega_depth     = omega_depth;
+  solver.config().omega_normals   = omega_normals;
 
   bool pyramid_init = false;
 

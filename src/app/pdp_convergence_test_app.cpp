@@ -119,26 +119,21 @@ int main(int argc, char** argv) {
 
   ///
   PDPSolver full_solver;
-  full_solver.setMinMaxDepth(min_depth, max_depth);
-  full_solver.setDamping(1);
-  full_solver.setVerbosity(solver_verbosity);
-  full_solver.setChannelErrorGeneration();
-  full_solver.setOmegas(1.f, 1.f, 1.f);
+  full_solver.config().damping               = 1.;
+  full_solver.config().verbose               = solver_verbosity;
+  full_solver.config().generate_error_images = true;
+  full_solver.config().omega_intensity       = 1.;
+  full_solver.config().omega_depth           = 1.;
+  full_solver.config().omega_normals          = 1.;
 
   PDPSolver id_solver;
-  id_solver.setMinMaxDepth(min_depth, max_depth);
-  id_solver.setDamping(1);
-  id_solver.setVerbosity(solver_verbosity);
-  id_solver.setChannelErrorGeneration();
-  id_solver.setOmegas(1.f, 1.f, 0.f);
+  id_solver.config()=full_solver.config(); 
+  id_solver.config().omega_normals          = 0.;
 
   PDPSolver dn_solver;
-  dn_solver.setMinMaxDepth(min_depth, max_depth);
-  dn_solver.setDamping(1);
-  dn_solver.setVerbosity(solver_verbosity);
-  dn_solver.setChannelErrorGeneration();
-  dn_solver.setOmegas(0.f, 1.f, 1.f);
-
+  dn_solver.config() = full_solver.config();
+  dn_solver.config().omega_intensity       = 0.;
+  
   bool pyramid_init = false;
 
   /// Stats
@@ -213,6 +208,7 @@ int main(int argc, char** argv) {
     synchronizers[0].reset();
 
     if (!pyramid_init) {
+
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
@@ -220,6 +216,11 @@ int main(int argc, char** argv) {
       pdp_pyramid_generator.config().cols=cols;
       
       pdp_pyramid_generator.config().camera_matrix=K;
+
+      cerr << "Min Max Depths: "
+	   << pdp_pyramid_generator.config().min_depth << " " 
+	   << pdp_pyramid_generator.config().max_depth << endl;
+
       pyramid_init = true;
     }
 

@@ -21,6 +21,16 @@ namespace srrg_projective_icp {
     using Cloud=srrg_core::Cloud3D;
     struct WorkspaceEntry;
   public:
+    struct Config {
+      float damping                  = 1.;
+      float omega_intensity          = 1.;
+      float omega_depth              = 1.;
+      float omega_normals            = 1.;
+      float depth_error_rejection_threshold    = 0.25;
+      float kernel_chi_threshold     = 1.;
+      bool generate_error_images     = false;
+      bool verbose                   = false;
+    };
 
     enum PointStatus {
       Good=0x00,
@@ -31,57 +41,35 @@ namespace srrg_projective_icp {
       DepthError=0x5,
       Invalid=0x7
     };
-
-    static const int _num_point_states=8;
+   static const int _num_point_states=8;
+ 
   
     PDPSolver();
     ~PDPSolver() {}
-    inline int rows() const { return _rows; }
-    inline int cols() const { return _cols; }
 
     void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
-  
     inline void setCloud(const Cloud& cloud) {
       _cloud = cloud;
       _point_states.resize(cloud.size());
       _point_errors.resize(cloud.size());
     }
-  
-    inline void setMinMaxDepth(const float& min_depth, const float& max_depth) {
-      _min_depth = min_depth;
-      _max_depth = max_depth;
-    }
-  
-    inline void setDamping(const float& damping) { _damping = damping; }
-    inline void setVerbosity(bool verbosity) {_verbose = verbosity;}
-    inline void setChannelErrorGeneration() {_generate_error_image = true;}
 
-    void setOmegas(const float& intensity,
-		   const float& depth,
-		   const float& normal);
-  
     inline Eigen::Isometry3f T() { return _T; }
 
-    inline Float5Image channelErrorImage() {
-      if(!_generate_error_image)
-	throw std::runtime_error(
-				 "...maybe before you should generate the images...wtf\n");
+    inline const Float5Image& channelErrorImage() {
+      if(!_config.generate_error_images)
+	throw std::runtime_error("...maybe before you should generate the images...wtf\n");
       return _channel_error_image;
     }
 
-    inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) {
-      _T = T_;
-    }
-
-    inline float totalError() const  {return _total_error;}
-    inline float numInliers() const {return _num_inliers;}
-
+    inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; } 
     
     //! status of each individual point
     const std::vector<PointStatus>& pointStates() const {return _point_states;}
     const std::vector<float>& pointErrors() const {return _point_errors;}
 
-
+    inline float totalError() const  {return _total_error;}
+    inline int numInliers() const {return _num_inliers;}
     const int* measurementStatesStats() const {return _point_states_stats;}
   
     inline double timeLinearize() const { return _time_linearize; }
@@ -89,6 +77,10 @@ namespace srrg_projective_icp {
 
     void compute();
 
+    inline const Config& config() const {return _config;}
+
+    inline Config& config()  {return _config;}
+    
 
   protected:
     void linearize();
@@ -102,50 +94,53 @@ namespace srrg_projective_icp {
 				 Matrix5_6f& jacobian,
 				 const WorkspaceEntry& entry);
     void updateStats();
-  
     void checkCompute();
   private:
-    Eigen::Isometry3f _T;
+    // the config;
+    Config _config;
 
-    int _rows;
-    int _cols;
-    Eigen::Matrix3f _camera_matrix;
-
-    Matrix6f _H;
-    Vector6f _b;
-
-    float _max_depth;
-    float _min_depth;
-    float _damping;
-    float _total_error;
-    int _num_inliers;
-
-
+    // input
     const PDPPyramidLevel* _level_ptr;
     srrg_core::Cloud3D _cloud;
 
-    float _omega_intensity, _omega_intensity_sqrt;
-    float _omega_depth, _omega_depth_sqrt;
-    float _omega_normal, _omega_normal_sqrt;
+    // transform
+    Eigen::Isometry3f _T;
 
-    float _depth_error_threshold;
-    float _max_chi_threshold;
-    //debug vars
-    bool _verbose;
-    bool _generate_error_image;
+    // these temporaries are set by the level
+    int _rows;
+    int _cols;
+    Eigen::Matrix3f _camera_matrix;
+    float _min_depth;
+    float _max_depth;
 
-    FloatImage _error_image;
+    // these temporaries are set before compute(), from the config;
+    float _omega_intensity_sqrt;
+    float _omega_depth_sqrt;
+    float _omega_normals_sqrt;
+
+    
+    // matrix and vectors for quadratic problem
+    Matrix6f _H;
+    Vector6f _b;
+
+
+    // error images 
     Float5Image _channel_error_image;
+
+    // timers
     double _time_linearize;
     double _time_projections;
     
   
-    // what happened to each point in the cloud
-    std::vector<PointStatus> _point_states;
-    std::vector<float> _point_errors;
 
     // statistics 
     int _point_states_stats[_num_point_states];
+    float _total_error;
+    int _num_inliers;
+
+    // what happened to each point in the cloud
+    std::vector<PointStatus> _point_states;
+    std::vector<float> _point_errors;
 
     /*workspace part to handle occlusions*/
     struct WorkspaceEntry {

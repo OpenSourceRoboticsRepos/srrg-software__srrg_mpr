@@ -72,9 +72,15 @@ namespace srrg_projective_icp {
       const float rows = camera_scaling * (float)_config.rows;
       const float cols = camera_scaling * (float)_config.cols;
 
-      PDPPyramidLevel& level=_pyramid[level_num];
-      level=PDPPyramidLevel(rows,cols);
-      Eigen::Matrix3f& scaled_K = level.camera_matrix;
+      PDPPyramidLevel& pyr=_pyramid[level_num];
+      pyr=PDPPyramidLevel(rows,cols);
+      pyr.min_depth=_config.min_depth;
+      pyr.max_depth=_config.max_depth;
+
+      cerr << "min_depth: " << pyr.min_depth << endl;
+      cerr << "max_depth: " << pyr.max_depth << endl;
+
+      Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
       scaled_K=_config.camera_matrix; 
       scaled_K.block<2, 3>(0, 0) *= camera_scaling;
       scaled_K.row(2) << 0, 0, 1;
@@ -84,6 +90,7 @@ namespace srrg_projective_icp {
       srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K); 
     }
     _containers_ready = true;
+
     // compute image directions
     _direction_vectors.create(_config.rows, _config.cols);
     srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 

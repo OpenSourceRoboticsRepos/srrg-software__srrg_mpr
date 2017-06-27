@@ -12,6 +12,8 @@ namespace srrg_projective_icp {
 
   PDPPyramidLevel::PDPPyramidLevel(int rows_, int cols_) {
     resize(rows_,cols_);
+    min_depth=0;
+    max_depth=0;
   }
 
   void PDPPyramidLevel::resize(int rows_, int cols_) {
