@@ -1,186 +1,188 @@
 #pragma once
-#include <limits>
-#include <iostream>
 #include "pdp_pyramid.h"
 #include "srrg_types/vector_2d.h"
+#include <iostream>
+#include <limits>
 
 namespace srrg_projective_icp {
 
-  using srrg_core::RichPoint3D;
-  typedef Eigen::Matrix<float, 5, 1> Vector5f;
-  typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
-  typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
-  typedef Eigen::Matrix<float, 5, 2> Matrix5_2f;
-  using srrg_core::Matrix6f;
-  using srrg_core::Vector6f;
-  using srrg_core::Vec5f;
+using srrg_core::RichPoint3D;
+typedef Eigen::Matrix<float, 5, 1> Vector5f;
+typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
+typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
+typedef Eigen::Matrix<float, 5, 2> Matrix5_2f;
+using srrg_core::Matrix6f;
+using srrg_core::Vector6f;
+using srrg_core::Vec5f;
 
+class PDPSolver {
+  using Cloud = srrg_core::Cloud3D;
+  struct WorkspaceEntry;
 
-  class PDPSolver {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-    using Cloud=srrg_core::Cloud3D;
-    struct WorkspaceEntry;
-  public:
-    struct Config {
-      float damping                  = 1.;
-      float omega_intensity          = 1.;
-      float omega_depth              = 1.;
-      float omega_normals            = 1.;
-      float depth_error_rejection_threshold    = 0.25;
-      float kernel_chi_threshold     = 1.;
-      bool generate_error_images     = false;
-      bool verbose                   = false;
-    };
-
-    enum PointStatus {
-      Good=0x00,
-      Outside=0x1,
-      DepthOutOfRange=0x2,
-      Masked=0x3,
-      Occluded=0x4,
-      DepthError=0x5,
-      Invalid=0x7
-    };
-   static const int _num_point_states=8;
- 
-  
-    PDPSolver();
-    ~PDPSolver() {}
-
-    void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
-    inline void setCloud(const Cloud& cloud) {
-      _cloud = cloud;
-      _point_states.resize(cloud.size());
-      _point_errors.resize(cloud.size());
-    }
-
-    inline Eigen::Isometry3f T() { return _T; }
-
-    inline const Float5Image& channelErrorImage() {
-      if(!_config.generate_error_images)
-	throw std::runtime_error("...maybe before you should generate the images...wtf\n");
-      return _channel_error_image;
-    }
-
-    inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; } 
-    
-    //! status of each individual point
-    const std::vector<PointStatus>& pointStates() const {return _point_states;}
-    const std::vector<float>& pointErrors() const {return _point_errors;}
-
-    inline float totalError() const  {return _total_error;}
-    inline int numInliers() const {return _num_inliers;}
-    const int* measurementStatesStats() const {return _point_states_stats;}
-  
-    inline double timeLinearize() const { return _time_linearize; }
-    inline double timeProjections() const { return _time_projections; }
-
-    void compute();
-
-    inline const Config& config() const {return _config;}
-
-    inline Config& config()  {return _config;}
-    
-
-  protected:
-    void linearize();
-
-    // this one performs the occlusion check
-    // using  az buffer, and caching some quantities
-    // that will be used later on to compute the jacobian
-  
-    void computeProjections();
-    PointStatus errorAndJacobian(Vector5f& error,
-				 Matrix5_6f& jacobian,
-				 const WorkspaceEntry& entry);
-    void updateStats();
-    void checkCompute();
-  private:
-    // the config;
-    Config _config;
-
-    // input
-    const PDPPyramidLevel* _level_ptr;
-    srrg_core::Cloud3D _cloud;
-
-    // transform
-    Eigen::Isometry3f _T;
-
-    // these temporaries are set by the level
-    int _rows;
-    int _cols;
-    Eigen::Matrix3f _camera_matrix;
-    float _min_depth;
-    float _max_depth;
-
-    // these temporaries are set before compute(), from the config;
-    float _omega_intensity_sqrt;
-    float _omega_depth_sqrt;
-    float _omega_normals_sqrt;
-
-    
-    // matrix and vectors for quadratic problem
-    Matrix6f _H;
-    Vector6f _b;
-
-
-    // error images 
-    Float5Image _channel_error_image;
-
-    // timers
-    double _time_linearize;
-    double _time_projections;
-    
-  
-
-    // statistics 
-    int _point_states_stats[_num_point_states];
-    float _total_error;
-    int _num_inliers;
-
-    // what happened to each point in the cloud
-    std::vector<PointStatus> _point_states;
-    std::vector<float> _point_errors;
-
-    /*workspace part to handle occlusions*/
-    struct WorkspaceEntry {
-      EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-      WorkspaceEntry(const int index=-1,
-			      const float intensity=0.f,
-			      const float depth=std::numeric_limits<float>::max(),
-			      const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
-			      const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
-			      const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
-			      const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
-	this->index=index;
-	this->depth=depth;
-	this->intensity=intensity;
-	this->point=point;
-	this->normal=normal;
-	this->camera_point=camera_point;
-	this->image_point=image_point;
-      }
-    
-      // sugar
-      Vector5f  prediction() const {
-	Vector5f pred;
-	pred << intensity, depth, normal[0], normal[1], normal[2];
-	return pred;
-      }
-    
-      int index; //< index of projected point
-      float intensity; //< intensity
-      float depth; //< depth
-      Eigen::Vector3f point; //< point after applying transform
-      Eigen::Vector3f normal; //< normal after applying transform
-      Eigen::Vector3f camera_point; //< point in camera coords before hom division
-      Eigen::Vector2f image_point; //< point in image coords
-    };
-
-    typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
-    Workspace;
-
-    Workspace _workspace;
+ public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+  struct Config {
+    float damping = 1.;
+    float omega_intensity = 1.;
+    float omega_depth = 1.;
+    float omega_normals = 1.;
+    float depth_error_rejection_threshold = 0.25;
+    float kernel_chi_threshold = 1.;
+    bool generate_error_images = false;
+    bool verbose = false;
   };
 
+  enum PointStatus {
+    Good = 0x00,
+    Outside = 0x1,
+    DepthOutOfRange = 0x2,
+    Masked = 0x3,
+    Occluded = 0x4,
+    DepthError = 0x5,
+    Invalid = 0x7
+  };
+  static const int _num_point_states = 8;
+
+  PDPSolver();
+  ~PDPSolver() {}
+
+  void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
+
+  inline void setCloud(const Cloud& cloud) {
+    _cloud = cloud;
+    _point_states.resize(cloud.size());
+    _point_errors.resize(cloud.size());
+  }
+
+  inline Eigen::Isometry3f T() { return _T; }
+
+  inline const Float5Image& channelErrorImage() {
+    if (!_config.generate_error_images)
+      throw std::runtime_error(
+          "...maybe before you should generate the images...wtf\n");
+    return _channel_error_image;
+  }
+
+  inline void setT(const Eigen::Isometry3f T_ = Eigen::Isometry3f::Identity()) {
+    _T = T_;
+  }
+
+  //! status of each individual point
+  const std::vector<PointStatus>& pointStates() const { return _point_states; }
+  const std::vector<float>& pointErrors() const { return _point_errors; }
+
+  inline float totalError() const { return _total_error; }
+  inline int numInliers() const { return _num_inliers; }
+  const int* measurementStatesStats() const { return _point_states_stats; }
+
+  inline double timeLinearize() const { return _time_linearize; }
+  inline double timeProjections() const { return _time_projections; }
+
+  void compute();
+
+  inline const Config& config() const { return _config; }
+
+  inline Config& config() { return _config; }
+
+ protected:
+  void linearize();
+
+  // this one performs the occlusion check
+  // using  az buffer, and caching some quantities
+  // that will be used later on to compute the jacobian
+
+  void computeProjections();
+  PointStatus errorAndJacobian(Vector5f& error,
+                               Matrix5_6f& jacobian,
+                               const WorkspaceEntry& entry);
+  void updateStats();
+  void checkCompute();
+
+ private:
+  // the config;
+  Config _config;
+
+  // input
+  const PDPPyramidLevel* _level_ptr;
+  srrg_core::Cloud3D _cloud;
+
+  // transform
+  Eigen::Isometry3f _T;
+
+  // these temporaries are set by the level
+  int _rows;
+  int _cols;
+  Eigen::Matrix3f _camera_matrix;
+  float _min_depth;
+  float _max_depth;
+
+  // these temporaries are set before compute(), from the config;
+  float _omega_intensity_sqrt;
+  float _omega_depth_sqrt;
+  float _omega_normals_sqrt;
+
+  // matrix and vectors for quadratic problem
+  Matrix6f _H;
+  Vector6f _b;
+
+  // error images
+  Float5Image _channel_error_image;
+
+  // timers
+  double _time_linearize;
+  double _time_projections;
+
+
+  // statistics
+  int _point_states_stats[_num_point_states];
+  float _total_error;
+  int _num_inliers;
+
+  // what happened to each point in the cloud
+  std::vector<PointStatus> _point_states;
+  std::vector<float> _point_errors;
+
+  /*workspace part to handle occlusions*/
+  struct WorkspaceEntry {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+    WorkspaceEntry(
+        const int index = -1,
+        const float intensity = 0.f,
+        const float depth = std::numeric_limits<float>::max(),
+        const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
+        const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
+        const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
+        const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
+      this->index = index;
+      this->depth = depth;
+      this->intensity = intensity;
+      this->point = point;
+      this->normal = normal;
+      this->camera_point = camera_point;
+      this->image_point = image_point;
+    }
+
+    // sugar
+    Vector5f prediction() const {
+      Vector5f pred;
+      pred << intensity, depth, normal[0], normal[1], normal[2];
+      return pred;
+    }
+
+    int index;               //< index of projected point
+    float intensity;         //< intensity
+    float depth;             //< depth
+    Eigen::Vector3f point;   //< point after applying transform
+    Eigen::Vector3f normal;  //< normal after applying transform
+    Eigen::Vector3f
+        camera_point;             //< point in camera coords before hom division
+    Eigen::Vector2f image_point;  //< point in image coords
+  };
+
+  typedef srrg_core::Vector2D<WorkspaceEntry,
+                              Eigen::aligned_allocator<WorkspaceEntry> >
+      Workspace;
+
+  Workspace _workspace;
+};
 }
