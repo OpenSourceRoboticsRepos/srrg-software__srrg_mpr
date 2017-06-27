@@ -32,6 +32,14 @@ target_link_libraries(pdp_tracker_test
   ${catkin_LIBRARIES}
  )
 
+add_executable(pdp_log_loader_test pdp_log_loader.cpp)
+target_link_libraries(pdp_log_loader_test
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
+
 # add_executable(pdp_convergence_alternative pdp_convergence_alternative.cpp)
 # target_link_libraries(pdp_convergence_alternative
 #   projective_icp
