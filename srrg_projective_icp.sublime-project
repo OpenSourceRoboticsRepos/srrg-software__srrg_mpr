@@ -27,6 +27,15 @@
 		},
 		{
 			"path": "/home/igor/Code/catkin_ws/src/srrg_core"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core_map"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_core_map_gui"
+		},
+		{
+			"path": "/home/igor/Code/catkin_ws/src/srrg_nicp_tracker"
 		}
 	],
 	"settings":
