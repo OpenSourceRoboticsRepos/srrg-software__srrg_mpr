@@ -153,6 +153,11 @@ class SolverComparison {
     pdp_pyramid_generator.config().cols = _cols;
     pdp_pyramid_generator.config().camera_matrix = _K;
 
+    pdp_pyramid_generator.config().normals_blur_region_size =
+        _params.normal_blur_size();
+    pdp_pyramid_generator.config().normals_cross_region_range =
+        _params.normal_window_size();
+
     pdp_pyramid_generator.setImages(_prev_depth_image, _prev_rgb_image);
     pdp_pyramid_generator.compute();
     _prev_pyramid_levels = pdp_pyramid_generator.pyramid();
@@ -172,7 +177,7 @@ class SolverComparison {
       spi::PDPSolver* solver = kv.second;
       solver->setCloud(_prev_pyramid_levels.front().cloud);
       solver->setPyramidLevel(_curr_pyramid_levels.front());
-      solver->setT();
+      solver->setT(_params.guess_T());
     }
   }
 
