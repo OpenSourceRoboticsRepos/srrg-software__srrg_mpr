@@ -110,10 +110,10 @@ int main(int argc, char** argv) {
 
   pdp_pyramid_generator.config().scales.push_back(2);
   level_iterations.push_back(4);
-  
+
   pdp_pyramid_generator.config().scales.push_back(4);
   level_iterations.push_back(8);
-  
+
   pdp_pyramid_generator.config().scales.push_back(8);
   level_iterations.push_back(20);
 
@@ -127,13 +127,13 @@ int main(int argc, char** argv) {
   full_solver.config().omega_normals          = 1.;
 
   PDPSolver id_solver;
-  id_solver.config()=full_solver.config(); 
+  id_solver.config()=full_solver.config();
   id_solver.config().omega_normals          = 0.;
 
   PDPSolver dn_solver;
   dn_solver.config() = full_solver.config();
   dn_solver.config().omega_intensity       = 0.;
-  
+
   bool pyramid_init = false;
 
   /// Stats
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
 
   // The Cloud and pyramid
   PDPPyramidLevelVector previous_pyramid;
-  
+
   // Transfor to be found by the solver
   Vector6f guess_t;
   guess_t << 0.0, 0.0, 0.0, 0.0, 0.0, 0.0;
@@ -214,11 +214,11 @@ int main(int argc, char** argv) {
       const int cols = rgb_image.cols;
       pdp_pyramid_generator.config().rows=rows;
       pdp_pyramid_generator.config().cols=cols;
-      
+
       pdp_pyramid_generator.config().camera_matrix=K;
 
       cerr << "Min Max Depths: "
-	   << pdp_pyramid_generator.config().min_depth << " " 
+	   << pdp_pyramid_generator.config().min_depth << " "
 	   << pdp_pyramid_generator.config().max_depth << endl;
 
       pyramid_init = true;
@@ -233,7 +233,7 @@ int main(int argc, char** argv) {
       previous_pyramid=pdp_pyramid_generator.pyramid();
       continue;
     }
-  
+
     const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
 
     // reset the Solver transform to identity() (since here we are testing 1
@@ -289,12 +289,12 @@ int main(int argc, char** argv) {
       Float3Image full_dcol_assembled;
       assembleFloat5Image(full_dcol_assembled, full_dcol_folded, 0.0, 1., 0.0, 0.3);
 
-      
+
       stack3Images(total_pyramid_image,
 		   full_assembled,
 		   full_drow_assembled,
 		   full_dcol_assembled);
-      
+
       cv::imshow("pyramid", total_pyramid_image);
 
       cerr << "camera matrix: " << endl;

@@ -123,20 +123,23 @@ class SolverComparison {
   };
 
   SolverComparison() : _params{this} {
-    _pyramid_calculator.addLevelParameter(_params.scale(), 1);
+    _pyramid_calculator.config().scales.push_back(1);
 
     _solvers["I+D+N"] = new spi::PDPSolver();
     _solvers["I+D"] = new spi::PDPSolver();
     _solvers["D+N"] = new spi::PDPSolver();
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
-      solver->setMinMaxDepth(0.3f, 5.0f);
-      solver->setDamping(1);
-      solver->setChannelErrorGeneration();
+      solver->config().damping = 1;
+      solver->config().generate_error_images = true;
     }
-    _solvers["I+D+N"]->setOmegas(1.f, 1.f, 1.f);
-    _solvers["I+D"]->setOmegas(1.f, 1.f, 0.f);
-    _solvers["D+N"]->setOmegas(0.f, 1.f, 1.f);
+    _solvers["I+D+N"]->config().omega_intensity = 1.0f;
+    _solvers["I+D+N"]->config().omega_normals = 1.0f;
+    _solvers["I+D+N"]->config().omega_depth = 1.0f;
+    _solvers["I+D"]->config() = _solvers["I+D+N"]->config();
+    _solvers["I+D"]->config().omega_normals = 0.0f;
+    _solvers["D+N"]->config() = _solvers["I+D+N"]->config();
+    _solvers["D+N"]->config().omega_intensity = 0.0f;
   }
 
   void Reset() {
@@ -144,31 +147,28 @@ class SolverComparison {
     _rows = _depth_image.rows;
     _cols = _depth_image.cols;
     _pyramid_calculator = spi::PDPPyramidGenerator();
-    _pyramid_calculator.setCameraMatrix(_K);
-    _pyramid_calculator.addLevelParameter(_params.scale(), 1);
-    _pyramid_calculator.setRowsCols(_rows, _cols);
+    _pyramid_calculator.config().scales.push_back(_params.scale());
+    _pyramid_calculator.config().min_depth = 0.3f;
+    _pyramid_calculator.config().max_depth = 5.0f;
+    _pyramid_calculator.config().camera_matrix = _K;
+    _pyramid_calculator.config().rows = _rows;
+    _pyramid_calculator.config().cols = _cols;
+    _pyramid_calculator.config().normals_cross_region_range =
+        _params.normal_window_size();
+    _pyramid_calculator.config().normals_blur_region_size =
+        _params.normal_blur_size();
     _pyramid_calculator.setImages(_prev_depth_image, _prev_rgb_image);
-    _pyramid_calculator.setNormalCrossRegionSize(_params.normal_window_size());
-    _pyramid_calculator.setNormalBlurRegionSize(_params.normal_blur_size());
-    _pyramid_calculator.setMinMaxDepth(0.1f, 10.0f);
     _pyramid_calculator.compute();
-    const auto prev_pyramid_levels = _pyramid_calculator.pyramidLevels();
+    const auto prev_pyramid_levels = _pyramid_calculator.pyramid();
     _pyramid_calculator.setImages(_depth_image, _rgb_image);
     _pyramid_calculator.compute();
-    const auto curr_pyramid_levels = _pyramid_calculator.pyramidLevels();
+    const auto curr_pyramid_levels = _pyramid_calculator.pyramid();
 
     // visualize the new image and its derivatives
     std::string input_tag = "INPUT_PREV";
-    _visualizer.VisualizeImages(
-        curr_pyramid_levels.front().getChannel(spi::PDPPyramidLevel::Depth,
-                                               spi::PDPPyramidLevel::Plain),
-        curr_pyramid_levels.front().getChannel(
-            spi::PDPPyramidLevel::Depth, spi::PDPPyramidLevel::RowDerivative),
-        curr_pyramid_levels.front().getChannel(
-            spi::PDPPyramidLevel::Depth,
-            spi::PDPPyramidLevel::ColumnDerivative),
-        _params.scale(), _params.normal_window_size(),
-        _params.normal_blur_size(), input_tag);
+    _visualizer.VisualizeImages(curr_pyramid_levels.front(), _params.scale(),
+                                _params.normal_window_size(),
+                                _params.normal_blur_size(), input_tag);
     _visualizer.MoveWindowIfNeeded(input_tag, 0, 100, 1000, 1000);
 
     // reset all solvers
