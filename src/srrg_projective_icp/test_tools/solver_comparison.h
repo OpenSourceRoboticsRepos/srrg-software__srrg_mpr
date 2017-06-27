@@ -141,6 +141,7 @@ class SolverComparison {
   }
 
   void Reset() {
+    _prev_error = 0.0f;
     _iteration = 0;
     _rows = _depth_image.rows;
     _cols = _depth_image.cols;
@@ -170,14 +171,16 @@ class SolverComparison {
     _visualizer.VisualizeImages(_prev_pyramid_levels.front(), _params.scale(),
                                 _params.normal_window_size(),
                                 _params.normal_blur_size(), input_tag_prev);
-    _visualizer.MoveWindowIfNeeded(input_tag_prev, 0, 0, 500, 500);
+    _visualizer.MoveWindowIfNeeded(input_tag_prev, 0, 0, 1000, 1000);
 
     // reset all solvers
     for (auto& kv : _solvers) {
+      const auto& key = kv.first;
       spi::PDPSolver* solver = kv.second;
       solver->setCloud(_prev_pyramid_levels.front().cloud);
       solver->setPyramidLevel(_curr_pyramid_levels.front());
       solver->setT(_params.guess_T());
+      _prev_errors[key] = 0.0f;
     }
   }
 
@@ -199,21 +202,18 @@ class SolverComparison {
 
   void SingleIteration() {
     _iteration++;
-    float min_red_val = 0.01f;
-    std::cerr << "T:     " << _params.guess_t_vector().transpose() << std::endl;
+    float min_red_val = 0.1f;
     int start_y_pos = 100;
     int y_increment = 300;
     for (auto& kv : _solvers) {
       auto& key = kv.first;
       auto& solver = kv.second;
       solver->compute();
-      // const Eigen::Isometry3f& T = _params.guess_T() * solver->T();
-      // std::string colored_t = Colored(sc::t2v(T), min_red_val);
-      // fprintf(stderr, "%s : %s\n", key.c_str(), colored_t.c_str());
-      // sc::Vector6f diff_vector = sc::t2v(solver.T()) - _prev_t_vector;
-      // _prev_t_vector = sc::t2v(solver.T());
-      // std::string colored_t_diff = Colored(diff_vector, min_red_val);
-      // fprintf(stderr, "diff %s : %s\n", key.c_str(), colored_t_diff.c_str());
+      float& prev_error = _prev_errors[key];
+      float diff = fabs(prev_error - solver->totalError());
+      fprintf(stderr, "Error diff %s: %s\n", key.c_str(),
+              Colored(diff, min_red_val).c_str());
+      prev_error = solver->totalError();
       _visualizer.VisualizeErrorImage(solver->channelErrorImage(), _iteration,
                                       key);
       _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos, 900, 300);
@@ -231,6 +231,16 @@ class SolverComparison {
 
   static std::string DecorateGreen(const std::string& str) {
     std::string res = "\033[22;32;1m" + str + "\033[0m";
+    return res;
+  }
+
+  static std::string Colored(float num, float min_red_val) {
+    std::string res = "";
+    if (fabs(num) < min_red_val) {
+      res += DecorateGreen(std::to_string(num));
+    } else {
+      res += DecorateRed(std::to_string(num));
+    }
     return res;
   }
 
@@ -262,6 +272,7 @@ class SolverComparison {
 
   // solvers 0: full, 1: id solver, 2: dn solver
   std::map<std::string, spi::PDPSolver*> _solvers;
+  std::map<std::string, float> _prev_errors;
 
   Eigen::Matrix3f _K;
 
@@ -283,4 +294,6 @@ class SolverComparison {
 
   int _rows = 0;
   int _cols = 0;
+
+  float _prev_error = 0.0f;
 };
