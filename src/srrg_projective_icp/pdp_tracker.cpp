@@ -57,7 +57,9 @@ namespace srrg_projective_icp {
       
 	_T=solver.T();
       }
+      _stats.T=_T;
       _global_T=_global_T*_T.inverse();
+      _stats.global_T=_global_T;
     }
     _moving_pyramid=_pyramid_generator.pyramid();
   }

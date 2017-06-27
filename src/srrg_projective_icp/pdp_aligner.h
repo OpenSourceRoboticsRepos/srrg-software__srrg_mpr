@@ -1,7 +1,7 @@
 #pragma once
+#include "pdp_stats.h"
 #include "pdp_pyramid_generator.h"
 #include "pdp_solver.h"
-#include "pdp_stats.h"
 namespace srrg_projective_icp {
   using namespace std;
   

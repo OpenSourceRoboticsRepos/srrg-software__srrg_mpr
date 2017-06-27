@@ -10,6 +10,7 @@
 #include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/pdp_utils.h"
 #include "srrg_projective_icp/pdp_tracker.h"
+#include "srrg_boss/serializer.h"
 
 //uncomment for timing stats
 #define __PROFILE__
@@ -93,11 +94,14 @@ int main(int argc, char** argv) {
   tracker.config().pyramid.min_depth=.3;
   tracker.config().pyramid.max_depth=10;
 
+  tracker.config().pyramid.scales.push_back(2);
+  tracker.config().levels_iterations.push_back(4);
+
   tracker.config().pyramid.scales.push_back(4);
-  tracker.config().levels_iterations.push_back(10);
+  tracker.config().levels_iterations.push_back(8);
   
   tracker.config().pyramid.scales.push_back(8);
-  tracker.config().levels_iterations.push_back(50);
+  tracker.config().levels_iterations.push_back(20);
 
   /// Minimal Solver
   ///
@@ -134,6 +138,9 @@ int main(int argc, char** argv) {
   double time_linearize_cumulative = 0;
 
   double time_projections_cumulative = 0;
+
+  std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
+  
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -214,7 +221,7 @@ int main(int argc, char** argv) {
     
     line_stream << "**********************************************************" << endl;
     cerr << line_stream.str() << endl;
-
+    stats_history.push_back(stats);
 
     odom = tracker.globalT();
 
@@ -251,6 +258,14 @@ int main(int argc, char** argv) {
         << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
         << endl
         << endl;
+
+    std::string stats_filename = output_filename+"_stats.boss";
+    cerr <<  "Writing the stats on file [" << stats_filename << "]" << endl;
+    srrg_boss::Serializer ser;
+    ser.setFilePath(stats_filename);
+    for (size_t i=0; i<stats_history.size(); ++i) {
+      ser.writeObject(stats_history[i]);
+    }
 
   }
 

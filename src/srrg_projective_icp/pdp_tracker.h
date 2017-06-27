@@ -23,7 +23,6 @@ namespace srrg_projective_icp {
 
   protected:
     Eigen::Isometry3f _global_T = Eigen::Isometry3f::Identity();
-    
   };
   
 }

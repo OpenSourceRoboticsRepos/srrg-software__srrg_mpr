@@ -92,6 +92,7 @@ namespace srrg_projective_icp {
       
       _T=solver.T();
     }
+    _stats.T=_T;
   }
   
 }
