@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pyramid_calculator.h"
 
 #include "srrg_projective_icp/test_tools/image_loader.h"
 #include "srrg_projective_icp/test_tools/visualizer.h"
@@ -123,7 +123,6 @@ class SolverComparison {
   };
 
   SolverComparison() : _params{this} {
-    _pyramid_calculator.setDebug(false);
     _pyramid_calculator.addLevelParameter(_params.scale(), 1);
 
     _solvers["I+D+N"] = new spi::PDPSolver();
@@ -144,9 +143,8 @@ class SolverComparison {
     _iteration = 0;
     _rows = _depth_image.rows;
     _cols = _depth_image.cols;
-    _pyramid_calculator = spi::PyramidCalculator();
+    _pyramid_calculator = spi::PDPPyramidGenerator();
     _pyramid_calculator.setCameraMatrix(_K);
-    _pyramid_calculator.setDebug(false);
     _pyramid_calculator.addLevelParameter(_params.scale(), 1);
     _pyramid_calculator.setRowsCols(_rows, _cols);
     _pyramid_calculator.setImages(_prev_depth_image, _prev_rgb_image);
@@ -161,20 +159,22 @@ class SolverComparison {
 
     // visualize the new image and its derivatives
     std::string input_tag = "INPUT_PREV";
-    _visualizer.VisualizeImages(curr_pyramid_levels.front().full,
-                                curr_pyramid_levels.front().full_derivative_r,
-                                curr_pyramid_levels.front().full_derivative_c,
-                                _params.scale(), _params.normal_window_size(),
-                                _params.normal_blur_size(), input_tag);
+    _visualizer.VisualizeImages(
+        curr_pyramid_levels.front().getChannel(spi::PDPPyramidLevel::Depth,
+                                               spi::PDPPyramidLevel::Plain),
+        curr_pyramid_levels.front().getChannel(
+            spi::PDPPyramidLevel::Depth, spi::PDPPyramidLevel::RowDerivative),
+        curr_pyramid_levels.front().getChannel(
+            spi::PDPPyramidLevel::Depth,
+            spi::PDPPyramidLevel::ColumnDerivative),
+        _params.scale(), _params.normal_window_size(),
+        _params.normal_blur_size(), input_tag);
     _visualizer.MoveWindowIfNeeded(input_tag, 0, 100, 1000, 1000);
 
     // reset all solvers
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
-      solver->setCameraMatrix(curr_pyramid_levels.front().camera_matrix);
-      solver->setFullImage(curr_pyramid_levels.front().full);
-      solver->setDerivativeRows(curr_pyramid_levels.front().full_derivative_r);
-      solver->setDerivativeCols(curr_pyramid_levels.front().full_derivative_c);
+      solver->setPyramidLevel(curr_pyramid_levels.front());
       solver->setCloud(prev_pyramid_levels.front().cloud);
       solver->setT();
     }
@@ -259,7 +259,7 @@ class SolverComparison {
     return gray_image_fuck;
   }
 
-  spi::PyramidCalculator _pyramid_calculator;
+  spi::PDPPyramidGenerator _pyramid_calculator;
 
   // solvers 0: full, 1: id solver, 2: dn solver
   std::map<std::string, spi::PDPSolver*> _solvers;
