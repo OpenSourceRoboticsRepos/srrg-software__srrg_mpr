@@ -10,6 +10,8 @@
 #include "srrg_projective_icp/pdp_solver.h"
 #include "srrg_projective_icp/pdp_utils.h"
 
+#include <iomanip>
+
 //uncomment for timing stats
 #define __PROFILE__
 
@@ -88,7 +90,7 @@ int main(int argc, char** argv) {
   // store evaluation in TUM format
   if(evaluate)
     evaluation_file.open(evaluation_filename);
-  
+
   std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
   for (size_t i = 0; i < depth_topics.size(); i++) {
     std::vector<string> depth_plus_rgb_topic;
@@ -108,7 +110,7 @@ int main(int argc, char** argv) {
 
   pdp_pyramid_generator.config().scales.push_back(4);
   level_iterations.push_back(10);
-  
+
   pdp_pyramid_generator.config().scales.push_back(8);
   level_iterations.push_back(50);
 
@@ -142,7 +144,7 @@ int main(int argc, char** argv) {
 
   // The Cloud and pyramid
   PDPPyramidLevelVector previous_pyramid;
-  
+
   int skip=1;
   int count = 0;
 
@@ -150,7 +152,7 @@ int main(int argc, char** argv) {
   double time_projections_cumulative = 0;
   double time_linearize_cumulative = 0;
   double time_frame_cumulative = 0;
-  
+
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -186,7 +188,7 @@ int main(int argc, char** argv) {
     const Eigen::Matrix3f K = depth_msg->cameraMatrix();
 
     double time_frame = getTime();
-    
+
     if (!pyramid_init) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
@@ -211,7 +213,7 @@ int main(int argc, char** argv) {
     }
     time_pyramid_frame = getTime() - time_pyramid_frame;
 
- 
+
     const PDPPyramid& pyramid_levels=pdp_pyramid_generator.pyramid();
 
     solver.setT();
@@ -223,7 +225,7 @@ int main(int argc, char** argv) {
 
     double time_linearize_frame = 0;
     double time_projections_frame = 0;
- 
+
     for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
       int num_iterations=level_iterations[idx];
 
@@ -240,7 +242,7 @@ int main(int argc, char** argv) {
 	time_linearize_frame+=solver.timeLinearize();
 
 
-	
+
 	if (i==0 || i == num_iterations-1) {
 	  line_stream << "chi: " << solver.totalError() << ", ";
 	  line_stream << "inl: " << solver.numInliers() << ", ";
@@ -256,15 +258,15 @@ int main(int argc, char** argv) {
     time_frame  =
       getTime() - time_frame;
     time_frame_cumulative += time_frame;
-    
+
 
     line_stream << "Timings: { ";
     line_stream << "pyramid : " << time_pyramid_frame << ", ";
     line_stream << "project : " << time_projections_frame << ", ";
     line_stream << "linearize : " << time_linearize_frame << "},";
     line_stream << " total : " << time_frame << " \n";
-    
-    
+
+
     line_stream << "**********************************************************" << endl;
     cerr << line_stream.str() << endl;
 
