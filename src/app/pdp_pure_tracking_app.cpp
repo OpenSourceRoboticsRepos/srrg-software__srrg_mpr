@@ -86,26 +86,25 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
-  float min_depth=0.3;
-  float max_depth=10;
-
   /// Pyramid Calculator
   ///
   PDPPyramidGenerator pdp_pyramid_generator;
-  pdp_pyramid_generator.setMinMaxDepth(min_depth, max_depth);
- 
+
+  std::vector<int> level_iterations;
+  pdp_pyramid_generator.config().min_depth=.3;
+  pdp_pyramid_generator.config().max_depth=10;
+
+  pdp_pyramid_generator.config().scales.push_back(4);
+  level_iterations.push_back(10);
   
-  //pdp_pyramid_generator.addLevelParameter(2, 3);
-  pdp_pyramid_generator.addLevelParameter(4, 10);
-  pdp_pyramid_generator.addLevelParameter(8, 50);
-  
-  const PDPLevelParametersVector& level_parameter_vector =
-      pdp_pyramid_generator.levelParameters();
+  pdp_pyramid_generator.config().scales.push_back(8);
+  level_iterations.push_back(50);
 
   /// Minimal Solver
   ///
   PDPSolver solver;
-  solver.setMinMaxDepth(min_depth, max_depth);
+  solver.setMinMaxDepth(pdp_pyramid_generator.config().min_depth,
+			pdp_pyramid_generator.config().max_depth);
   solver.setDamping(1);
   solver.setVerbosity(solver_verbosity);
   solver.setOmegas(omega_intensity,
@@ -185,8 +184,9 @@ int main(int argc, char** argv) {
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
-      pdp_pyramid_generator.setRowsCols(rows, cols);
-      pdp_pyramid_generator.setCameraMatrix(K);
+      pdp_pyramid_generator.config().rows=rows;
+      pdp_pyramid_generator.config().cols=cols;
+      pdp_pyramid_generator.config().camera_matrix=K;
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }
@@ -197,14 +197,14 @@ int main(int argc, char** argv) {
     pdp_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pdp_pyramid_generator.pyramidLevels();
+      previous_pyramid=pdp_pyramid_generator.pyramid();
       cerr << "first frame created" << endl;
       continue;
     }
     time_pyramid_frame = getTime() - time_pyramid_frame;
 
  
-    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramidLevels();
+    const PDPPyramid& pyramid_levels=pdp_pyramid_generator.pyramid();
 
     solver.setT();
 
@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
     double time_projections_frame = 0;
  
     for (int idx = pyramid_levels.size() - 1; idx >= 0; --idx) {
-      int num_iterations=level_parameter_vector[idx].iterations;
+      int num_iterations=level_iterations[idx];
 
       line_stream << "Level: " << " { num: " << idx << ", "
 	          << "iter: " << num_iterations << ", "

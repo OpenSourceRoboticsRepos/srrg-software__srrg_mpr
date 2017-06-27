@@ -21,6 +21,7 @@ namespace srrg_projective_icp {
     using Cloud=srrg_core::Cloud3D;
     struct WorkspaceEntry;
   public:
+
     enum PointStatus {
       Good=0x00,
       Outside=0x1,
