@@ -2,7 +2,7 @@
 #include "srrg_types/defs.h"
 #include "pdp_utils.h"
 
-using namespace std;  
+using namespace std;
 
 // profiling at solver level is invasive, getTime takes substantial CPU
 // enable this only if you need to measure the time of the jacobian
@@ -29,7 +29,7 @@ namespace srrg_projective_icp {
     _cols = _level_ptr->cols;
     _min_depth = _level_ptr->min_depth;
     _max_depth = _level_ptr->max_depth;
-    _camera_matrix = _level_ptr->camera_matrix; 
+    _camera_matrix = _level_ptr->camera_matrix;
     _workspace.resize(_rows,_cols);
   }
 
@@ -40,7 +40,7 @@ namespace srrg_projective_icp {
     for (size_t i=0; i<_cloud->size(); ++i) {
       _point_errors[i]=0;
       const RichPoint3D& full_point=cloud[i];
-      const float intensity = full_point.rgb().x(); 
+      const float intensity = full_point.rgb().x();
       const Eigen::Vector3f transformed_point = _T * full_point.point();
 
       // if behind or too far, do nothing
@@ -93,29 +93,26 @@ namespace srrg_projective_icp {
   void PDPSolver::updateStats() {
     for (int i=0; i<_num_point_states; ++i)
       _point_states_stats[i]=0;
-    
+
     for (size_t i=0; i<_point_states.size(); ++i){
       ++_point_states_stats[_point_states[i]];
     }
   }
-  
+
   PDPSolver::PointStatus PDPSolver::errorAndJacobian(Vector5f& error,
 						     Matrix5_6f& jacobian,
 						     const WorkspaceEntry& entry) {
     using namespace std;
-   
+
     PointStatus status=Good;
-    const float& intensity = entry.intensity;
-    const float& z = entry.depth;
+    const float z = entry.depth;
     const float iz = 1.0f / z;
     const Eigen::Vector3f& robot_point = entry.point;
     const Eigen::Vector3f& predicted_normal = entry.normal;
     const Eigen::Vector3f& camera_point = entry.camera_point;
     const Eigen::Vector2f& image_point = entry.image_point;
-    const float& row = image_point.y();
-    const float& col = image_point.x();
-  
-    
+
+
     Vector5f measurement;
     Matrix5_2f image_derivatives;
     bool ok = _level_ptr->getSubPixel(measurement, image_derivatives, image_point);
@@ -124,15 +121,15 @@ namespace srrg_projective_icp {
 
     // in error put the difference between prediction and measurement
     error = entry.prediction() - measurement;
-    
+
     // if the distance between a point and the corresponding one is
     // too big, we drop
-    if (std::pow(error(1), 2) > _config.depth_error_rejection_threshold) 
+    if (std::pow(error(1), 2) > _config.depth_error_rejection_threshold)
       return DepthError;
 
     //... with the '-' sign already, they are derivatives of  a subtracted quantity
     image_derivatives  = -image_derivatives;
-    
+
     // compute the rotational part of the pose jacobian, the translation is the
     // identity
     const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -robot_point);
@@ -158,7 +155,7 @@ namespace srrg_projective_icp {
     // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
     J_proj.block<2, 3>(0, 3) *= J_pose_R;
 
-    
+
     // chain rule to get the jacobian
     jacobian = image_derivatives * J_proj;
 
@@ -181,7 +178,7 @@ namespace srrg_projective_icp {
     error(1)*=_omega_depth_sqrt;
     error.block<3,1>(2,0)*=_omega_normals_sqrt;
     return status;
-    
+
   }
 
   inline void computeAtxA(Matrix6f& dest, const Matrix5_6f& src, float lambda) {
@@ -198,14 +195,13 @@ namespace srrg_projective_icp {
 
   void PDPSolver::linearize() {
     // refresh the square roots of omegas from config, just in case
-    
+
     _omega_intensity_sqrt=std::sqrt(_config.omega_intensity);
     _omega_depth_sqrt=std::sqrt(_config.omega_depth);
     _omega_normals_sqrt=std::sqrt(_config.omega_normals);
 
     _H.setZero();
     _b.setZero();
-    size_t num_points = _cloud->size();
     if (_config.generate_error_images) {
       _channel_error_image.create(_rows, _cols);
       _channel_error_image = 0.f;
@@ -216,9 +212,6 @@ namespace srrg_projective_icp {
     float lambda = 1;
     Vector5f e;
     Matrix5_6f J;
-    int irow = 0, icol = 0;
-    srrg_core::Vec5f vec5one = 1.f;
-    srrg_core::Vec5f vec5half = .5f;
     for (int r=0; r<_workspace.rows(); ++r){
       const WorkspaceEntry* entry_ptr=_workspace.rowPtr(r);
       for (int c=0; c<_workspace.cols(); ++c, ++entry_ptr) {
@@ -232,12 +225,12 @@ namespace srrg_projective_icp {
 	}
 	float chi = e.dot(e);
 	_point_errors[entry.index]=chi;
-	
+
 	if (_config.generate_error_images) {
 	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
 	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
 	}
-
+        lambda = 1;
 	if (chi > _config.kernel_chi_threshold) {
 	  lambda = sqrt(_config.kernel_chi_threshold / chi);
 	} else {
@@ -248,10 +241,10 @@ namespace srrg_projective_icp {
 	computeAtxA(_H,J,lambda);
 	_b.noalias() += J.transpose() * e * lambda;
       }
-      
+
     }
     copyLowerTriangleUp(_H);
-    
+
     if (_config.verbose) {
       std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
 		<< "\t_cloud_size: " << _cloud->size() << std::endl;
@@ -266,11 +259,11 @@ namespace srrg_projective_icp {
     _time_projections = getTime();
     computeProjections();
     _time_projections = getTime() - _time_projections;
-    
+
     _time_linearize = getTime();
     linearize();
     _time_linearize = getTime() - _time_linearize;
-    
+
     _H += Matrix6f::Identity() * _config.damping;
 
     // compute a solution
