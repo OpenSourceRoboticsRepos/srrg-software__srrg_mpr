@@ -17,10 +17,10 @@ namespace srrg_projective_icp {
 
 
   class PDPSolver {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
     using Cloud=srrg_core::Cloud3D;
     struct WorkspaceEntry;
   public:
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
     struct Config {
       float damping                  = 1.;
       float omega_intensity          = 1.;
@@ -42,8 +42,8 @@ namespace srrg_projective_icp {
       Invalid=0x7
     };
    static const int _num_point_states=8;
- 
-  
+
+
     PDPSolver();
     ~PDPSolver() {}
 
@@ -62,8 +62,8 @@ namespace srrg_projective_icp {
       return _channel_error_image;
     }
 
-    inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; } 
-    
+    inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; }
+
     //! status of each individual point
     const std::vector<PointStatus>& pointStates() const {return _point_states;}
     const std::vector<float>& pointErrors() const {return _point_errors;}
@@ -71,7 +71,7 @@ namespace srrg_projective_icp {
     inline float totalError() const  {return _total_error;}
     inline int numInliers() const {return _num_inliers;}
     const int* measurementStatesStats() const {return _point_states_stats;}
-  
+
     inline double timeLinearize() const { return _time_linearize; }
     inline double timeProjections() const { return _time_projections; }
 
@@ -80,7 +80,7 @@ namespace srrg_projective_icp {
     inline const Config& config() const {return _config;}
 
     inline Config& config()  {return _config;}
-    
+
 
   protected:
     void linearize();
@@ -88,7 +88,7 @@ namespace srrg_projective_icp {
     // this one performs the occlusion check
     // using  az buffer, and caching some quantities
     // that will be used later on to compute the jacobian
-  
+
     void computeProjections();
     PointStatus errorAndJacobian(Vector5f& error,
 				 Matrix5_6f& jacobian,
@@ -118,22 +118,22 @@ namespace srrg_projective_icp {
     float _omega_depth_sqrt;
     float _omega_normals_sqrt;
 
-    
+
     // matrix and vectors for quadratic problem
     Matrix6f _H;
     Vector6f _b;
 
 
-    // error images 
+    // error images
     Float5Image _channel_error_image;
 
     // timers
     double _time_linearize;
     double _time_projections;
-    
-  
 
-    // statistics 
+
+
+    // statistics
     int _point_states_stats[_num_point_states];
     float _total_error;
     int _num_inliers;
@@ -160,14 +160,14 @@ namespace srrg_projective_icp {
 	this->camera_point=camera_point;
 	this->image_point=image_point;
       }
-    
+
       // sugar
       Vector5f  prediction() const {
 	Vector5f pred;
 	pred << intensity, depth, normal[0], normal[1], normal[2];
 	return pred;
       }
-    
+
       int index; //< index of projected point
       float intensity; //< intensity
       float depth; //< depth
