@@ -109,14 +109,11 @@ int main(int argc, char** argv) {
   tracker.config().pyramid.min_depth=.3;
   tracker.config().pyramid.max_depth=10;
 
-  tracker.config().pyramid.scales.push_back(2);
-  tracker.config().levels_iterations.push_back(4);
-
   tracker.config().pyramid.scales.push_back(4);
-  tracker.config().levels_iterations.push_back(8);
+  tracker.config().levels_iterations.push_back(3);
   
   tracker.config().pyramid.scales.push_back(8);
-  tracker.config().levels_iterations.push_back(20);
+  tracker.config().levels_iterations.push_back(30);
 
   /// Minimal Solver
   ///

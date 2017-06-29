@@ -44,31 +44,26 @@ namespace srrg_projective_icp {
     _is_ready=true;
   }
 
-  void PDPAligner::compute() {
-    using namespace std;
-    setup();
-    // compute the pyramid of the moving image
-    double time_pyramid=getTime();
-    _pyramid_generator.setImages(_depth_moving_raw, _rgb_moving_raw);
+  // constructs a pyramid in the generator, using raw_depth and raw rgb images
+  const PDPPyramid&  PDPAligner::buildPyramid(const srrg_core::RawDepthImage& raw_depth,
+				  const srrg_core::RGBImage& raw_rgb) {
+    _pyramid_generator.setImages(raw_depth, raw_rgb);
     _pyramid_generator.compute();
-    _moving_pyramid=_pyramid_generator.pyramid();
+    return _pyramid_generator.pyramid();
+  }
+  
 
-    // compute the pyramid of the fixed_image
-    _pyramid_generator.setImages(_depth_fixed_raw, _rgb_fixed_raw);
-    _pyramid_generator.compute();
-    time_pyramid=getTime()-time_pyramid;
-    _fixed_pyramid=_pyramid_generator.pyramid();
-
-    _stats.time_pyramid = time_pyramid;
+  // performs the alignment, of moving vs fixed using _T as initial guess
+  // result in _T
+  void PDPAligner::align(const PDPPyramid& fixed_pyramid,   const PDPPyramid& moving_pyramid) {
     double time_linearize     = 0;
     double time_projections   = 0;
-    
     const int num_levels=_config.levels_iterations.size();
     for (int l=num_levels-1; l>=0; --l){
       PDPSolver& solver=_solvers[l];
       PDPLevelStats& level_stats = _stats[l];
-      const PDPPyramidLevel& pyr = _pyramid_generator.pyramid()[l];
-      const Cloud3D & cloud = _moving_pyramid[l].cloud;
+      const PDPPyramidLevel& pyr = fixed_pyramid[l];
+      const Cloud3D & cloud = moving_pyramid[l].cloud;
       level_stats.rows=pyr.rows;
       level_stats.cols=pyr.cols;
       level_stats.cloud_size=cloud.size();
@@ -93,6 +88,20 @@ namespace srrg_projective_icp {
       _T=solver.T();
     }
     _stats.T=_T;
+  }
+
+  
+  void PDPAligner::compute() {
+    using namespace std;
+    setup();
+    // compute the pyramid of the moving image
+    double time_pyramid=getTime();
+    _moving_pyramid = buildPyramid(_depth_moving_raw, _rgb_moving_raw);
+    _fixed_pyramid=buildPyramid(_depth_fixed_raw, _rgb_fixed_raw);
+    time_pyramid=getTime()-time_pyramid;
+
+    _stats.time_pyramid = time_pyramid;
+    align(_fixed_pyramid, _moving_pyramid);
   }
   
 }
