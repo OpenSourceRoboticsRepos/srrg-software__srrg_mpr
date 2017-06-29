@@ -19,45 +19,13 @@ namespace srrg_projective_icp {
     double time_pyramid=getTime();
 
     // compute the pyramid of the fixed_image
-    _pyramid_generator.setImages(_depth_fixed_raw, _rgb_fixed_raw);
+    buildPyramid(_depth_fixed_raw, _rgb_fixed_raw);
     _pyramid_generator.compute();
     time_pyramid=getTime()-time_pyramid;
- 
     _stats.time_pyramid = time_pyramid;
-    double time_linearize     = 0;
-    double time_projections   = 0;
 
     if (! _moving_pyramid.empty()) {
-      const int num_levels=_config.levels_iterations.size();
-      for (int l=num_levels-1; l>=0; --l){
-	PDPSolver& solver=_solvers[l];
-	PDPLevelStats& level_stats = _stats[l];
-	const PDPPyramidLevel& pyr = _pyramid_generator.pyramid()[l];
-	const Cloud3D & cloud = _moving_pyramid[l].cloud;
- 	level_stats.rows=pyr.rows;
-	level_stats.cols=pyr.cols;
-	level_stats.cloud_size=cloud.size();
-      
-	solver.setPyramidLevel(pyr);
-	solver.setCloud(cloud);
-	solver.setT(_T);
-	const int level_iterations=_config.levels_iterations[l];
-	for (int iteration=0; iteration< level_iterations; ++iteration){
-	  PDPIterationStats& iteration_stats = level_stats.iterations[iteration];
-	  solver.compute();
-	  iteration_stats.T=solver.T();
-	  iteration_stats.chi=solver.totalError();
-	  iteration_stats.num_inliers=solver.numInliers();
-
-	  time_projections+=solver.timeProjections();
-	  time_linearize+=solver.timeLinearize();
-	}
-	level_stats.time_projections = time_projections;
-	level_stats.time_linearize   = time_linearize;
-      
-	_T=solver.T();
-      }
-      _stats.T=_T;
+      align(_pyramid_generator.pyramid(), _moving_pyramid);
       _global_T=_global_T*_T.inverse();
       _stats.global_T=_global_T;
     }

@@ -30,7 +30,7 @@ namespace srrg_projective_icp {
 
     virtual void setMovingImages(const srrg_core::RawDepthImage& raw_depth,
 				 const srrg_core::RGBImage& raw_rgb);
-    
+
     const Eigen::Isometry3f& T() const {return _T;}
     void setT(const Eigen::Isometry3f& T_);
 
@@ -43,6 +43,14 @@ namespace srrg_projective_icp {
     PDPPyramid _moving_pyramid;  
 
   protected:
+    // constructs a pyramid in the generator, using raw_depth and raw rgb images
+    const PDPPyramid&  buildPyramid(const srrg_core::RawDepthImage& raw_depth,
+				    const srrg_core::RGBImage& raw_rgb);
+
+    // performs the alignment, of moving vs fixed using _T as initial guess
+    // result in _T
+    void align(const PDPPyramid& fixed_pyramid,   const PDPPyramid& moving_pyramid);
+
     Config _config;
     PDPStats _stats;
     PDPPyramidGenerator _pyramid_generator;
