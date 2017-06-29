@@ -16,7 +16,7 @@ pdp_dn = True          #depth-normals
 pdp_d  = True          #depth
 ###########################################
 
-
+dvo_precomputed = False
 
 ###########################################
 #              LABELS
@@ -97,7 +97,7 @@ def getPlotColor(mode):
     if(mode == label_pdp_depth_intensity):
         return '#ff6666'
     if(mode == label_pdp_depth_only):
-        return '#ff6666'
+        return '#ff6600'
     return '#ffffff'
         
 def dvo_command(dirpath):
@@ -244,8 +244,8 @@ def plotResult(cumulative_results):
 
     fig, ax = plt.subplots(2,1)
     index = numpy.arange(dataset_number)    
-    bar_width = 0.05
-    opacity = 0.4
+    bar_width = 0.1
+    opacity = 0.8
     error_config = {'ecolor': '0.3'}
     
     for approach in range(dvo_approaches_number):
@@ -305,7 +305,7 @@ def plotResult(cumulative_results):
     ax[1].set_ylabel('RMSE +- std [deg]')
     ax[0].set_title('Translational Error')
     ax[1].set_title('Rotational Error')
-    plt.xticks(index + bar_width / (dvo_approaches_number+pdp_approaches_number), datasets)
+    plt.xticks(index + bar_width / (dvo_approaches_number+pdp_approaches_number), datasets, rotation=10)
     plt.legend()
 
     plt.tight_layout()
@@ -314,6 +314,9 @@ def plotResult(cumulative_results):
     
     
 if __name__ == '__main__':
+
+    #store current path
+    current_dir = os.getcwd()
     
     ## Step 1: scanning filesystem and recovering dataset name (folder name)
     directories = os.listdir('.')
@@ -357,17 +360,19 @@ if __name__ == '__main__':
                         
 
         # enter the dataset
+        os.chdir(current_dir)
         os.chdir(dataset)
         # run dvo and pdp
         print bcolors.YELLOW + "working in:\t" + os.getcwd() + bcolors.ENDC
         for dvo_test in dvo_tests:
             print bcolors.BLUE + "running DVO:\t" + dvo_test[1] + bcolors.ENDC
             print bcolors.RED + "modality:\t" + dvo_test[0] + bcolors.ENDC
-            #os.system(dvo_test[1])
+            if(dvo_precomputed == False):
+                os.system(dvo_test[1])
         for pdp_test in pdp_tests:
             print bcolors.BLUE + "running PDP:\t" + pdp_test[1] + bcolors.ENDC
             print bcolors.RED + "modality:\t" + pdp_test[0] + bcolors.ENDC
-            #os.system(pdp_test[1])
+            os.system(pdp_test[1])
 
         # leave the dataset
         os.chdir("..")
