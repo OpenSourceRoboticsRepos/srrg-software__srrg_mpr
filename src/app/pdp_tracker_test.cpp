@@ -12,6 +12,8 @@
 #include "srrg_projective_icp/pdp_tracker.h"
 #include "srrg_boss/serializer.h"
 
+#include <iomanip>
+
 //uncomment for timing stats
 #define __PROFILE__
 
@@ -26,18 +28,22 @@ const char* banner[] = {
     "-t <string>                 depth image topic name, as in the txtio file",
     "-rgbt <string>              rgb image topic name, as in the txtio file",
     "-o <string>                 output dump file with odometry computed by "
-    "-omega-intensity <float>    set omega for intensity channel (default 1.f)"
-    "-omega-depth     <float>    set omega for intensity channel (default 1.f)"
-    "-omega-normals   <float>    set omega for normals channel (default 1.f)"
     "projective_icp",
+    "-eval<string>               output dump file with odometry in evaluation "
+    "format",
+    "-omega-intensity <float>    set omega for intensity channel (default 1.f)",
+    "-omega-depth     <float>    set omega for intensity channel (default 1.f)",
+    "-omega-normals   <float>    set omega for normals channel (default 1.f)",
     "-h                          this help\n", 0};
-
 
 int main(int argc, char** argv) {
   std::string depth_topic = "";
   std::string rgb_topic = "";
   std::string filename = "";
   std::string output_filename = "";
+  std::string evaluation_filename = "";
+  std::ofstream evaluation_file;
+  bool evaluate = false;
   bool solver_verbosity = false;
 
   std::vector<std::string> depth_topics;
@@ -62,6 +68,10 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
+    } else if (!strcmp(argv[c], "-eval")) {
+      c++;
+      evaluation_filename = argv[c];
+      evaluate = true;
     } else if (!strcmp(argv[c], "-omega-depth")) {
       c++;
       omega_depth=atof(argv[c]);
@@ -79,6 +89,11 @@ int main(int argc, char** argv) {
     c++;
   }
 
+  // store evaluation in TUM format
+  if(evaluate)
+    evaluation_file.open(evaluation_filename);
+
+  
   std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
   for (size_t i = 0; i < depth_topics.size(); i++) {
     std::vector<string> depth_plus_rgb_topic;
@@ -233,6 +248,13 @@ int main(int argc, char** argv) {
       writer.writeMessage(*rgb_msg);
       writer.writeMessage(*depth_msg);
     }
+    if(evaluate) {
+      evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
+		      << rgb_msg->timestamp() << " ";
+      evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
+		      << t2vFull(odom).transpose() << endl;
+    }
+
     synchronizers[0].reset();
 
   }
