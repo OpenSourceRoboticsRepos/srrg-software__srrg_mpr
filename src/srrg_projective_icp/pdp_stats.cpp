@@ -61,6 +61,7 @@ namespace srrg_projective_icp {
   }
  
   void PDPStats::serialize(ObjectData& data, IdContext& context){
+    data.setBool("is_keyframe", is_keyframe);
     data.setDouble("time_pyr", time_pyramid);
     T.matrix().toBOSS(data, "T" );
     global_T.matrix().toBOSS(data, "global_T" );
@@ -74,6 +75,7 @@ namespace srrg_projective_icp {
   }
   
   void PDPStats::deserialize(ObjectData& data, IdContext& context){
+    is_keyframe=data.getBool("is_keyframe");
     time_pyramid=data.getDouble("time_pyr");
     T.matrix().fromBOSS(data, "T" );
     global_T.matrix().fromBOSS(data, "global_T" );

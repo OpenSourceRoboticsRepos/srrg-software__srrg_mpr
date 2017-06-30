@@ -65,6 +65,7 @@ const char* banner[] = {
     "format",
     "-stream-check    <flag>     enable stream checking on seq numbers",
     "-verbose         <flag>     if set it talks",
+    "-nkf             <flag>     suppress writing non keyframes",
     "-list-configs               displays the configs and terminates",
     "-config          <string>   selects a config from the list",
     "-omega-intensity <float>    set omega for intensity channel (default 1.f)",
@@ -93,7 +94,8 @@ int main(int argc, char** argv) {
   float omega_normals=1.f;
   float keyframe_trans = 0.1f;
   float keyframe_rot = 0.1f;
-  
+  bool suppress_non_keyframes = false;
+    
   std::string config_name="640x480";
 
   initConfigs();
@@ -141,6 +143,8 @@ int main(int argc, char** argv) {
       keyframe_rot=atof(argv[c]);
     } else if (!strcmp(argv[c], "-verbose")) {
       verbose = true;
+    } else if (!strcmp(argv[c], "-nkf")) {
+      suppress_non_keyframes = true;
     } else if (!strcmp(argv[c], "-stream-check")) {
       stream_check = true;
     } else {
@@ -212,6 +216,8 @@ int main(int argc, char** argv) {
 
   double time_projections_cumulative = 0;
   int max_dropped_frames=3;
+
+  int num_keyframes = 0;
   
   std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
   int seq = -1;
@@ -280,6 +286,11 @@ int main(int argc, char** argv) {
 
     tracker.compute();
     const PDPStats& stats = tracker.stats();
+    if (stats.is_keyframe){
+      num_keyframes++;
+    }
+    line_stream << "keyframe num: " << num_keyframes << endl;
+
     for (int idx = stats.size() - 1; idx >= 0; --idx) {
       const PDPLevelStats& level_stats = stats[idx];
       const int num_iterations = level_stats.iterations.size();
@@ -305,12 +316,13 @@ int main(int argc, char** argv) {
     line_stream << "**********************************************************" << endl;
     cerr << line_stream.str() << endl;
     stats_history.push_back(stats);
-
+ 
     odom = tracker.globalT();
 
     ++number_of_frames_current_window;
 
-    if (writing) {
+    if (writing && (stats.is_keyframe || ! suppress_non_keyframes)) {
+      
       rgb_msg->setOdometry(odom);
       depth_msg->setOdometry(odom);
       writer.writeMessage(*rgb_msg);
@@ -324,7 +336,7 @@ int main(int argc, char** argv) {
     }
 
     synchronizers[0].reset();
-
+    
   }
 
 #ifdef  __PROFILE__

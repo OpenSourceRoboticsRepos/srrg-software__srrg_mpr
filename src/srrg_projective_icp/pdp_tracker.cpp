@@ -69,6 +69,8 @@ namespace srrg_projective_icp {
       _T.setIdentity();
       _last_good_frame_in_keyframe_T.setIdentity();
     }
+    _stats.is_keyframe=switch_keyframe;
+
     if (getConfig().verbose) {
       cerr << "Alignment" << endl;
       cerr << "Keyframe switch: " << switch_keyframe << endl;

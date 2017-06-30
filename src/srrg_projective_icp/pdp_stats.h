@@ -13,7 +13,6 @@ namespace srrg_projective_icp {
     Eigen::Isometry3f T = Eigen::Isometry3f::Identity(); // not saved in log
     float chi = 0;
     int num_inliers = 0;
-
     void serialize(ObjectData& data, IdContext& context) override;
     void deserialize(ObjectData& data, IdContext& context)  override;
 
@@ -38,6 +37,7 @@ namespace srrg_projective_icp {
     public srrg_boss::Serializable
   {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    bool is_keyframe = false;
     double time_pyramid = 0;
     double timeProjections() const;
     double timeLinearize() const;
