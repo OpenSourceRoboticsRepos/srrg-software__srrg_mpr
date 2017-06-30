@@ -31,8 +31,12 @@ const char* banner[] = {
     "projective_icp",
     "-eval<string>               output dump file with odometry in evaluation "
     "format",
+    "-verbose          <flag>    if set it talks",
     "-omega-intensity <float>    set omega for intensity channel (default 1.f)",
     "-omega-depth     <float>    set omega for intensity channel (default 1.f)",
+    "-omega-normals   <float>    set omega for normals channel (default 1.f)",
+    "-keyframe-trans  <float>    set the trans between keyframes (default 0.1f)",
+    "-keyframe-rot    <float>    set the rota between keyframes  (default 0.1f)",
     "-omega-normals   <float>    set omega for normals channel (default 1.f)",
     "-h                          this help\n", 0};
 
@@ -44,13 +48,16 @@ int main(int argc, char** argv) {
   std::string evaluation_filename = "";
   std::ofstream evaluation_file;
   bool evaluate = false;
-  bool solver_verbosity = false;
+  bool verbose = false;
 
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
   float omega_intensity=1.f;
   float omega_depth=1.f;
   float omega_normals=1.f;
+  float keyframe_trans = 0.1f;
+  float keyframe_rot = 0.1f;
+  
 
   int c = 1;
   while (c < argc) {
@@ -81,8 +88,14 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-omega-normals")) {
       c++;
       omega_normals=atof(argv[c]);
+    } else if (!strcmp(argv[c], "-keyframe-trans")) {
+      c++;
+      keyframe_trans=atof(argv[c]);
+    } else if (!strcmp(argv[c], "-keyframe-rot")) {
+      c++;
+      keyframe_rot=atof(argv[c]);
     } else if (!strcmp(argv[c], "-verbose")) {
-      solver_verbosity = true;
+      verbose = true;
     } else {
       filename = argv[c];
     }
@@ -116,13 +129,14 @@ int main(int argc, char** argv) {
   tracker.config().pyramid.scales.push_back(8);
   tracker.config().levels_iterations.push_back(30);
 
-  /// Minimal Solver
-  ///
-  PDPSolver solver;
+
   tracker.config().solver.omega_intensity = omega_intensity;
   tracker.config().solver.omega_depth     = omega_depth;
   tracker.config().solver.omega_normals   = omega_normals;
-
+  tracker.config().keyframe_max_translation = keyframe_trans;
+  tracker.config().keyframe_max_rotation = keyframe_rot;
+  tracker.config().verbose = verbose;
+  
   /// Stats
   int number_of_frames_current_window = 0;
 
