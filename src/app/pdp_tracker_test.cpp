@@ -20,7 +20,39 @@
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
+typedef std::map<std::string, PDPTracker::Config> StringPDPTrackerConfigMap;
 
+StringPDPTrackerConfigMap configs;
+
+void initConfigs() {
+  PDPTracker::Config c_base;
+
+  c_base.pyramid.min_depth=.3;
+  c_base.pyramid.max_depth=10;
+
+  PDPTracker::Config c_320x240=c_base;
+  c_320x240.pyramid.scales.push_back(2);
+  c_320x240.levels_iterations.push_back(3);
+  c_320x240.pyramid.scales.push_back(4);
+  c_320x240.levels_iterations.push_back(30);
+
+  configs.insert(std::make_pair("320x240", c_320x240));
+
+  PDPTracker::Config c_640x480=c_base;
+  c_320x240.pyramid.scales.push_back(4);
+  c_320x240.levels_iterations.push_back(3);
+  c_320x240.pyramid.scales.push_back(8);
+  c_320x240.levels_iterations.push_back(30);
+  configs.insert(std::make_pair("640x480", c_640x480));
+}
+
+void printConfigs() {
+  cerr << "available congfigs" << endl;
+  for (auto it: configs) {
+    cerr << it.first << endl;
+  }
+  cerr << endl;
+}
 const char* banner[] = {
     "\n\nUsage:   "
     "\n",
@@ -29,9 +61,12 @@ const char* banner[] = {
     "-rgbt <string>              rgb image topic name, as in the txtio file",
     "-o <string>                 output dump file with odometry computed by "
     "projective_icp",
-    "-eval<string>               output dump file with odometry in evaluation "
+    "-eval<string>               output dump file with odometry in evaluation ",
     "format",
-    "-verbose          <flag>    if set it talks",
+    "-stream-check    <flag>     enable stream checking on seq numbers",
+    "-verbose         <flag>     if set it talks",
+    "-list-configs               displays the configs and terminates",
+    "-config          <string>   selects a config from the list",
     "-omega-intensity <float>    set omega for intensity channel (default 1.f)",
     "-omega-depth     <float>    set omega for intensity channel (default 1.f)",
     "-omega-normals   <float>    set omega for normals channel (default 1.f)",
@@ -49,6 +84,7 @@ int main(int argc, char** argv) {
   std::ofstream evaluation_file;
   bool evaluate = false;
   bool verbose = false;
+  bool stream_check = false;
 
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
@@ -58,11 +94,17 @@ int main(int argc, char** argv) {
   float keyframe_trans = 0.1f;
   float keyframe_rot = 0.1f;
   
+  std::string config_name="640x480";
+
+  initConfigs();
 
   int c = 1;
   while (c < argc) {
     if (!strcmp(argv[c], "-h")) {
       printBanner(banner);
+      return 1;
+    } else if (!strcmp(argv[c], "-list-configs")) {
+      printConfigs();
       return 1;
     } else if (!strcmp(argv[c], "-t")) {
       c++;
@@ -79,6 +121,9 @@ int main(int argc, char** argv) {
       c++;
       evaluation_filename = argv[c];
       evaluate = true;
+    } else if (!strcmp(argv[c], "-config")) {
+      c++;
+      config_name = argv[c];
     } else if (!strcmp(argv[c], "-omega-depth")) {
       c++;
       omega_depth=atof(argv[c]);
@@ -96,6 +141,8 @@ int main(int argc, char** argv) {
       keyframe_rot=atof(argv[c]);
     } else if (!strcmp(argv[c], "-verbose")) {
       verbose = true;
+    } else if (!strcmp(argv[c], "-stream-check")) {
+      stream_check = true;
     } else {
       filename = argv[c];
     }
@@ -118,17 +165,16 @@ int main(int argc, char** argv) {
 
   PDPTracker tracker;
   tracker.setup();
-  
+
+  auto config_it=configs.find(config_name);
+  if (config_it==configs.end()){
+    cerr << "config [" << config_name << "] not available"  << endl;
+    return 0;
+  }
+    
   std::vector<int> level_iterations;
-  tracker.config().pyramid.min_depth=.3;
-  tracker.config().pyramid.max_depth=10;
-
-  tracker.config().pyramid.scales.push_back(4);
-  tracker.config().levels_iterations.push_back(3);
+  tracker.config()=config_it->second;
   
-  tracker.config().pyramid.scales.push_back(8);
-  tracker.config().levels_iterations.push_back(30);
-
 
   tracker.config().solver.omega_intensity = omega_intensity;
   tracker.config().solver.omega_depth     = omega_depth;
@@ -165,9 +211,10 @@ int main(int argc, char** argv) {
   double time_linearize_cumulative = 0;
 
   double time_projections_cumulative = 0;
-
-  std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
+  int max_dropped_frames=3;
   
+  std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
+  int seq = -1;
   while (reader.good()) {
         BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
@@ -185,6 +232,7 @@ int main(int argc, char** argv) {
       synchronizers[0].reset();
       continue;
     }
+    
     count =0;
     PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
     depth_msg =
@@ -195,7 +243,15 @@ int main(int argc, char** argv) {
     if (!depth_msg || ! rgb_msg) {
       continue;
     }
-
+    
+    if (stream_check && seq > -1 && ( depth_msg->seq()<seq+skip || depth_msg->seq()>seq+max_dropped_frames )) {
+      cerr << "frame error detected" << endl;
+      cerr << "expected seq: "<< seq+1 << " received seq: " << depth_msg->seq();
+      synchronizers[0].reset();
+      continue;
+    }
+    seq = depth_msg->seq();
+    
     rgb_msg->image().copyTo(rgb_image);
     depth_msg->image().copyTo(depth_image);
     const Eigen::Matrix3f K = depth_msg->cameraMatrix();
