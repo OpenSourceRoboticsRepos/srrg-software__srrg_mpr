@@ -16,14 +16,18 @@ namespace srrg_projective_icp {
       PDPPyramidGenerator::Config pyramid;
       PDPSolver::Config solver;
     };
-    
+
+    // this has to be called explicitly after construction
+    virtual void setup();
+
     virtual ~PDPAligner();
     
-    const int numLevels() const {return _config.levels_iterations.size(); }
-
     
-    Config& config() {_is_ready=false; return _config; }
-    const Config& config() const {return _config;}
+    Config& config();
+    
+    const Config& getConfig() const;
+
+    inline const int numLevels() const {return getConfig().levels_iterations.size(); }
 
     virtual void setFixedImages(const srrg_core::RawDepthImage& raw_depth,
 				const srrg_core::RGBImage& raw_rgb); 
@@ -31,13 +35,17 @@ namespace srrg_projective_icp {
     virtual void setMovingImages(const srrg_core::RawDepthImage& raw_depth,
 				 const srrg_core::RGBImage& raw_rgb);
 
-    const Eigen::Isometry3f& T() const {return _T;}
+    
+    inline const Eigen::Isometry3f& T() const {return _T;}
+
     void setT(const Eigen::Isometry3f& T_);
 
-    virtual void setup();
+    //! this sets the workspace based on the configuration
+    virtual void init();
+    
     virtual void compute();
 
-    const PDPStats& stats() const {return _stats;}
+    inline const PDPStats& stats() const {return _stats;}
 
     PDPPyramid _fixed_pyramid;
     PDPPyramid _moving_pyramid;  
@@ -51,7 +59,7 @@ namespace srrg_projective_icp {
     // result in _T
     void align(const PDPPyramid& fixed_pyramid,   const PDPPyramid& moving_pyramid);
 
-    Config _config;
+    Config* _config_ptr = nullptr; // instantiated with the setup()
     PDPStats _stats;
     PDPPyramidGenerator _pyramid_generator;
     std::vector<PDPSolver>  _solvers;

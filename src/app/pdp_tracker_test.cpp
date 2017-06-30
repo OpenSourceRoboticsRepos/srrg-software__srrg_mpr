@@ -104,7 +104,8 @@ int main(int argc, char** argv) {
   }
 
   PDPTracker tracker;
-
+  tracker.setup();
+  
   std::vector<int> level_iterations;
   tracker.config().pyramid.min_depth=.3;
   tracker.config().pyramid.max_depth=10;

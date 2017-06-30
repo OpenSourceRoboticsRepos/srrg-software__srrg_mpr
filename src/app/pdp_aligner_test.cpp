@@ -88,7 +88,8 @@ int main(int argc, char** argv) {
   }
 
   PDPAligner aligner;
-
+  aligner.setup();
+  
   std::vector<int> level_iterations;
   aligner.config().pyramid.min_depth=.3;
   aligner.config().pyramid.max_depth=10;

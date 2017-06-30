@@ -13,6 +13,20 @@ namespace srrg_projective_icp {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
+    struct Config : public PDPAligner::Config{
+      float keyframe_max_translation = 0.1;
+      float keyframe_max_rotation = 0.1;
+      bool verbose=false;
+    };
+
+    
+    // this has to be called explicitly after construction
+    virtual void setup() override;
+
+    Config& config();
+
+    const Config& getConfig() const;
+
     virtual void setImages(const srrg_core::RawDepthImage& raw_depth,
 				 const srrg_core::RGBImage& raw_rgb);
 
@@ -23,6 +37,14 @@ namespace srrg_projective_icp {
 
   protected:
     Eigen::Isometry3f _global_T = Eigen::Isometry3f::Identity();
+
+    PDPPyramid _keyframe;
+    Eigen::Isometry3f _keyframe_T = Eigen::Isometry3f::Identity();
+
+    PDPPyramid _last_good_frame;
+    Eigen::Isometry3f _last_good_frame_in_keyframe_T = Eigen::Isometry3f::Identity();
+
+    Config* _config_ptr = nullptr;
   };
   
 }

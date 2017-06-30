@@ -6,8 +6,31 @@ namespace srrg_projective_icp {
   using srrg_core::getTime;
   using namespace std;
 
-  PDPAligner::~PDPAligner() {}
-  
+  PDPAligner::~PDPAligner() {
+    if (_config_ptr!=nullptr)
+      delete _config_ptr;
+  }
+
+  void PDPAligner::setup() {
+    _config_ptr=new Config;
+  }
+
+  PDPAligner::Config& PDPAligner::config() {
+    if (_config_ptr==nullptr) {
+      throw std::runtime_error("config invalid. Call setup() after construction");
+    }
+    _is_ready=false;
+    return *_config_ptr;
+  }
+
+  const PDPAligner::Config& PDPAligner::getConfig() const {
+    if (_config_ptr==nullptr) {
+      throw std::runtime_error("config invalid. Call setup() after construction");
+    }
+    return *_config_ptr;
+  }
+
+
   void PDPAligner::setFixedImages(const srrg_core::RawDepthImage& raw_depth,
 			      const srrg_core::RGBImage& raw_rgb) {
     _depth_fixed_raw = raw_depth;
@@ -20,26 +43,26 @@ namespace srrg_projective_icp {
     _rgb_moving_raw       = raw_rgb;
   }
 
-  void PDPAligner::setup() {
+  void PDPAligner::init() {
     if (_is_ready)
       return;
     const int num_levels=numLevels();
     if (!numLevels()) {
       throw std::runtime_error ("0 levels");
     }
-
-    if( _config.pyramid.scales.size() != _config.levels_iterations.size()){
+    
+    if( config().pyramid.scales.size() != config().levels_iterations.size()){
       throw std::runtime_error ("error level of the pyramids and size of level iterations mismatch");
     }
-    _pyramid_generator.config()=_config.pyramid;
+    _pyramid_generator.config()=config().pyramid;
     
     cerr << "config: " << _pyramid_generator.config().rows << " " << _pyramid_generator.config().cols << endl;
     _solvers.resize(num_levels);
     _stats.resize(num_levels);
     for (int l=0; l<num_levels; l++){
       PDPLevelStats& level_stat=_stats[l];
-      level_stat.iterations.resize(_config.levels_iterations[l]);
-      _solvers[l].config()=_config.solver;
+      level_stat.iterations.resize(config().levels_iterations[l]);
+      _solvers[l].config()=config().solver;
     }
     _is_ready=true;
   }
@@ -56,9 +79,11 @@ namespace srrg_projective_icp {
   // performs the alignment, of moving vs fixed using _T as initial guess
   // result in _T
   void PDPAligner::align(const PDPPyramid& fixed_pyramid,   const PDPPyramid& moving_pyramid) {
+    const Config& conf=getConfig() ;
+    
     double time_linearize     = 0;
     double time_projections   = 0;
-    const int num_levels=_config.levels_iterations.size();
+    const int num_levels=conf.levels_iterations.size();
     for (int l=num_levels-1; l>=0; --l){
       PDPSolver& solver=_solvers[l];
       PDPLevelStats& level_stats = _stats[l];
@@ -71,7 +96,7 @@ namespace srrg_projective_icp {
       solver.setPyramidLevel(pyr);
       solver.setCloud(cloud);
       solver.setT(_T);
-      const int level_iterations=_config.levels_iterations[l];
+      const int level_iterations=conf.levels_iterations[l];
       for (int iteration=0; iteration< level_iterations; ++iteration){
 	PDPIterationStats& iteration_stats = level_stats.iterations[iteration];
 	solver.compute();
@@ -88,12 +113,13 @@ namespace srrg_projective_icp {
       _T=solver.T();
     }
     _stats.T=_T;
+    cerr << "ALIGN END" << endl;
   }
 
   
   void PDPAligner::compute() {
     using namespace std;
-    setup();
+    init();
     // compute the pyramid of the moving image
     double time_pyramid=getTime();
     _moving_pyramid = buildPyramid(_depth_moving_raw, _rgb_moving_raw);
