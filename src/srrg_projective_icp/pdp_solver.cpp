@@ -132,7 +132,7 @@ namespace srrg_projective_icp {
 
     // compute the rotational part of the pose jacobian, the translation is the
     // identity
-    const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -robot_point);
+    const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -2*robot_point);
 
     // extract values from hom for readability
     const float iz2 = iz * iz;
@@ -165,7 +165,7 @@ namespace srrg_projective_icp {
     jacobian(1, 2) += 1;
 
     // J_normal/dPert += skew(-predicted normal)
-    jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -predicted_normal);
+    jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -2*predicted_normal);
 
     // Omega is diagonal matrix
     // to avoid multiplications we premultiply the rows of J by sqrt of diag elements
