@@ -215,13 +215,8 @@ class SolverComparison {
               Colored(diff, min_red_val).c_str());
       prev_error = solver->totalChi();
 
-      srrg_core::FloatImage error_intensity=solver->getErrorImage(spi::PDPPyramidLevel::Intensity);
-      srrg_core::FloatImage error_depth=solver->getErrorImage(spi::PDPPyramidLevel::Depth);
-      srrg_core::Float3Image error_normals=solver->getErrorImage(spi::PDPPyramidLevel::Normals);
-      srrg_core::Float5Image error_folded;
-      spi::foldFloat5Image(error_folded, error_intensity, error_depth, error_normals);
-
-      _visualizer.VisualizeErrorImage(error_folded, _iteration, key);
+      srrg_core::Float3Image error_image=solver->getTiledErrorImage();
+      _visualizer.VisualizeErrorImage(error_image, _iteration, key);
       _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos, 900, 300);
       start_y_pos += y_increment;
     }
