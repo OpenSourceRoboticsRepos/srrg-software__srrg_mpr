@@ -244,7 +244,7 @@ int main(int argc, char** argv) {
 
 
 	if (i==0 || i == num_iterations-1) {
-	  line_stream << "chi: " << solver.totalError() << ", ";
+	  line_stream << "chi: " << solver.totalChi() << ", ";
 	  line_stream << "inl: " << solver.numInliers() << ", ";
 	}
       }

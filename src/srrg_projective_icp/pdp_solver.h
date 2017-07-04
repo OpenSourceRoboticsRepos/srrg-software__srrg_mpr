@@ -32,7 +32,7 @@ namespace srrg_projective_icp {
       bool verbose                   = false;
     };
 
-    enum PointStatus {
+    enum PointStatusFlag {
       Good=0x00,
       Outside=0x1,
       DepthOutOfRange=0x2,
@@ -43,17 +43,22 @@ namespace srrg_projective_icp {
     };
    static const int _num_point_states=8;
 
+    struct PointStatus {
+      EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+      Vector5f error;
+      float chi;
+      PointStatusFlag flag;
+    };
+
+    typedef std::vector<PointStatus, Eigen::aligned_allocator<PointStatus> > PointStatusVector;
 
     PDPSolver();
     ~PDPSolver() {}
 
     void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
-    inline void setCloud(const Cloud& cloud) {
-      _cloud = &cloud;
-      _point_states.resize(cloud.size());
-      _point_errors.resize(cloud.size());
-    }
 
+    void setCloud(const Cloud& cloud);
+    
     inline Eigen::Isometry3f T() { return _T; }
 
     inline const Float5Image& channelErrorImage() {
@@ -65,10 +70,8 @@ namespace srrg_projective_icp {
     inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; }
 
     //! status of each individual point
-    const std::vector<PointStatus>& pointStates() const {return _point_states;}
-    const std::vector<float>& pointErrors() const {return _point_errors;}
-
-    inline float totalError() const  {return _total_error;}
+    const PointStatusVector& pointStates() const {return _point_states;}
+    inline float totalChi() const  {return _total_chi;}
     inline int numInliers() const {return _num_inliers;}
     const int* measurementStatesStats() const {return _point_states_stats;}
 
@@ -90,7 +93,7 @@ namespace srrg_projective_icp {
     // that will be used later on to compute the jacobian
 
     void computeProjections();
-    PointStatus errorAndJacobian(Vector5f& error,
+    PointStatusFlag errorAndJacobian(Vector5f& error,
 				 Matrix5_6f& jacobian,
 				 const WorkspaceEntry& entry);
     void updateStats();
@@ -135,12 +138,11 @@ namespace srrg_projective_icp {
 
     // statistics
     int _point_states_stats[_num_point_states];
-    float _total_error;
+    float _total_chi;
     int _num_inliers;
 
     // what happened to each point in the cloud
-    std::vector<PointStatus> _point_states;
-    std::vector<float> _point_errors;
+    PointStatusVector _point_states;
 
     /*workspace part to handle occlusions*/
     struct WorkspaceEntry {

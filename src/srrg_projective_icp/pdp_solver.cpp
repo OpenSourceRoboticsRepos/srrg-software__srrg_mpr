@@ -23,6 +23,12 @@ namespace srrg_projective_icp {
     _cloud = 0;
   }
 
+  void PDPSolver::setCloud(const Cloud& cloud) {
+    _cloud = &cloud;
+    _point_states.resize(cloud.size());
+  }
+
+  
   void PDPSolver::setPyramidLevel(const PDPPyramidLevel& level) {
     _level_ptr= &level;
     _rows = _level_ptr->rows;
@@ -38,7 +44,10 @@ namespace srrg_projective_icp {
     _workspace.fill(WorkspaceEntry());
     const Cloud3D& cloud = *_cloud;
     for (size_t i=0; i<_cloud->size(); ++i) {
-      _point_errors[i]=0;
+      PointStatus& status=_point_states[i];
+      status.error.setZero();
+      status.chi=0.f;
+      
       const RichPoint3D& full_point=cloud[i];
       const float intensity = full_point.rgb().x();
       const Eigen::Vector3f transformed_point = _T * full_point.point();
@@ -46,7 +55,7 @@ namespace srrg_projective_icp {
       // if behind or too far, do nothing
       const float z = transformed_point.z();
       if (z < _min_depth || z > _max_depth){
-	_point_states[i]=DepthOutOfRange;
+	status.flag=DepthOutOfRange;
 	continue;
       }
 
@@ -60,13 +69,13 @@ namespace srrg_projective_icp {
       int icol = cvRound(image_point.x());
 
       if (! _workspace.inside(irow, icol) ) {
-       	_point_states[i]=Outside;
+       	status.flag=Outside;
 	continue;
       }
 
       // check if masked
       if(!_level_ptr->mask.empty() && _level_ptr->mask.at<unsigned char>(irow,icol)) {
-       	_point_states[i]=Masked;
+       	status.flag = Masked;
 	continue;
       }
 
@@ -74,7 +83,7 @@ namespace srrg_projective_icp {
 
       if (entry.depth>z){
 	if(entry.index > -1){
-	  _point_states[entry.index] = Occluded;
+	  status.flag = Occluded;
 	}
 	entry.index=i;
 	entry.point=transformed_point;
@@ -83,9 +92,9 @@ namespace srrg_projective_icp {
 	entry.image_point = image_point;
 	entry.intensity=intensity;
 	entry.depth=z;
-	_point_states[i]=Good;
+	status.flag = Good;
       } else {
-	_point_states[i]=Occluded;
+	status.flag = Occluded;
       }
     }
   }
@@ -95,16 +104,16 @@ namespace srrg_projective_icp {
       _point_states_stats[i]=0;
 
     for (size_t i=0; i<_point_states.size(); ++i){
-      ++_point_states_stats[_point_states[i]];
+      ++_point_states_stats[_point_states[i].flag];
     }
   }
 
-  PDPSolver::PointStatus PDPSolver::errorAndJacobian(Vector5f& error,
+  PDPSolver::PointStatusFlag PDPSolver::errorAndJacobian(Vector5f& error,
 						     Matrix5_6f& jacobian,
 						     const WorkspaceEntry& entry) {
     using namespace std;
 
-    PointStatus status=Good;
+    PointStatusFlag status=Good;
     const float z = entry.depth;
     const float iz = 1.0f / z;
     const Eigen::Vector3f& robot_point = entry.point;
@@ -207,7 +216,7 @@ namespace srrg_projective_icp {
       _channel_error_image = 0.f;
     }
 
-    _total_error=0;
+    _total_chi=0;
     _num_inliers=0;
     float lambda = 1;
     Vector5f e;
@@ -216,16 +225,17 @@ namespace srrg_projective_icp {
       const WorkspaceEntry* entry_ptr=_workspace.rowPtr(r);
       for (int c=0; c<_workspace.cols(); ++c, ++entry_ptr) {
 	const WorkspaceEntry& entry=*entry_ptr;
-	if (entry.index<0)
+	const int idx=entry.index;
+	if (idx<0)
 	  continue;
-	PointStatus status=errorAndJacobian(e, J, entry);
-	_point_states[entry.index]=status;
-	if (status!=Good) {
+	PointStatusFlag flag = errorAndJacobian(e, J, entry);
+	PointStatus& status = _point_states[idx];
+	if (status.flag!=Good) {
 	  continue;
 	}
 	float chi = e.dot(e);
-	_point_errors[entry.index]=chi;
-
+	status.chi = chi;
+	status.error=e;
 	if (_config.generate_error_images) {
 	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
 	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
@@ -236,7 +246,7 @@ namespace srrg_projective_icp {
 	} else {
 	  _num_inliers++;
 	}
-	_total_error += chi;
+	_total_chi += chi;
 
 	computeAtxA(_H,J,lambda);
 	_b.noalias() += J.transpose() * e * lambda;
@@ -246,7 +256,7 @@ namespace srrg_projective_icp {
     copyLowerTriangleUp(_H);
 
     if (_config.verbose) {
-      std::cerr << "chi2:\t" << _total_error << "\t num_inliers: " << _num_inliers
+      std::cerr << "chi2:\t" << _total_chi << "\t num_inliers: " << _num_inliers
 		<< "\t_cloud_size: " << _cloud->size() << std::endl;
       cerr << "stats: ";
       for (int i=0; i<_num_point_states; ++i)

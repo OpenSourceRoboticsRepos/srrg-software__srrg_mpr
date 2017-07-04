@@ -394,22 +394,22 @@ int main(int argc, char** argv) {
 	    std::cerr << "T:     " << guess_t.transpose() << std::endl;
 	    const Eigen::Isometry3f& T = guess_T * full_solver.T();
 	    std::cerr << "I+D+N: ";
-            std::cerr << "error: " << full_solver.totalError() << endl;
-	    std::cerr << "error diff: "
-              << fabs(full_solver.totalError() - prev_error) << endl;
+            std::cerr << "chi: " << full_solver.totalChi() << endl;
+	    std::cerr << "chi diff: "
+              << fabs(full_solver.totalChi() - prev_error) << endl;
             std::cerr << "iteration: " << computed_iteration++ << std::endl;
-            prev_error = full_solver.totalError();
+            prev_error = full_solver.totalChi();
 	    printTransform(t2v(T), min_value);
 	    std::cerr << endl;
 
 	    const Eigen::Isometry3f& T_id = guess_T * id_solver.T();
 	    std::cerr << "I+D:   ";
-	    std::cerr << "error: " << id_solver.totalError() << endl;
+	    std::cerr << "chi: " << id_solver.totalChi() << endl;
 	    printTransform(t2v(T_id), min_value);
 	    std::cerr << endl;
 
 	    const Eigen::Isometry3f& T_dn = guess_T * dn_solver.T();
-	    std::cerr << "error: " << dn_solver.totalError() << endl;
+	    std::cerr << "chi: " << dn_solver.totalChi() << endl;
 	    std::cerr << "D+N:   ";
 	    printTransform(t2v(T_dn),min_value);
 	    std::cerr << endl;

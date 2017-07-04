@@ -101,7 +101,7 @@ namespace srrg_projective_icp {
 	PDPIterationStats& iteration_stats = level_stats.iterations[iteration];
 	solver.compute();
 	iteration_stats.T=solver.T();
-	iteration_stats.chi=solver.totalError();
+	iteration_stats.chi=solver.totalChi();
 	iteration_stats.num_inliers=solver.numInliers();
 
 	time_projections+=solver.timeProjections();

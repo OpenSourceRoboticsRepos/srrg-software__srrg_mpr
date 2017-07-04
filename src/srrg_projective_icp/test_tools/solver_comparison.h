@@ -210,10 +210,10 @@ class SolverComparison {
       auto& solver = kv.second;
       solver->compute();
       float& prev_error = _prev_errors[key];
-      float diff = fabs(prev_error - solver->totalError());
+      float diff = fabs(prev_error - solver->totalChi());
       fprintf(stderr, "Error diff %s: %s\n", key.c_str(),
               Colored(diff, min_red_val).c_str());
-      prev_error = solver->totalError();
+      prev_error = solver->totalChi();
       _visualizer.VisualizeErrorImage(solver->channelErrorImage(), _iteration,
                                       key);
       _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos, 900, 300);
