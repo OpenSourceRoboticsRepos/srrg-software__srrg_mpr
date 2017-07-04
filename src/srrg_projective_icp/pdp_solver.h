@@ -61,7 +61,8 @@ namespace srrg_projective_icp {
     inline Eigen::Isometry3f T() { return _T; }
 
     cv::Mat getErrorImage(PDPPyramidLevel::ChannelType type) const;
-
+    cv::Mat getTiledErrorImage() const;
+    
     inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; }
 
     //! status of each individual point

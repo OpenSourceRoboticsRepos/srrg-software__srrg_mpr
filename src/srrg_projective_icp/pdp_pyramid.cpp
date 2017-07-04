@@ -1,4 +1,5 @@
 #include "pdp_pyramid.h"
+#include "pdp_utils.h"
 
 namespace srrg_projective_icp {
   using srrg_core::Float3Image;
@@ -156,4 +157,53 @@ namespace srrg_projective_icp {
     }
   }
 
+  cv::Mat PDPPyramidLevel::getTiledChannels() const {
+    std::vector<cv::Mat> pyr_tiles(3); // these are the row stripes of the final image
+
+    // no offset no scaling on intensity
+    // no offset, scaling at 0.3 on depth
+    // default for normals
+
+    // original
+    std::vector<cv::Mat> stripe(3);
+    stripe[0]=replicateChannels(getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::Plain));
+
+    stripe[1]=
+      replicateChannels(getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::Plain));
+    stripe[1]*=0.3;
+      
+    stripe[2] = getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::Plain);
+    stripe[2]*=0.5;
+    stripe[2]+=cv::Vec3f(0.5,0.5, 0.5);
+    tileImages(pyr_tiles[0], stripe,true);
+
+    // rows
+    stripe[0]=replicateChannels(getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::RowDerivative));
+
+    stripe[1]=
+      replicateChannels(getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::RowDerivative));
+    stripe[1]*=0.3;
+      
+    stripe[2] = getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::RowDerivative);
+    stripe[2]*=0.5;
+    stripe[2]+=cv::Vec3f(0.5,0.5, 0.5);
+    tileImages(pyr_tiles[1], stripe,true);
+
+    // cols
+    stripe[0]=replicateChannels(getChannel(PDPPyramidLevel::Intensity, PDPPyramidLevel::ColumnDerivative));
+
+    stripe[1]=
+      replicateChannels(getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::ColumnDerivative));
+    stripe[1]*=0.3;
+      
+    stripe[2] = getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::ColumnDerivative);
+    stripe[2]*=0.5;
+    stripe[2]+=cv::Vec3f(0.5,0.5, 0.5);
+    tileImages(pyr_tiles[2], stripe,true);
+    cv::Mat total_pyramid_image;
+      
+    tileImages(total_pyramid_image, pyr_tiles, false);
+    return total_pyramid_image;
+  }
+  
 }

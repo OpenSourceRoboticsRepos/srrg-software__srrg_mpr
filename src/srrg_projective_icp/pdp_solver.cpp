@@ -336,4 +336,19 @@ namespace srrg_projective_icp {
     return dest;
   }
 
+  cv::Mat PDPSolver::getTiledErrorImage() const {
+    std::vector<cv::Mat> error_stripe(3);
+    error_stripe[0]=replicateChannels(getErrorImage(PDPPyramidLevel::Intensity));
+    error_stripe[0]*=0.5;
+    error_stripe[0]+=cv::Vec3f(0.5, 0.5, 0.5);
+    error_stripe[1]=replicateChannels(getErrorImage(PDPPyramidLevel::Depth));
+    error_stripe[1]*=2;
+    error_stripe[1]+=cv::Vec3f(0.5, 0.5, 0.5);
+    error_stripe[2]=getErrorImage(PDPPyramidLevel::Normals);
+    error_stripe[2]*=0.5;
+    error_stripe[2]+=cv::Vec3f(0.5, 0.5, 0.5);
+    cv::Mat dest;
+    tileImages(dest, error_stripe, true);
+    return dest;
+  }
 }

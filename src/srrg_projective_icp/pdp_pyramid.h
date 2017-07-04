@@ -79,6 +79,13 @@ namespace srrg_projective_icp {
     // and it is not intended to be used in production
     cv::Mat getChannel(ChannelType type, ChannelMode mode) const;
 
+    // returns a Float3Image having 9 quadrants with
+    // intensity, depth and normals
+    // di, dd, dn /drows
+    // di, dd, dn /dcols
+    
+    cv::Mat getTiledChannels() const;
+    
     // interpolates if possible the value of point and derivative
     // using bilinear interpolation
     // @param point: the 5d point (overwritten)
