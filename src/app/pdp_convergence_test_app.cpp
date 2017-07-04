@@ -121,7 +121,6 @@ int main(int argc, char** argv) {
   PDPSolver full_solver;
   full_solver.config().damping               = 1.;
   full_solver.config().verbose               = solver_verbosity;
-  full_solver.config().generate_error_images = true;
   full_solver.config().omega_intensity       = 1.;
   full_solver.config().omega_depth           = 1.;
   full_solver.config().omega_normals          = 1.;
@@ -414,12 +413,32 @@ int main(int argc, char** argv) {
 	    printTransform(t2v(T_dn),min_value);
 	    std::cerr << endl;
 
+
+	    FloatImage full_error_intensity=full_solver.getErrorImage(PDPPyramidLevel::Intensity);
+	    FloatImage full_error_depth=full_solver.getErrorImage(PDPPyramidLevel::Depth);
+	    Float3Image full_error_normals=full_solver.getErrorImage(PDPPyramidLevel::Normals);
+	    Float5Image full_error_folded;
+	    foldFloat5Image(full_error_folded, full_error_intensity, full_error_depth, full_error_normals);
 	    Float3Image full_error_image;
+	    assembleFloat5Image(full_error_image, full_error_folded, 0.5, 1, 0.5, 2.);
+
+	    FloatImage id_error_intensity=id_solver.getErrorImage(PDPPyramidLevel::Intensity);
+	    FloatImage id_error_depth=id_solver.getErrorImage(PDPPyramidLevel::Depth);
+	    Float3Image id_error_normals=id_solver.getErrorImage(PDPPyramidLevel::Normals);
+	    Float5Image id_error_folded;
+	    foldFloat5Image(id_error_folded, id_error_intensity, id_error_depth, id_error_normals);
 	    Float3Image id_error_image;
+	    assembleFloat5Image(id_error_image, id_error_folded, 0.5, 1, 0.5, 2.);
+
+	    FloatImage dn_error_intensity=dn_solver.getErrorImage(PDPPyramidLevel::Intensity);
+	    FloatImage dn_error_depth=dn_solver.getErrorImage(PDPPyramidLevel::Depth);
+	    Float3Image dn_error_normals=dn_solver.getErrorImage(PDPPyramidLevel::Normals);
+	    Float5Image dn_error_folded;
+	    foldFloat5Image(dn_error_folded, dn_error_intensity, dn_error_depth, dn_error_normals);
 	    Float3Image dn_error_image;
-	    assembleFloat5Image(full_error_image, full_solver.channelErrorImage(), 0.5, 1, 0.5, 2.);
-	    assembleFloat5Image(id_error_image, id_solver.channelErrorImage(), 0.5, 1, 0.5, 2);
-	    assembleFloat5Image(dn_error_image, dn_solver.channelErrorImage(), 0.5, 1, 0.5, 2);
+	    assembleFloat5Image(dn_error_image, dn_error_folded, 0.5, 1, 0.5, 2.);
+
+
 	    stack3Images(total_error_image,
 			 full_error_image,
 			 id_error_image,

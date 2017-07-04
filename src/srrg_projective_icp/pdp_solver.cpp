@@ -174,7 +174,7 @@ namespace srrg_projective_icp {
     jacobian(1, 2) += 1;
 
     // J_normal/dPert += skew(-predicted normal)
-    jacobian.block<3, 3>(2, 3) += skew((const Eigen::Vector3f) -predicted_normal);
+    jacobian.block<3, 3>(2, 3) -= skew((const Eigen::Vector3f) predicted_normal);
 
     // Omega is diagonal matrix
     // to avoid multiplications we premultiply the rows of J by sqrt of diag elements
@@ -211,10 +211,6 @@ namespace srrg_projective_icp {
 
     _H.setZero();
     _b.setZero();
-    if (_config.generate_error_images) {
-      _channel_error_image.create(_rows, _cols);
-      _channel_error_image = 0.f;
-    }
 
     _total_chi=0;
     _num_inliers=0;
@@ -228,18 +224,18 @@ namespace srrg_projective_icp {
 	const int idx=entry.index;
 	if (idx<0)
 	  continue;
-	PointStatusFlag flag = errorAndJacobian(e, J, entry);
+
 	PointStatus& status = _point_states[idx];
+	if(status.flag!=Good)
+	  continue;
+	
+	status.flag = errorAndJacobian(e, J, entry);
 	if (status.flag!=Good) {
 	  continue;
 	}
 	float chi = e.dot(e);
 	status.chi = chi;
 	status.error=e;
-	if (_config.generate_error_images) {
-	  _channel_error_image.at<srrg_core::Vec5f>(r,c) =
-	    srrg_core::Vec5f(e(0), e(1), e(2), e(3), e(4));
-	}
         lambda = 1;
 	if (chi > _config.kernel_chi_threshold) {
 	  lambda = sqrt(_config.kernel_chi_threshold / chi);
@@ -253,6 +249,7 @@ namespace srrg_projective_icp {
       }
 
     }
+    
     copyLowerTriangleUp(_H);
 
     if (_config.verbose) {
@@ -278,9 +275,7 @@ namespace srrg_projective_icp {
 
     // compute a solution
     Vector6f dx = _H.ldlt().solve(-_b);
-
     _T = v2tEuler(dx) * _T;
-
     // ensure that the computed linear part of _T
     // is a rotation matrix
     Eigen::Matrix3f R = _T.linear();
@@ -298,4 +293,47 @@ namespace srrg_projective_icp {
       std::cerr
         << "You leave the damping to 0.f by default\nMay the force be with you";
   }
+
+  cv::Mat PDPSolver::getErrorImage(PDPPyramidLevel::ChannelType type) const {
+    cv::Mat dest;
+    int cv_type=0;
+    int offset=0;
+    int count=1;
+    
+    switch (type){
+    case PDPPyramidLevel::Intensity:
+      cv_type=CV_32FC1;
+      offset=0;
+      count=1;
+      break;
+    case PDPPyramidLevel::Depth:
+      cv_type=CV_32FC1;
+      offset=1;
+      count=1;
+      break;
+     case PDPPyramidLevel::Normals:
+      cv_type=CV_32FC3;
+      count=3;
+      offset=2;
+      break;
+    }
+    dest.create(_rows, _cols, cv_type);
+    dest = 0.f;
+    int copied_elements=0;
+    for (int r=0; r<_workspace.rows(); ++r){
+      const WorkspaceEntry* entry_ptr=_workspace.rowPtr(r);
+      float* dest_ptr=dest.ptr<float>(r);
+      for (int c=0; c<_workspace.cols(); ++c, ++entry_ptr, dest_ptr+=count) {
+	const WorkspaceEntry& entry=*entry_ptr;
+	if (entry.index<0)
+	  continue;
+	const Vector5f& error=_point_states[entry.index].error;
+	for (int k=0; k<count; ++k){
+	  dest_ptr[k]=error[offset+k];
+	}
+      }
+    }
+    return dest;
+  }
+
 }

@@ -7,6 +7,7 @@
 
 #include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
+#include "srrg_projective_icp/pdp_utils.h"
 
 #include "srrg_projective_icp/test_tools/image_loader.h"
 #include "srrg_projective_icp/test_tools/visualizer.h"
@@ -129,7 +130,6 @@ class SolverComparison {
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
       solver->config().damping = 1;
-      solver->config().generate_error_images = true;
     }
     _solvers["I+D+N"]->config().omega_intensity = 1.0f;
     _solvers["I+D+N"]->config().omega_normals = 1.0f;
@@ -214,8 +214,14 @@ class SolverComparison {
       fprintf(stderr, "Error diff %s: %s\n", key.c_str(),
               Colored(diff, min_red_val).c_str());
       prev_error = solver->totalChi();
-      _visualizer.VisualizeErrorImage(solver->channelErrorImage(), _iteration,
-                                      key);
+
+      srrg_core::FloatImage error_intensity=solver->getErrorImage(spi::PDPPyramidLevel::Intensity);
+      srrg_core::FloatImage error_depth=solver->getErrorImage(spi::PDPPyramidLevel::Depth);
+      srrg_core::Float3Image error_normals=solver->getErrorImage(spi::PDPPyramidLevel::Normals);
+      srrg_core::Float5Image error_folded;
+      spi::foldFloat5Image(error_folded, error_intensity, error_depth, error_normals);
+
+      _visualizer.VisualizeErrorImage(error_folded, _iteration, key);
       _visualizer.MoveWindowIfNeeded(key, 1000, start_y_pos, 900, 300);
       start_y_pos += y_increment;
     }

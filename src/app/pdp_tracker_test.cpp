@@ -272,6 +272,9 @@ int main(int argc, char** argv) {
       tracker.config().pyramid.rows=rows;
       tracker.config().pyramid.cols=cols;
       tracker.config().pyramid.camera_matrix=K;
+      cerr << "rows: " << tracker.config().pyramid.rows << endl;
+      cerr << "cols: " << tracker.config().pyramid.cols << endl;
+      cerr << "K:    " << tracker.config().pyramid.camera_matrix << endl;
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }

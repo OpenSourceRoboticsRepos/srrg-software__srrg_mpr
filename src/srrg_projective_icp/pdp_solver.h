@@ -28,7 +28,6 @@ namespace srrg_projective_icp {
       float omega_normals            = 1.;
       float depth_error_rejection_threshold    = 0.25;
       float kernel_chi_threshold     = 1.;
-      bool generate_error_images     = false;
       bool verbose                   = false;
     };
 
@@ -61,11 +60,7 @@ namespace srrg_projective_icp {
     
     inline Eigen::Isometry3f T() { return _T; }
 
-    inline const Float5Image& channelErrorImage() {
-      if(!_config.generate_error_images)
-	throw std::runtime_error("...maybe before you should generate the images...wtf\n");
-      return _channel_error_image;
-    }
+    cv::Mat getErrorImage(PDPPyramidLevel::ChannelType type) const;
 
     inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; }
 
@@ -125,10 +120,6 @@ namespace srrg_projective_icp {
     // matrix and vectors for quadratic problem
     Matrix6f _H;
     Vector6f _b;
-
-
-    // error images
-    Float5Image _channel_error_image;
 
     // timers
     double _time_linearize;

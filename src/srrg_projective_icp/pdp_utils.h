@@ -6,41 +6,41 @@ namespace srrg_projective_icp {
   using namespace srrg_core;
 
   
-  template <typename T>
-  inline bool getSubpixel(T& value,
-			  const cv::Mat& img,
-			  const Eigen::Vector2f& image_point) {
-    if (image_point.x() < 0) return false;
+  // template <typename T>
+  // inline bool getSubpixel(T& value,
+  // 			  const cv::Mat& img,
+  // 			  const Eigen::Vector2f& image_point) {
+  //   if (image_point.x() < 0) return false;
 
-    if (image_point.y() < 0) return false;
+  //   if (image_point.y() < 0) return false;
 
-    int x0 = image_point.x();
-    int x1 = x0 + 1;
+  //   int x0 = image_point.x();
+  //   int x1 = x0 + 1;
 
-    if (x1 >= img.cols) return false;
+  //   if (x1 >= img.cols) return false;
 
-    int y0 = image_point.y();
-    int y1 = y0 + 1;
-    if (y1 >= img.rows) return false;
+  //   int y0 = image_point.y();
+  //   int y1 = y0 + 1;
+  //   if (y1 >= img.rows) return false;
 
      
-    const T& v00 = img.at<T>(y0, x0);
-    const T& v01 = img.at<T>(y0, x1);
-    const T& v10 = img.at<T>(y1, x0);
-    const T& v11 = img.at<T>(y1, x1);
+  //   const T& v00 = img.at<T>(y0, x0);
+  //   const T& v01 = img.at<T>(y0, x1);
+  //   const T& v10 = img.at<T>(y1, x0);
+  //   const T& v11 = img.at<T>(y1, x1);
 
     
-    const float dx = image_point.x() - (float)x0;
-    const float dy = image_point.y() - (float)y0;
-    const float dx1 = 1.f-dx;
-    const float dy1 = 1.f-dy;
-    std::cerr << "{" << x0 << "," << y0 << ":" << v00[0] << "}" << std::endl;  
+  //   const float dx = image_point.x() - (float)x0;
+  //   const float dy = image_point.y() - (float)y0;
+  //   const float dx1 = 1.f-dx;
+  //   const float dy1 = 1.f-dy;
+  //   std::cerr << "{" << x0 << "," << y0 << ":" << v00[0] << "}" << std::endl;  
     
-    value =
-      (v00 * dx1 + v01 * dx) * dy1 +
-      (v10 * dx1 + v11 * dx) * dy;
-    return true;
-  }
+  //   value =
+  //     (v00 * dx1 + v01 * dx) * dy1 +
+  //     (v10 * dx1 + v11 * dx) * dy;
+  //   return true;
+  // }
 
   
   void foldFloat5Image(Float5Image& dest,
