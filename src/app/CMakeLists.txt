@@ -40,6 +40,7 @@ target_link_libraries(pdp_log_loader_test
   ${catkin_LIBRARIES}
  )
 
+
 add_executable(pdp_convergence_alternative pdp_convergence_alternative.cpp)
 target_link_libraries(pdp_convergence_alternative
   projective_icp
@@ -48,3 +49,12 @@ target_link_libraries(pdp_convergence_alternative
   ${Boost_LIBRARIES}
  )
 
+
+add_executable(pdp_plot_test pdp_plot_test.cpp)
+target_link_libraries(pdp_plot_test
+  projective_icp
+  ${PYTHON_LIBRARIES}
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )

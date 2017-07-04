@@ -99,6 +99,10 @@ endif()
 # add some useful constants to configuration
 configure_file(config/config.h.in ${PROJECT_SOURCE_DIR}/config/config.h)
 
+
+find_package(PythonLibs 2.7)
+#target_include_directories(srrg_projective_icp PRIVATE ${PYTHON_INCLUDE_DIRS})
+
 ###################################
 ## catkin specific configuration ##
 ###################################
@@ -137,6 +141,7 @@ include_directories(
   src
   ${PROJECT_SOURCE_DIR}
   ${catkin_INCLUDE_DIRS}
+  ${PYTHON_INCLUDE_DIRS}
 )
 
 add_subdirectory(${PROJECT_SOURCE_DIR}/src)
