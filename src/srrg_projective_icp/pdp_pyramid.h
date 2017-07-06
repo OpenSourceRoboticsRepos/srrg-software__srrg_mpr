@@ -108,7 +108,7 @@ namespace srrg_projective_icp {
     int rows;                      //< num rows of all images the level
     int cols;                      //< num cols of all images
     Eigen::Matrix3f camera_matrix; //< camera matrix for level
-
+    Eigen::Isometry3f sensor_offset = Eigen::Isometry3f::Identity();
     Cloud3D cloud;                 //< cloud of rich points (point, normal, rgb)
 
    };

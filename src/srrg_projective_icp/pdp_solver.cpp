@@ -36,6 +36,8 @@ namespace srrg_projective_icp {
     _min_depth = _level_ptr->min_depth;
     _max_depth = _level_ptr->max_depth;
     _camera_matrix = _level_ptr->camera_matrix;
+    _sensor_offset_inverse = _level_ptr->sensor_offset.inverse();
+    _sensor_offset_rotation_inverse = _sensor_offset_inverse.linear();
     _workspace.resize(_rows,_cols);
   }
 
@@ -43,6 +45,7 @@ namespace srrg_projective_icp {
   void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
     const Cloud3D& cloud = *_cloud;
+    Eigen::Isometry3f ST=_sensor_offset_inverse*_T;
     for (size_t i=0; i<_cloud->size(); ++i) {
       PointStatus& status=_point_states[i];
       status.error.setZero();
@@ -50,7 +53,7 @@ namespace srrg_projective_icp {
       
       const RichPoint3D& full_point=cloud[i];
       const float intensity = full_point.rgb().x();
-      const Eigen::Vector3f transformed_point = _T * full_point.point();
+      const Eigen::Vector3f transformed_point = ST * full_point.point();
 
       // if behind or too far, do nothing
       const float z = transformed_point.z();
@@ -87,7 +90,7 @@ namespace srrg_projective_icp {
 	}
 	entry.index=i;
 	entry.point=transformed_point;
-	entry.normal=_T.linear() * full_point.normal();
+	entry.normal=ST.linear() * full_point.normal();
 	entry.camera_point = camera_point;
 	entry.image_point = image_point;
 	entry.intensity=intensity;
@@ -139,9 +142,10 @@ namespace srrg_projective_icp {
     //... with the '-' sign already, they are derivatives of  a subtracted quantity
     image_derivatives  = -image_derivatives;
 
-    // compute the rotational part of the pose jacobian, the translation is the
-    // identity
-    const Eigen::Matrix3f J_pose_R = skew((const Eigen::Vector3f) -robot_point);
+    // compute the pose jacobian, including sensor offset
+    srrg_core::Matrix3_6f J_icp;
+    J_icp.block<3,3>(0,0)=_sensor_offset_rotation_inverse;
+    J_icp.block<3,3>(0,3)=_sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) -robot_point);
 
     // extract values from hom for readability
     const float iz2 = iz * iz;
@@ -153,28 +157,27 @@ namespace srrg_projective_icp {
     const float& cy = _camera_matrix(1, 2);
 
     // computes J_hom*K explicitly to avoid matrix multiplication
-    // and stores it in the right part of J_proj
-    Matrix2_6f J_proj=Matrix2_6f::Zero();
+    // and stores it in J_proj
+    Eigen::Matrix<float, 2, 3> J_proj=Eigen::Matrix<float, 2, 3>::Zero();
     // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
-    J_proj(0, 0) = J_proj(0, 3) = fx * iz;
-    J_proj(0, 2) = J_proj(0, 5) = cx * iz - camera_point.x() * iz2;
-    J_proj(1, 1) = J_proj(1, 4) = fy * iz;
-    J_proj(1, 2) = J_proj(1, 5) = cy * iz - camera_point.y() * iz2;
+    J_proj(0, 0) = fx * iz;
+    J_proj(0, 2) = cx * iz - camera_point.x() * iz2;
+    J_proj(1, 1) = fy * iz;
+    J_proj(1, 2) = cy * iz - camera_point.y() * iz2;
 
-    // multiply the right 2x3 block of J_proj= J_hom*K*J_pose_R;
-    J_proj.block<2, 3>(0, 3) *= J_pose_R;
+    // chain rule on projection + pose
+    srrg_core::Matrix2_6f J_proj_icp=J_proj*J_icp;
 
 
     // chain rule to get the jacobian
-    jacobian = image_derivatives * J_proj;
+    jacobian = image_derivatives * J_proj_icp;
 
     // massage the jacobian by subtracting the derivatives of the projected
     // quantities
-    jacobian.block<1, 3>(1, 3) += J_pose_R.row(2);
-    jacobian(1, 2) += 1;
+    jacobian.row(1) += J_icp.row(2);
 
     // J_normal/dPert += skew(-predicted normal)
-    jacobian.block<3, 3>(2, 3) -= skew((const Eigen::Vector3f) predicted_normal);
+    jacobian.block<3, 3>(2, 3) += _sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) -predicted_normal);
 
     // Omega is diagonal matrix
     // to avoid multiplications we premultiply the rows of J by sqrt of diag elements

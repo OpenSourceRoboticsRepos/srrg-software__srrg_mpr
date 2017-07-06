@@ -105,6 +105,10 @@ int main(int argc, char** argv) {
   PDPPyramidGenerator pdp_pyramid_generator;
 
   std::vector<int> level_iterations;
+  Eigen::Isometry3f forced_offset;
+  forced_offset.setIdentity();
+  forced_offset.linear()=Eigen::AngleAxisf(1,Eigen::Vector3f(1,0,0)).toRotationMatrix();
+  pdp_pyramid_generator.config().sensor_offset=forced_offset;
   pdp_pyramid_generator.config().min_depth=min_depth;
   pdp_pyramid_generator.config().max_depth=max_depth;
 

@@ -109,6 +109,8 @@ namespace srrg_projective_icp {
     int _rows;
     int _cols;
     Eigen::Matrix3f _camera_matrix;
+    Eigen::Matrix3f _sensor_offset_rotation_inverse;
+    Eigen::Isometry3f _sensor_offset_inverse;
     float _min_depth;
     float _max_depth;
 

@@ -38,6 +38,7 @@ namespace srrg_projective_icp {
       int rows                              = 0;
       int cols                              = 0;
       Eigen::Matrix3f camera_matrix         = Eigen::Matrix3f::Identity(); 
+      Eigen::Isometry3f sensor_offset       = Eigen::Isometry3f::Identity(); 
       float min_depth                       = 0.3;
       float max_depth                       = 10.;
       int normals_cross_region_range        = 3;
