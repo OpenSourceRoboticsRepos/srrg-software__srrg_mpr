@@ -15,7 +15,7 @@ namespace srrg_projective_icp {
     _config_ptr=new Config;
   }
 
-  PDPAligner::Config& PDPAligner::config() {
+  PDPAligner::Config& PDPAligner::mutableConfig() {
     if (_config_ptr==nullptr) {
       throw std::runtime_error("config invalid. Call setup() after construction");
     }
@@ -23,7 +23,7 @@ namespace srrg_projective_icp {
     return *_config_ptr;
   }
 
-  const PDPAligner::Config& PDPAligner::getConfig() const {
+  const PDPAligner::Config& PDPAligner::constConfig() const {
     if (_config_ptr==nullptr) {
       throw std::runtime_error("config invalid. Call setup() after construction");
     }
@@ -51,18 +51,18 @@ namespace srrg_projective_icp {
       throw std::runtime_error ("0 levels");
     }
     
-    if( config().pyramid.scales.size() != config().levels_iterations.size()){
+    if( constConfig().pyramid.scales.size() != constConfig().levels_iterations.size()){
       throw std::runtime_error ("error level of the pyramids and size of level iterations mismatch");
     }
-    _pyramid_generator.config()=config().pyramid;
+    _pyramid_generator.mutableConfig()=mutableConfig().pyramid;
     
-    cerr << "config: " << _pyramid_generator.config().rows << " " << _pyramid_generator.config().cols << endl;
+    cerr << "config: " << _pyramid_generator.mutableConfig().rows << " " << _pyramid_generator.mutableConfig().cols << endl;
     _solvers.resize(num_levels);
     _stats.resize(num_levels);
     for (int l=0; l<num_levels; l++){
       PDPLevelStats& level_stat=_stats[l];
-      level_stat.iterations.resize(config().levels_iterations[l]);
-      _solvers[l].config()=config().solver;
+      level_stat.iterations.resize(mutableConfig().levels_iterations[l]);
+      _solvers[l].mutableConfig()=mutableConfig().solver;
     }
     _is_ready=true;
   }
@@ -79,7 +79,7 @@ namespace srrg_projective_icp {
   // performs the alignment, of moving vs fixed using _T as initial guess
   // result in _T
   void PDPAligner::align(const PDPPyramid& fixed_pyramid,   const PDPPyramid& moving_pyramid) {
-    const Config& conf=getConfig() ;
+    const Config& conf=constConfig() ;
     
     double time_linearize     = 0;
     double time_projections   = 0;

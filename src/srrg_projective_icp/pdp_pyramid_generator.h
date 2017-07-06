@@ -73,9 +73,9 @@ namespace srrg_projective_icp {
     void compute();
 
 
-    inline const Config& getConfig() const {return _config;}
+    inline const Config& constConfig() const {return _config;}
 
-    inline Config& config()  {_containers_ready=false; return _config; }
+    inline Config& mutableConfig()  {_containers_ready=false; return _config; }
 
   private:
     bool _containers_ready;

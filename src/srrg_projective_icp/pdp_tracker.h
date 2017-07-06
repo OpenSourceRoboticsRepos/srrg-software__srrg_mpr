@@ -23,9 +23,9 @@ namespace srrg_projective_icp {
     // this has to be called explicitly after construction
     virtual void setup() override;
 
-    Config& config();
+    Config& mutableConfig();
 
-    const Config& getConfig() const;
+    const Config& constConfig() const;
 
     virtual void setImages(const srrg_core::RawDepthImage& raw_depth,
 				 const srrg_core::RGBImage& raw_rgb);

@@ -108,34 +108,34 @@ int main(int argc, char** argv) {
   Eigen::Isometry3f forced_offset;
   forced_offset.setIdentity();
   forced_offset.linear()=Eigen::AngleAxisf(1,Eigen::Vector3f(1,0,0)).toRotationMatrix();
-  pdp_pyramid_generator.config().sensor_offset=forced_offset;
-  pdp_pyramid_generator.config().min_depth=min_depth;
-  pdp_pyramid_generator.config().max_depth=max_depth;
+  pdp_pyramid_generator.mutableConfig().sensor_offset=forced_offset;
+  pdp_pyramid_generator.mutableConfig().min_depth=min_depth;
+  pdp_pyramid_generator.mutableConfig().max_depth=max_depth;
 
-  pdp_pyramid_generator.config().scales.push_back(2);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(2);
   level_iterations.push_back(4);
 
-  pdp_pyramid_generator.config().scales.push_back(4);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(4);
   level_iterations.push_back(8);
 
-  pdp_pyramid_generator.config().scales.push_back(8);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(8);
   level_iterations.push_back(20);
 
   ///
   PDPSolver full_solver;
-  full_solver.config().damping               = 1.;
-  full_solver.config().verbose               = solver_verbosity;
-  full_solver.config().omega_intensity       = 1.;
-  full_solver.config().omega_depth           = 1.;
-  full_solver.config().omega_normals          = 1.;
+  full_solver.mutableConfig().damping               = 1.;
+  full_solver.mutableConfig().verbose               = solver_verbosity;
+  full_solver.mutableConfig().omega_intensity       = 1.;
+  full_solver.mutableConfig().omega_depth           = 1.;
+  full_solver.mutableConfig().omega_normals          = 1.;
 
   PDPSolver id_solver;
-  id_solver.config()=full_solver.config();
-  id_solver.config().omega_normals          = 0.;
+  id_solver.mutableConfig()=full_solver.mutableConfig();
+  id_solver.mutableConfig().omega_normals          = 0.;
 
   PDPSolver dn_solver;
-  dn_solver.config() = full_solver.config();
-  dn_solver.config().omega_intensity       = 0.;
+  dn_solver.mutableConfig() = full_solver.mutableConfig();
+  dn_solver.mutableConfig().omega_intensity       = 0.;
 
   bool pyramid_init = false;
 
@@ -215,14 +215,14 @@ int main(int argc, char** argv) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
-      pdp_pyramid_generator.config().rows=rows;
-      pdp_pyramid_generator.config().cols=cols;
+      pdp_pyramid_generator.mutableConfig().rows=rows;
+      pdp_pyramid_generator.mutableConfig().cols=cols;
 
-      pdp_pyramid_generator.config().camera_matrix=K;
+      pdp_pyramid_generator.mutableConfig().camera_matrix=K;
 
       cerr << "Min Max Depths: "
-	   << pdp_pyramid_generator.config().min_depth << " "
-	   << pdp_pyramid_generator.config().max_depth << endl;
+	   << pdp_pyramid_generator.mutableConfig().min_depth << " "
+	   << pdp_pyramid_generator.mutableConfig().max_depth << endl;
 
       pyramid_init = true;
     }
@@ -288,7 +288,7 @@ int main(int argc, char** argv) {
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
 	std::cerr << "Image_ID: " << image_id
-		  << "\tLev_scale: " << pdp_pyramid_generator.config().scales[idx]
+		  << "\tLev_scale: " << pdp_pyramid_generator.mutableConfig().scales[idx]
 		  << "\t iteration: " << computed_iteration++ << std::endl;
 	bool same_frame=true;
 	bool optimize=false;

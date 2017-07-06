@@ -18,7 +18,7 @@ namespace srrg_projective_icp {
     PDPAligner::_config_ptr=_config_ptr;
   }
 
-  PDPTracker::Config& PDPTracker::config() {
+  PDPTracker::Config& PDPTracker::mutableConfig() {
     cerr << "Tracker::using non const accessor" << endl;
     if (_config_ptr==nullptr) {
       throw std::runtime_error("config invalid. Call setup() after construction");
@@ -27,7 +27,7 @@ namespace srrg_projective_icp {
     return *_config_ptr;
   }
 
-  const PDPTracker::Config& PDPTracker::getConfig() const {
+  const PDPTracker::Config& PDPTracker::constConfig() const {
     if (_config_ptr==nullptr) {
       throw std::runtime_error("config invalid. Call setup() after construction");
     }
@@ -59,8 +59,8 @@ namespace srrg_projective_icp {
 
     switch_keyframe =
       switch_keyframe
-      ||_T.translation().norm() >= getConfig().keyframe_max_translation
-      || fabs(Eigen::AngleAxisf(_T.linear()).angle()) >= getConfig().keyframe_max_rotation;
+      ||_T.translation().norm() >= constConfig().keyframe_max_translation
+      || fabs(Eigen::AngleAxisf(_T.linear()).angle()) >= constConfig().keyframe_max_rotation;
     
     // keyframe switching
     if (switch_keyframe) {
@@ -71,7 +71,7 @@ namespace srrg_projective_icp {
     }
     _stats.is_keyframe=switch_keyframe;
 
-    if (getConfig().verbose) {
+    if (constConfig().verbose) {
       cerr << "Alignment" << endl;
       cerr << "Keyframe switch: " << switch_keyframe << endl;
       cerr << "Global T: " << srrg_core::t2v(_global_T).transpose() << endl;

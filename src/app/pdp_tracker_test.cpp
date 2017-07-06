@@ -177,15 +177,15 @@ int main(int argc, char** argv) {
   }
     
   std::vector<int> level_iterations;
-  tracker.config()=config_it->second;
+  tracker.mutableConfig()=config_it->second;
   
 
-  tracker.config().solver.omega_intensity = omega_intensity;
-  tracker.config().solver.omega_depth     = omega_depth;
-  tracker.config().solver.omega_normals   = omega_normals;
-  tracker.config().keyframe_max_translation = keyframe_trans;
-  tracker.config().keyframe_max_rotation = keyframe_rot;
-  tracker.config().verbose = verbose;
+  tracker.mutableConfig().solver.omega_intensity = omega_intensity;
+  tracker.mutableConfig().solver.omega_depth     = omega_depth;
+  tracker.mutableConfig().solver.omega_normals   = omega_normals;
+  tracker.mutableConfig().keyframe_max_translation = keyframe_trans;
+  tracker.mutableConfig().keyframe_max_rotation = keyframe_rot;
+  tracker.mutableConfig().verbose = verbose;
   
   /// Stats
   int number_of_frames_current_window = 0;
@@ -269,12 +269,12 @@ int main(int argc, char** argv) {
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
-      tracker.config().pyramid.rows=rows;
-      tracker.config().pyramid.cols=cols;
-      tracker.config().pyramid.camera_matrix=K;
-      cerr << "rows: " << tracker.config().pyramid.rows << endl;
-      cerr << "cols: " << tracker.config().pyramid.cols << endl;
-      cerr << "K:    " << tracker.config().pyramid.camera_matrix << endl;
+      tracker.mutableConfig().pyramid.rows=rows;
+      tracker.mutableConfig().pyramid.cols=cols;
+      tracker.mutableConfig().pyramid.camera_matrix=K;
+      cerr << "rows: " << tracker.mutableConfig().pyramid.rows << endl;
+      cerr << "cols: " << tracker.mutableConfig().pyramid.cols << endl;
+      cerr << "K:    " << tracker.mutableConfig().pyramid.camera_matrix << endl;
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }

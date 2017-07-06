@@ -91,21 +91,21 @@ int main(int argc, char** argv) {
   aligner.setup();
   
   std::vector<int> level_iterations;
-  aligner.config().pyramid.min_depth=.3;
-  aligner.config().pyramid.max_depth=10;
+  aligner.mutableConfig().pyramid.min_depth=.3;
+  aligner.mutableConfig().pyramid.max_depth=10;
 
-  aligner.config().pyramid.scales.push_back(4);
-  aligner.config().levels_iterations.push_back(10);
+  aligner.mutableConfig().pyramid.scales.push_back(4);
+  aligner.mutableConfig().levels_iterations.push_back(10);
   
-  aligner.config().pyramid.scales.push_back(8);
-  aligner.config().levels_iterations.push_back(50);
+  aligner.mutableConfig().pyramid.scales.push_back(8);
+  aligner.mutableConfig().levels_iterations.push_back(50);
 
   /// Minimal Solver
   ///
   PDPSolver solver;
-  aligner.config().solver.omega_intensity = omega_intensity;
-  aligner.config().solver.omega_depth     = omega_depth;
-  aligner.config().solver.omega_normals   = omega_normals;
+  aligner.mutableConfig().solver.omega_intensity = omega_intensity;
+  aligner.mutableConfig().solver.omega_depth     = omega_depth;
+  aligner.mutableConfig().solver.omega_normals   = omega_normals;
 
   /// Stats
   int number_of_frames_current_window = 0;
@@ -177,9 +177,9 @@ int main(int argc, char** argv) {
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
-      aligner.config().pyramid.rows=rows;
-      aligner.config().pyramid.cols=cols;
-      aligner.config().pyramid.camera_matrix=K;
+      aligner.mutableConfig().pyramid.rows=rows;
+      aligner.mutableConfig().pyramid.cols=cols;
+      aligner.mutableConfig().pyramid.camera_matrix=K;
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }

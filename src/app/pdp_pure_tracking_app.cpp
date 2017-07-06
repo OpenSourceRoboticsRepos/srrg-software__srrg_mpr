@@ -105,21 +105,21 @@ int main(int argc, char** argv) {
   PDPPyramidGenerator pdp_pyramid_generator;
 
   std::vector<int> level_iterations;
-  pdp_pyramid_generator.config().min_depth=.3;
-  pdp_pyramid_generator.config().max_depth=10;
+  pdp_pyramid_generator.mutableConfig().min_depth=.3;
+  pdp_pyramid_generator.mutableConfig().max_depth=10;
 
-  pdp_pyramid_generator.config().scales.push_back(4);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(4);
   level_iterations.push_back(10);
 
-  pdp_pyramid_generator.config().scales.push_back(8);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(8);
   level_iterations.push_back(50);
 
   /// Minimal Solver
   ///
   PDPSolver solver;
-  solver.config().omega_intensity = omega_intensity;
-  solver.config().omega_depth     = omega_depth;
-  solver.config().omega_normals   = omega_normals;
+  solver.mutableConfig().omega_intensity = omega_intensity;
+  solver.mutableConfig().omega_depth     = omega_depth;
+  solver.mutableConfig().omega_normals   = omega_normals;
 
   bool pyramid_init = false;
 
@@ -194,9 +194,9 @@ int main(int argc, char** argv) {
       const int rows = rgb_image.rows;
       const int cols = rgb_image.cols;
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
-      pdp_pyramid_generator.config().rows=rows;
-      pdp_pyramid_generator.config().cols=cols;
-      pdp_pyramid_generator.config().camera_matrix=K;
+      pdp_pyramid_generator.mutableConfig().rows=rows;
+      pdp_pyramid_generator.mutableConfig().cols=cols;
+      pdp_pyramid_generator.mutableConfig().camera_matrix=K;
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }

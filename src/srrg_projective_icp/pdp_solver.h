@@ -76,9 +76,9 @@ namespace srrg_projective_icp {
 
     void compute();
 
-    inline const Config& getConfig() const {return _config;}
+    inline const Config& constConfig() const {return _config;}
 
-    inline Config& config()  {return _config;}
+    inline Config& mutableConfig()  {return _config;}
 
 
   protected:

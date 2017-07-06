@@ -23,11 +23,11 @@ namespace srrg_projective_icp {
     virtual ~PDPAligner();
     
     
-    Config& config();
+    Config& mutableConfig();
     
-    const Config& getConfig() const;
+    const Config& constConfig() const;
 
-    inline const int numLevels() const {return getConfig().levels_iterations.size(); }
+    inline const int numLevels() const {return constConfig().levels_iterations.size(); }
 
     virtual void setFixedImages(const srrg_core::RawDepthImage& raw_depth,
 				const srrg_core::RGBImage& raw_rgb); 

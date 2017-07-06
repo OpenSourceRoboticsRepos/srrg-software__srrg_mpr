@@ -129,15 +129,15 @@ class SolverComparison {
     _solvers["D+N"] = new spi::PDPSolver();
     for (auto& kv : _solvers) {
       spi::PDPSolver* solver = kv.second;
-      solver->config().damping = 1;
+      solver->mutableConfig().damping = 1;
     }
-    _solvers["I+D+N"]->config().omega_intensity = 1.0f;
-    _solvers["I+D+N"]->config().omega_normals = 1.0f;
-    _solvers["I+D+N"]->config().omega_depth = 1.0f;
-    _solvers["I+D"]->config() = _solvers["I+D+N"]->config();
-    _solvers["I+D"]->config().omega_normals = 0.0f;
-    _solvers["D+N"]->config() = _solvers["I+D+N"]->config();
-    _solvers["D+N"]->config().omega_intensity = 0.0f;
+    _solvers["I+D+N"]->mutableConfig().omega_intensity = 1.0f;
+    _solvers["I+D+N"]->mutableConfig().omega_normals = 1.0f;
+    _solvers["I+D+N"]->mutableConfig().omega_depth = 1.0f;
+    _solvers["I+D"]->mutableConfig() = _solvers["I+D+N"]->mutableConfig();
+    _solvers["I+D"]->mutableConfig().omega_normals = 0.0f;
+    _solvers["D+N"]->mutableConfig() = _solvers["I+D+N"]->mutableConfig();
+    _solvers["D+N"]->mutableConfig().omega_intensity = 0.0f;
   }
 
   void Reset() {
@@ -146,17 +146,17 @@ class SolverComparison {
     _rows = _depth_image.rows;
     _cols = _depth_image.cols;
     spi::PDPPyramidGenerator pdp_pyramid_generator;
-    pdp_pyramid_generator.config().min_depth = 0.3f;
-    pdp_pyramid_generator.config().max_depth = 10.0f;
-    pdp_pyramid_generator.config().scales.push_back(_params.scale());
+    pdp_pyramid_generator.mutableConfig().min_depth = 0.3f;
+    pdp_pyramid_generator.mutableConfig().max_depth = 10.0f;
+    pdp_pyramid_generator.mutableConfig().scales.push_back(_params.scale());
 
-    pdp_pyramid_generator.config().rows = _rows;
-    pdp_pyramid_generator.config().cols = _cols;
-    pdp_pyramid_generator.config().camera_matrix = _K;
+    pdp_pyramid_generator.mutableConfig().rows = _rows;
+    pdp_pyramid_generator.mutableConfig().cols = _cols;
+    pdp_pyramid_generator.mutableConfig().camera_matrix = _K;
 
-    pdp_pyramid_generator.config().normals_blur_region_size =
+    pdp_pyramid_generator.mutableConfig().normals_blur_region_size =
         _params.normal_blur_size();
-    pdp_pyramid_generator.config().normals_cross_region_range =
+    pdp_pyramid_generator.mutableConfig().normals_cross_region_range =
         _params.normal_window_size();
 
     pdp_pyramid_generator.setImages(_prev_depth_image, _prev_rgb_image);

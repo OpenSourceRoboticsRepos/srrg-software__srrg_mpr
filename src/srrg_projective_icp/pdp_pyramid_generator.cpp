@@ -59,7 +59,7 @@ namespace srrg_projective_icp {
 
   void PDPPyramidGenerator::prepareContainers() {
     if (_containers_ready) { return; }
-
+    cerr << __PRETTY_FUNCTION__ << endl;
     if (_config.camera_matrix == Eigen::Matrix3f::Identity() || _config.rows == 0 || _config.cols == 0) {
       throw std::runtime_error("Cannot prepare containers.");
     }
@@ -83,7 +83,7 @@ namespace srrg_projective_icp {
       scaled_K.block<2, 3>(0, 0) *= camera_scaling;
       scaled_K.row(2) << 0, 0, 1;
 
-      pyr.sensor_offset=getConfig().sensor_offset;
+      pyr.sensor_offset=constConfig().sensor_offset;
       
       WorkspaceEntry& ws=_workspace[level_num];
       ws.resize(rows, cols);
@@ -197,8 +197,8 @@ namespace srrg_projective_icp {
 	  const float& intensity=entry.point(0);
 	  const float& depth=entry.point(1);
 	  const Eigen::Vector3f& normal=entry.point.block<3,1>(2,0);
-	  cloud_point=srrg_core::RichPoint3D(config().sensor_offset * (dir * depth),
-					     config().sensor_offset.linear() * normal,
+	  cloud_point=srrg_core::RichPoint3D(constConfig().sensor_offset * (dir * depth),
+					     constConfig().sensor_offset.linear() * normal,
 					     1.,
 					     Eigen::Vector3f(intensity, intensity, intensity));
 	  ++num_points;
