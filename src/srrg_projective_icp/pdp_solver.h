@@ -119,6 +119,7 @@ namespace srrg_projective_icp {
     float _omega_depth_sqrt;
     float _omega_normals_sqrt;
 
+    srrg_core::Matrix3_6f _J_icp; // cached quantity to speed up jacobian calculation
 
     // matrix and vectors for quadratic problem
     Matrix6f _H;

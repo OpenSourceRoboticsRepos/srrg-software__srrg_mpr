@@ -119,7 +119,7 @@ namespace srrg_projective_icp {
     PointStatusFlag status=Good;
     const float z = entry.depth;
     const float iz = 1.0f / z;
-    const Eigen::Vector3f& robot_point = entry.point;
+    const Eigen::Vector3f& predicted_point = entry.point;
     const Eigen::Vector3f& predicted_normal = entry.normal;
     const Eigen::Vector3f& camera_point = entry.camera_point;
     const Eigen::Vector2f& image_point = entry.image_point;
@@ -143,9 +143,12 @@ namespace srrg_projective_icp {
     image_derivatives  = -image_derivatives;
 
     // compute the pose jacobian, including sensor offset
-    srrg_core::Matrix3_6f J_icp;
-    J_icp.block<3,3>(0,0)=_sensor_offset_rotation_inverse;
-    J_icp.block<3,3>(0,3)=_sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) -robot_point);
+    // _sensor_offset.linear().transpose * [ I  -skew(point_in_camera_frame) ]
+
+    // this is done in linearize and never changes
+    // _J_icp.block<3,3>(0,0)=_sensor_offset_rotation_inverse;
+
+    _J_icp.block<3,3>(0,3)=_sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) - predicted_point);
 
     // extract values from hom for readability
     const float iz2 = iz * iz;
@@ -159,6 +162,7 @@ namespace srrg_projective_icp {
     // computes J_hom*K explicitly to avoid matrix multiplication
     // and stores it in J_proj
     Eigen::Matrix<float, 2, 3> J_proj=Eigen::Matrix<float, 2, 3>::Zero();
+    
     // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
     J_proj(0, 0) = fx * iz;
     J_proj(0, 2) = cx * iz - camera_point.x() * iz2;
@@ -166,7 +170,7 @@ namespace srrg_projective_icp {
     J_proj(1, 2) = cy * iz - camera_point.y() * iz2;
 
     // chain rule on projection + pose
-    srrg_core::Matrix2_6f J_proj_icp=J_proj*J_icp;
+    srrg_core::Matrix2_6f J_proj_icp=J_proj*_J_icp;
 
 
     // chain rule to get the jacobian
@@ -174,10 +178,10 @@ namespace srrg_projective_icp {
 
     // massage the jacobian by subtracting the derivatives of the projected
     // quantities
-    jacobian.row(1) += J_icp.row(2);
+    jacobian.row(1) += _J_icp.row(2);
 
     // J_normal/dPert += skew(-predicted normal)
-    jacobian.block<3, 3>(2, 3) += _sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) -predicted_normal);
+    jacobian.block<3, 3>(2, 3) += _sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) - predicted_normal);
 
     // Omega is diagonal matrix
     // to avoid multiplications we premultiply the rows of J by sqrt of diag elements
@@ -220,6 +224,8 @@ namespace srrg_projective_icp {
     float lambda = 1;
     Vector5f e;
     Matrix5_6f J;
+    _J_icp.block<3,3>(0,0)=_sensor_offset_rotation_inverse;
+
     for (int r=0; r<_workspace.rows(); ++r){
       const WorkspaceEntry* entry_ptr=_workspace.rowPtr(r);
       for (int c=0; c<_workspace.cols(); ++c, ++entry_ptr) {
