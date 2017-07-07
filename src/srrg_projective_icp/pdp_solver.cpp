@@ -36,6 +36,7 @@ namespace srrg_projective_icp {
     _min_depth = _level_ptr->min_depth;
     _max_depth = _level_ptr->max_depth;
     _camera_matrix = _level_ptr->camera_matrix;
+    _camera_type   = _level_ptr->camera_type;
     _sensor_offset_inverse = _level_ptr->sensor_offset.inverse();
     _sensor_offset_rotation_inverse = _sensor_offset_inverse.linear();
     _workspace.resize(_rows,_cols);
@@ -55,19 +56,41 @@ namespace srrg_projective_icp {
       const float intensity = full_point.rgb().x();
       const Eigen::Vector3f transformed_point = ST * full_point.point();
 
-      // if behind or too far, do nothing
-      const float z = transformed_point.z();
-      if (z < _min_depth || z > _max_depth){
-	status.flag=DepthOutOfRange;
-	continue;
+
+      float depth = 0.f;
+      float inverse_depth = 1.f;
+      Eigen::Vector3f camera_point = Eigen::Vector3f::Zero();
+      Eigen::Vector2f image_point = Eigen::Vector2f::Zero();
+
+      
+      switch (_camera_type) {
+      case PDPPyramidLevel::Pinhole:
+	depth = transformed_point.z();
+	if (depth < _min_depth || depth > _max_depth){
+	  status.flag=DepthOutOfRange;
+	  continue;
+	}
+	inverse_depth = 1.0/depth;
+	camera_point = _camera_matrix * transformed_point;
+	image_point = camera_point.head<2>()*inverse_depth;
+	break;
+      case PDPPyramidLevel::Spherical:
+	depth=transformed_point.norm();
+	if (depth < _min_depth || depth > _max_depth){
+	  status.flag=DepthOutOfRange;
+	  continue;
+	}
+	camera_point.x() = atan2(transformed_point.y(), transformed_point.x());
+	camera_point.y() = atan2(transformed_point.z(), transformed_point.head<2>().norm());
+	camera_point.z() = depth;
+
+	image_point.x()= _camera_matrix(0,0)*camera_point.x() + _camera_matrix(0,2);
+	image_point.y()= _camera_matrix(1,1)*camera_point.y() + _camera_matrix(1,2);
+	break;
+      default:
+	throw std::runtime_error("unknown camera type");
       }
-
-      // project the point
-      const float iz = 1.0f / z;
-      const Eigen::Vector3f camera_point = _camera_matrix * transformed_point;
-      const Eigen::Vector2f image_point(camera_point.x() * iz,
-					camera_point.y() * iz);
-
+      
       int irow = cvRound(image_point.y());
       int icol = cvRound(image_point.x());
 
@@ -84,7 +107,7 @@ namespace srrg_projective_icp {
 
       WorkspaceEntry& entry=_workspace(irow,icol);
 
-      if (entry.depth>z){
+      if (entry.depth>depth){
 	if(entry.index > -1){
 	  status.flag = Occluded;
 	}
@@ -94,7 +117,7 @@ namespace srrg_projective_icp {
 	entry.camera_point = camera_point;
 	entry.image_point = image_point;
 	entry.intensity=intensity;
-	entry.depth=z;
+	entry.depth=depth;
 	status.flag = Good;
       } else {
 	status.flag = Occluded;
@@ -111,6 +134,8 @@ namespace srrg_projective_icp {
     }
   }
 
+  
+  
   PDPSolver::PointStatusFlag PDPSolver::errorAndJacobian(Vector5f& error,
 						     Matrix5_6f& jacobian,
 						     const WorkspaceEntry& entry) {
@@ -119,11 +144,11 @@ namespace srrg_projective_icp {
     PointStatusFlag status=Good;
     const float z = entry.depth;
     const float iz = 1.0f / z;
-    const Eigen::Vector3f& predicted_point = entry.point;
-    const Eigen::Vector3f& predicted_normal = entry.normal;
+    const Eigen::Vector3f& point = entry.point;
+    const Eigen::Vector3f& normal = entry.normal;
     const Eigen::Vector3f& camera_point = entry.camera_point;
     const Eigen::Vector2f& image_point = entry.image_point;
-
+    jacobian.setZero();
 
     Vector5f measurement;
     Matrix5_2f image_derivatives;
@@ -139,16 +164,14 @@ namespace srrg_projective_icp {
     if (std::pow(error(1), 2) > _config.depth_error_rejection_threshold)
       return DepthError;
 
-    //... with the '-' sign already, they are derivatives of  a subtracted quantity
-    image_derivatives  = -image_derivatives;
-
+    
     // compute the pose jacobian, including sensor offset
     // _sensor_offset.linear().transpose * [ I  -skew(point_in_camera_frame) ]
 
     // this is done in linearize and never changes
     // _J_icp.block<3,3>(0,0)=_sensor_offset_rotation_inverse;
 
-    _J_icp.block<3,3>(0,3)=_sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) - predicted_point);
+    _J_icp.block<3,3>(0,3)=_sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) - point);
 
     // extract values from hom for readability
     const float iz2 = iz * iz;
@@ -163,25 +186,55 @@ namespace srrg_projective_icp {
     // and stores it in J_proj
     Eigen::Matrix<float, 2, 3> J_proj=Eigen::Matrix<float, 2, 3>::Zero();
     
-    // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
-    J_proj(0, 0) = fx * iz;
-    J_proj(0, 2) = cx * iz - camera_point.x() * iz2;
-    J_proj(1, 1) = fy * iz;
-    J_proj(1, 2) = cy * iz - camera_point.y() * iz2;
+    switch(_camera_type) {
+    case PDPPyramidLevel::Pinhole:
+      // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
+      J_proj(0, 0) = fx * iz;
+      J_proj(0, 2) = cx * iz - camera_point.x() * iz2;
+      J_proj(1, 1) = fy * iz;
+      J_proj(1, 2) = cy * iz - camera_point.y() * iz2;
 
+      // add the jacobian of depth prediction to row 1.
+      jacobian.row(1) = _J_icp.row(2);
+      
+      break;
+    case PDPPyramidLevel::Spherical:
+      {
+	const float r=z;
+	const float ir=iz;
+	const float ir2=iz2;
+	const float rxy2=point.head<2>().squaredNorm();
+	const float irxy2=1./rxy2;
+	const float rxy=sqrt(rxy2);
+	const float irxy=1./rxy;
+	
+	J_proj <<
+	  -fx * point.y()*irxy2,       //1st row 
+	  fx * point.x() * irxy2,
+	  0,
+	  -fy * point.x() * point.z() * irxy * ir2, // 2nd row
+	  -fy * point.y() * point.z() * irxy * ir2,
+	  fy* rxy * ir2;
+
+	Eigen::Matrix<float, 1, 3> J_depth; // jacobian of range(x,y,z)
+	J_depth << point.x() * ir, point.y() * ir, point.z() * ir;
+
+	// add the jacobian of range prediction to row 1.
+	jacobian.row(1) = J_depth * _J_icp;
+      }
+      break;
+    }
     // chain rule on projection + pose
     srrg_core::Matrix2_6f J_proj_icp=J_proj*_J_icp;
 
-
     // chain rule to get the jacobian
-    jacobian = image_derivatives * J_proj_icp;
+    jacobian.noalias() -= image_derivatives * J_proj_icp;
 
     // massage the jacobian by subtracting the derivatives of the projected
     // quantities
-    jacobian.row(1) += _J_icp.row(2);
 
     // J_normal/dPert += skew(-predicted normal)
-    jacobian.block<3, 3>(2, 3) += _sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) - predicted_normal);
+    jacobian.block<3, 3>(2, 3).noalias() += _sensor_offset_rotation_inverse * skew((const Eigen::Vector3f) - normal);
 
     // Omega is diagonal matrix
     // to avoid multiplications we premultiply the rows of J by sqrt of diag elements
@@ -194,7 +247,6 @@ namespace srrg_projective_icp {
     error(1)*=_omega_depth_sqrt;
     error.block<3,1>(2,0)*=_omega_normals_sqrt;
     return status;
-
   }
 
   inline void computeAtxA(Matrix6f& dest, const Matrix5_6f& src, float lambda) {

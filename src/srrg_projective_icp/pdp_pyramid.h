@@ -55,6 +55,7 @@ namespace srrg_projective_icp {
    */
   struct PDPPyramidLevel {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+    enum CameraType { Pinhole, Spherical };
 
     //ctor, allocates storage
     PDPPyramidLevel(int rows_=0, int cols_=0);
@@ -110,7 +111,7 @@ namespace srrg_projective_icp {
     Eigen::Matrix3f camera_matrix; //< camera matrix for level
     Eigen::Isometry3f sensor_offset = Eigen::Isometry3f::Identity();
     Cloud3D cloud;                 //< cloud of rich points (point, normal, rgb)
-
+    CameraType camera_type;        //< pinhole or speherical
    };
 
 

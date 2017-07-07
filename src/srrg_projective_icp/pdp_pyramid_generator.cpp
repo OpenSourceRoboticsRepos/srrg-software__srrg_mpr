@@ -84,10 +84,19 @@ namespace srrg_projective_icp {
       scaled_K.row(2) << 0, 0, 1;
 
       pyr.sensor_offset=constConfig().sensor_offset;
-      
+      pyr.camera_type = constConfig().camera_type;
       WorkspaceEntry& ws=_workspace[level_num];
       ws.resize(rows, cols);
-      srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K); 
+      switch(constConfig().camera_type) {
+      case PDPPyramidLevel::Pinhole:
+	srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K);
+	break;
+      case PDPPyramidLevel::Spherical:
+	srrg_core::initializeSphericalDirections(ws.direction_vectors, scaled_K);
+	break;
+      default:
+	throw std::runtime_error("unknown camera model");
+      }
     }
 
     // compute image directions

@@ -109,6 +109,7 @@ namespace srrg_projective_icp {
     int _rows;
     int _cols;
     Eigen::Matrix3f _camera_matrix;
+    PDPPyramidLevel::CameraType _camera_type;
     Eigen::Matrix3f _sensor_offset_rotation_inverse;
     Eigen::Isometry3f _sensor_offset_inverse;
     float _min_depth;
@@ -170,7 +171,11 @@ namespace srrg_projective_icp {
       float depth; //< depth
       Eigen::Vector3f point; //< point after applying transform
       Eigen::Vector3f normal; //< normal after applying transform
-      Eigen::Vector3f camera_point; //< point in camera coords before hom division
+
+      //! on pinhole cameras the following is point in camera coords before hom division
+      //! on spherical cameras the following is the point in polar coordinates
+      Eigen::Vector3f camera_point; 
+
       Eigen::Vector2f image_point; //< point in image coords
     };
 

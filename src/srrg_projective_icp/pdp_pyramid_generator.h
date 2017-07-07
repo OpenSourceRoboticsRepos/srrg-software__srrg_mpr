@@ -50,6 +50,7 @@ namespace srrg_projective_icp {
       FilterPolicy intensity_policy         = Ignore;
       FilterPolicy depth_policy             = Suppress;
       FilterPolicy normals_policy           = Clamp;
+      PDPPyramidLevel::CameraType camera_type = PDPPyramidLevel::Pinhole;
       std::vector<int> scales;
     };  
 
