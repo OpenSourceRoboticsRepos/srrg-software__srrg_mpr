@@ -101,7 +101,17 @@ namespace srrg_projective_icp {
 
     // compute image directions
     _direction_vectors.create(_config.rows, _config.cols);
-    srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 
+      switch(constConfig().camera_type) {
+      case PDPPyramidLevel::Pinhole:
+	srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 
+	break;
+      case PDPPyramidLevel::Spherical:
+	srrg_core::initializeSphericalDirections(_direction_vectors, _config.camera_matrix); 
+	break;
+      default:
+	throw std::runtime_error("unknown camera model");
+      }
+
     _top_pyramid.resize(_config.rows,_config.cols);
     _containers_ready = true;
   }
