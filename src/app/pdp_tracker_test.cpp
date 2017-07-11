@@ -322,15 +322,13 @@ int main(int argc, char** argv) {
         rgb_msg->image().copyTo(rgb_image);
 
     Eigen::Matrix3f K;
+    Eigen::Vector4f spherical_K;
     K.setIdentity();
+    spherical_K.setZero();
     if(depth_msg)
         K = depth_msg->cameraMatrix();
     else if(spherical_depth_msg){
-        const Eigen::Vector4f& spherical_camera_matrix = spherical_depth_msg->cameraMatrix();
-        K(0,0) = spherical_camera_matrix(0);
-        K(1,1) = spherical_camera_matrix(1);
-        K(0,2) = spherical_camera_matrix(2);                    /////////////// THIS IS WRONG!!!!
-        K(1,2) = spherical_camera_matrix(3);
+        spherical_K= spherical_depth_msg->cameraMatrix();
     }
     double time_frame = getTime();
     
@@ -341,7 +339,8 @@ int main(int argc, char** argv) {
       cerr << "initializing pyramid: " << rows << "x" << cols <<endl;
       tracker.mutableConfig().pyramid.rows=rows;
       tracker.mutableConfig().pyramid.cols=cols;
-      tracker.mutableConfig().pyramid.camera_matrix=K;      
+      tracker.mutableConfig().pyramid.camera_matrix=K;
+      tracker.mutableConfig().pyramid.spherical_camera_matrix = spherical_K;
       tracker.mutableConfig().pyramid.camera_type=cameraType;
       cerr << "rows: " << tracker.mutableConfig().pyramid.rows << endl;
       cerr << "cols: " << tracker.mutableConfig().pyramid.cols << endl;

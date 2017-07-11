@@ -62,9 +62,15 @@ namespace srrg_projective_icp {
   void PDPPyramidGenerator::prepareContainers() {
     if (_containers_ready) { return; }
     cerr << __PRETTY_FUNCTION__ << endl;
-    if (_config.camera_matrix == Eigen::Matrix3f::Identity() || _config.rows == 0 || _config.cols == 0) {
+    if(_config.rows == 0 || _config.cols == 0)
+      throw std::runtime_error("Cannot prepare containers.");
+    if (_config.camera_type == PDPPyramidLevel::CameraType::Pinhole && _config.camera_matrix == Eigen::Matrix3f::Identity()) {
       throw std::runtime_error("Cannot prepare containers.");
     }
+    if (_config.camera_type == PDPPyramidLevel::CameraType::Spherical && _config.spherical_camera_matrix == Eigen::Vector4f::Zero()) {
+      throw std::runtime_error("Cannot prepare containers.");
+    }
+
 
     size_t num_levels=_config.scales.size();
     _pyramid.resize(num_levels);
@@ -81,6 +87,8 @@ namespace srrg_projective_icp {
       pyr.max_depth=_config.max_depth;
 
       Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
+      //TODO: manage the scaling
+      Eigen::Vector4f& spherical_scaled_K = _config.spherical_camera_matrix;
       scaled_K=_config.camera_matrix; 
       scaled_K.block<2, 3>(0, 0) *= camera_scaling;
       scaled_K.row(2) << 0, 0, 1;
@@ -94,7 +102,7 @@ namespace srrg_projective_icp {
 	srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K);
 	break;
       case PDPPyramidLevel::Spherical:
-	srrg_core::initializeSphericalDirections(ws.direction_vectors, scaled_K);
+    srrg_core::initializeSphericalDirections(ws.direction_vectors, spherical_scaled_K);
 	break;
       default:
 	throw std::runtime_error("unknown camera model");
@@ -108,7 +116,7 @@ namespace srrg_projective_icp {
 	srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 
 	break;
       case PDPPyramidLevel::Spherical:
-	srrg_core::initializeSphericalDirections(_direction_vectors, _config.camera_matrix); 
+    srrg_core::initializeSphericalDirections(_direction_vectors, _config.spherical_camera_matrix);
 	break;
       default:
 	throw std::runtime_error("unknown camera model");
