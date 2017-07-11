@@ -40,7 +40,7 @@ namespace srrg_projective_icp {
       Eigen::Matrix3f camera_matrix         = Eigen::Matrix3f::Identity(); 
       Eigen::Isometry3f sensor_offset       = Eigen::Isometry3f::Identity(); 
       float min_depth                       = 0.3;
-      float max_depth                       = 10.;
+      float max_depth                       = 10.;\
       int normals_cross_region_range        = 3;
       float normals_max_endpoint_distance   = 0.3;
       int normals_blur_region_size          = 3;
@@ -51,6 +51,7 @@ namespace srrg_projective_icp {
       FilterPolicy depth_policy             = Suppress;
       FilterPolicy normals_policy           = Clamp;
       PDPPyramidLevel::CameraType camera_type = PDPPyramidLevel::Pinhole;
+      bool has_intensity                    = true;
       std::vector<int> scales;
     };  
 
@@ -65,6 +66,9 @@ namespace srrg_projective_icp {
     //! sets the images. Remember to call compute() affterwards
     void setImages(const srrg_core::RawDepthImage& raw_depth,
 		   const srrg_core::RGBImage& raw_rgb);
+
+    //! sets the has_intensity value. Remember to call compute() affterwards
+    void setHasIntensity(bool has_intensity){ _config.has_intensity = has_intensity;}
 
     //! retrieves the pyramid vector calculated after compute
     inline PDPPyramid& pyramid() {return _pyramid;}

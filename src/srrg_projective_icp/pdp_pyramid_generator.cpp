@@ -32,7 +32,7 @@ namespace srrg_projective_icp {
       cerr << _config.rows << "x" << _config.cols << endl;
       throw std::runtime_error("depth image size mismatch");
     }
-    if (rgb_image.size()!=cv::Size(_config.cols, _config.rows)) {
+    if (_config.has_intensity && rgb_image.size()!=cv::Size(_config.cols, _config.rows)) {
       throw std::runtime_error("rgb image size mismatch");
     }
   }
@@ -53,8 +53,10 @@ namespace srrg_projective_icp {
     _depth = _raw_depth * 1e-3f;
     // Convert rgb image to grayscale. First convert uint8_t to 1 channel,
     // then convert the 1 channel image to float type.
-    cv::cvtColor(raw_rgb, _raw_intensity, CV_RGB2GRAY);
-    _intensity = _raw_intensity * (1. / 255);
+    if(_config.has_intensity) {
+      cv::cvtColor(raw_rgb, _raw_intensity, CV_RGB2GRAY);
+      _intensity = _raw_intensity * (1. / 255);
+    }
   }
 
   void PDPPyramidGenerator::prepareContainers() {
@@ -261,6 +263,7 @@ namespace srrg_projective_icp {
     
     normalBlur(_normals, _cross_normals, _config.normals_blur_region_size);
 
+    _top_pyramid.has_intensity = _config.has_intensity;
     _top_pyramid.initialize(_intensity, _depth, _normals);
     _top_pyramid.mask=_mask;
     
@@ -269,6 +272,7 @@ namespace srrg_projective_icp {
     size_t num_levels=_config.scales.size();
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
       PDPPyramidLevel& pyr=_pyramid[level_num];
+      pyr.has_intensity = _config.has_intensity;
       WorkspaceEntry& ws=_workspace[level_num];
       cv::Size level_size(pyr.cols, pyr.rows);
       Cloud3D& current_cloud=pyr.cloud;

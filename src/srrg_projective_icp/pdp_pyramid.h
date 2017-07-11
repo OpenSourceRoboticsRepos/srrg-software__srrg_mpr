@@ -112,6 +112,7 @@ namespace srrg_projective_icp {
     Eigen::Isometry3f sensor_offset = Eigen::Isometry3f::Identity();
     Cloud3D cloud;                 //< cloud of rich points (point, normal, rgb)
     CameraType camera_type;        //< pinhole or speherical
+    bool has_intensity;            //< true if intensity is provided
    };
 
 
