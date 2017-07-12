@@ -170,7 +170,7 @@ namespace srrg_projective_icp {
 
     stripe[1]=
       replicateChannels(getChannel(PDPPyramidLevel::Depth, PDPPyramidLevel::Plain));
-    stripe[1]*=0.3;
+    stripe[1]*=(1./max_depth);
       
     stripe[2] = getChannel(PDPPyramidLevel::Normals, PDPPyramidLevel::Plain);
     stripe[2]*=0.5;

@@ -9,6 +9,8 @@ namespace srrg_projective_icp {
 
   void tileImages(cv::Mat& dest, const std::vector<cv::Mat> src_images, bool horizontal);
 
+  void shrinkDepth(FloatImage& dest, const FloatImage& src, int k, bool interpolate = false);
+  
   // bdc, for evaluation in TUM format only
   typedef Eigen::Matrix<float, 7, 1> Vector7f;
   Vector7f t2vFull(const Eigen::Isometry3f& iso);

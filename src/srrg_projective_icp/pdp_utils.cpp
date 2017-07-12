@@ -3,6 +3,83 @@
 namespace srrg_projective_icp {
   using namespace srrg_core;
 
+  void shrinkDepth(FloatImage& dest, const FloatImage& src, int k, bool interpolate){
+
+    int rows = src.rows;
+    int cols = src.cols;
+    
+
+    if (rows%k) {
+      std::cerr << "shrinkRawDepth(...) : rows=" << rows << ", cols=" << cols << " k:" << k << std::endl;
+      throw std::runtime_error("shrinkDepth: fatal, the shrink factor should be perfect divider of the image rows");
+    }
+
+    if (cols%k) {
+      std::cerr << "shrinkRawDepth(...) : rows=" << rows << ", cols=" << cols << " k:" << k << std::endl;
+      throw std::runtime_error("shrinkDepth: fatal, the shrink factor should be perfect divider of the image cols");
+    }
+
+    int drows = rows/k;
+    int dcols = cols/k;
+
+
+    dest.create(drows, dcols);
+    dest=0;
+
+    // how many active pixels in a bin
+    
+    IntImage counters;
+
+    if (interpolate){
+      counters.create (drows,dcols);
+      counters=0;
+    }
+
+    // avoid divisions and use a lookup table
+    int lv = rows>cols?rows:cols;
+    int ttable[lv];
+    for (int i = 0; i<lv; ++ i)
+      ttable[i] = i/k;
+
+    for (int r = 0; r<rows; ++r) {
+      // get the row pointers of source and destination
+
+      const float* src_ptr =src.ptr<const float>(r);
+      int dr = ttable[r];
+      float* dest_ptr = dest.ptr<float>(dr);
+      int* counters_ptr = interpolate ? counters.ptr<int>(dr) : 0;
+      
+      int cc = 0;
+      for (int c = 0; c<cols; ++c, ++src_ptr){
+	const float src_z = *src_ptr;
+	if (src_z==0)
+	  continue;
+	float& dest_z = *(dest_ptr+ttable[c]);
+	if (interpolate) {
+	  dest_z+=src_z;
+	  int& counter = counters_ptr[ttable[c]];
+	  counter++;
+	} else {
+	  if (! dest_z || dest_z<src_z)
+	    dest_z = src_z;
+	}
+      }
+    }
+
+    if (interpolate) {
+      for (int r = 0; r<drows ; ++r) {
+	float* dest_ptr = dest.ptr<float>(r);
+	const int* counter_ptr = counters.ptr<const int>(r);
+	for (int c=0; c<dcols; ++c, ++dest_ptr, ++counter_ptr) {
+	  if (*counter_ptr)
+	    (*dest_ptr)*= 1./(*counter_ptr);
+	}
+      }
+    }
+
+  }
+
+  
   Float3Image replicateChannels(const FloatImage& src) {
     int rows=src.rows;
     int cols=src.cols;

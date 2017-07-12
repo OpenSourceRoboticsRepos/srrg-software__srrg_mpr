@@ -266,8 +266,14 @@ namespace srrg_projective_icp {
       if (scale != 1) {
 #ifdef _USE_CV_SCALING_	
 	cv::resize(_intensity,  ws.intensity, level_size);
-	cv::resize(_depth, ws.depth, level_size);
-	cv::resize(_mask, pyr.mask, level_size);
+	shrinkDepth(ws.depth, _depth, scale, true);
+	//cv::resize(_depth, ws.depth, level_size);
+	pyr.mask = (ws.depth == 0.f);
+	// srrg_core::growMaskImage(pyr.mask,
+	// 			 pyr.mask,
+	// 			 _config.normals_blur_region_size);
+	
+	//	cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws.scaled_normals, level_size);
 	normalBlur(ws.normals, ws.scaled_normals,
 		   _config.normals_cross_region_range/scale+1);
