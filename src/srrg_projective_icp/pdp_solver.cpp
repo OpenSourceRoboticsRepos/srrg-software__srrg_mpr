@@ -45,6 +45,13 @@ namespace srrg_projective_icp {
 
   void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
+
+    FloatImage depth_image;
+    depth_image.create(_rows, _cols);
+    depth_image = 0;
+
+    cerr << "camera_matrix: " << _camera_matrix << endl;
+    
     const Cloud3D& cloud = *_cloud;
     Eigen::Isometry3f ST=_sensor_offset_inverse*_T;
     for (size_t i=0; i<_cloud->size(); ++i) {
@@ -80,6 +87,7 @@ namespace srrg_projective_icp {
 	  status.flag=DepthOutOfRange;
 	  continue;
 	}
+	//cerr << "g";
 	camera_point.x() = atan2(transformed_point.y(), transformed_point.x());
 	camera_point.y() = atan2(transformed_point.z(), transformed_point.head<2>().norm());
 	camera_point.z() = depth;
@@ -96,12 +104,14 @@ namespace srrg_projective_icp {
 
       if (! _workspace.inside(irow, icol) ) {
        	status.flag=Outside;
+	//cerr << "o";
 	continue;
       }
 
       // check if masked
       if(!_level_ptr->mask.empty() && _level_ptr->mask.at<unsigned char>(irow,icol)) {
        	status.flag = Masked;
+	//cerr << "m";
 	continue;
       }
 
@@ -111,6 +121,7 @@ namespace srrg_projective_icp {
 	if(entry.index > -1){
 	  status.flag = Occluded;
 	}
+	//cerr << "e";
 	entry.index=i;
 	entry.point=transformed_point;
 	entry.normal=ST.linear() * full_point.normal();
@@ -119,10 +130,12 @@ namespace srrg_projective_icp {
 	entry.intensity=intensity;
 	entry.depth=depth;
 	status.flag = Good;
+	depth_image.at<float>(irow, icol) = depth/_level_ptr->max_depth;
       } else {
 	status.flag = Occluded;
       }
     }
+    cv::imshow("porcata immonda", depth_image);
   }
 
   void PDPSolver::updateStats() {

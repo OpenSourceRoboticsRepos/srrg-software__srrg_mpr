@@ -16,6 +16,15 @@ target_link_libraries(pdp_convergence_test_app
   ${catkin_LIBRARIES}
  )
 
+add_executable(pdp_convergence_spherical_app pdp_convergence_spherical_app.cpp)
+target_link_libraries(pdp_convergence_spherical_app
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
+
+
 add_executable(pdp_aligner_test pdp_aligner_test.cpp)
 target_link_libraries(pdp_aligner_test
   projective_icp
@@ -31,6 +40,15 @@ target_link_libraries(pdp_tracker_test
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
+
+add_executable(pdp_tracker_test_spherical pdp_tracker_test_spherical.cpp)
+target_link_libraries(pdp_tracker_test_spherical
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
+
 
 add_executable(pdp_log_loader_test pdp_log_loader.cpp)
 target_link_libraries(pdp_log_loader_test
