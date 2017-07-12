@@ -286,7 +286,7 @@ int main(int argc, char** argv) {
       evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
 		      << rgb_msg->timestamp() << " ";
       evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
-		      << t2w(odom).transpose() << endl;
+		      << t2vFull(odom).transpose() << endl;
     }
 
     synchronizers[0].reset();

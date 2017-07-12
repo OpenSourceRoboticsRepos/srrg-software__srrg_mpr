@@ -15,7 +15,6 @@ namespace srrg_projective_icp {
     resize(rows_,cols_);
     min_depth=0;
     max_depth=0;
-    has_intensity = true;
   }
 
   void PDPPyramidLevel::resize(int rows_, int cols_) {
@@ -31,25 +30,18 @@ namespace srrg_projective_icp {
 				   const FloatImage& depth,
 				   const Float3Image& normals) {
     cv::Size s(cols, rows);
-    if(has_intensity && intensity.size()!=s)
-      throw std::runtime_error("image size mismatch");
-    if (depth.size()!=s || normals.size()!=s ){
+    if (intensity.size()!=s || depth.size()!=s || normals.size()!=s ){
       throw std::runtime_error("image size mismatch");
     }
     for (int r=0; r<rows; ++r){
-      const float* i_ptr = intensity.ptr<const float>(r); //bdc, may explode
+      const float* i_ptr = intensity.ptr<const float>(r);
       const float* d_ptr = depth.ptr<const float>(r);
       const cv::Vec3f* n_ptr = normals.ptr<const cv::Vec3f>(r);
       PDPPyramidImageEntry* dest_ptr=image.rowPtr(r);
-      for (int c=0; c<cols; ++c, ++d_ptr, ++n_ptr, ++dest_ptr){
+      for (int c=0; c<cols; ++c, ++i_ptr, ++d_ptr, ++n_ptr, ++dest_ptr){
 	const cv::Vec3f& n=*n_ptr;
 	PDPPyramidImageEntry& dest=*dest_ptr;
-    if(has_intensity) {
-      dest.point << *i_ptr , *d_ptr, n[0], n[1], n[2];
-      ++i_ptr;
-    }else
-      dest.point << 0.f , *d_ptr, n[0], n[1], n[2];
-
+	dest.point << *i_ptr , *d_ptr, n[0], n[1], n[2];
       }
     }
   }

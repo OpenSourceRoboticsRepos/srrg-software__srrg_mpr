@@ -32,7 +32,7 @@ namespace srrg_projective_icp {
       cerr << _config.rows << "x" << _config.cols << endl;
       throw std::runtime_error("depth image size mismatch");
     }
-    if (_config.has_intensity && rgb_image.size()!=cv::Size(_config.cols, _config.rows)) {
+    if (rgb_image.size()!=cv::Size(_config.cols, _config.rows)) {
       throw std::runtime_error("rgb image size mismatch");
     }
   }
@@ -53,24 +53,16 @@ namespace srrg_projective_icp {
     _depth = _raw_depth * 1e-3f;
     // Convert rgb image to grayscale. First convert uint8_t to 1 channel,
     // then convert the 1 channel image to float type.
-    if(_config.has_intensity) {
-      cv::cvtColor(raw_rgb, _raw_intensity, CV_RGB2GRAY);
-      _intensity = _raw_intensity * (1. / 255);
-    }
+    cv::cvtColor(raw_rgb, _raw_intensity, CV_RGB2GRAY);
+    _intensity = _raw_intensity * (1. / 255);
   }
 
   void PDPPyramidGenerator::prepareContainers() {
     if (_containers_ready) { return; }
     cerr << __PRETTY_FUNCTION__ << endl;
-    if(_config.rows == 0 || _config.cols == 0)
-      throw std::runtime_error("Cannot prepare containers.");
-    if (_config.camera_type == PDPPyramidLevel::CameraType::Pinhole && _config.camera_matrix == Eigen::Matrix3f::Identity()) {
+    if (_config.camera_matrix == Eigen::Matrix3f::Identity() || _config.rows == 0 || _config.cols == 0) {
       throw std::runtime_error("Cannot prepare containers.");
     }
-    if (_config.camera_type == PDPPyramidLevel::CameraType::Spherical && _config.spherical_camera_matrix == Eigen::Vector4f::Zero()) {
-      throw std::runtime_error("Cannot prepare containers.");
-    }
-
 
     size_t num_levels=_config.scales.size();
     _pyramid.resize(num_levels);
@@ -87,8 +79,6 @@ namespace srrg_projective_icp {
       pyr.max_depth=_config.max_depth;
 
       Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
-      //TODO: manage the scaling
-      Eigen::Vector4f& spherical_scaled_K = _config.spherical_camera_matrix;
       scaled_K=_config.camera_matrix; 
       scaled_K.block<2, 3>(0, 0) *= camera_scaling;
       scaled_K.row(2) << 0, 0, 1;
@@ -102,7 +92,7 @@ namespace srrg_projective_icp {
 	srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K);
 	break;
       case PDPPyramidLevel::Spherical:
-    srrg_core::initializeSphericalDirections(ws.direction_vectors, scaled_K);
+	srrg_core::initializeSphericalDirections(ws.direction_vectors, scaled_K);
 	break;
       default:
 	throw std::runtime_error("unknown camera model");
@@ -111,17 +101,7 @@ namespace srrg_projective_icp {
 
     // compute image directions
     _direction_vectors.create(_config.rows, _config.cols);
-      switch(constConfig().camera_type) {
-      case PDPPyramidLevel::Pinhole:
-	srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 
-	break;
-      case PDPPyramidLevel::Spherical:
-    srrg_core::initializeSphericalDirections(_direction_vectors, _config.camera_matrix);
-	break;
-      default:
-	throw std::runtime_error("unknown camera model");
-      }
-
+    srrg_core::initializePinholeDirections(_direction_vectors, _config.camera_matrix); 
     _top_pyramid.resize(_config.rows,_config.cols);
     _containers_ready = true;
   }
@@ -271,7 +251,6 @@ namespace srrg_projective_icp {
     
     normalBlur(_normals, _cross_normals, _config.normals_blur_region_size);
 
-    _top_pyramid.has_intensity = _config.has_intensity;
     _top_pyramid.initialize(_intensity, _depth, _normals);
     _top_pyramid.mask=_mask;
     
@@ -280,7 +259,6 @@ namespace srrg_projective_icp {
     size_t num_levels=_config.scales.size();
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
       PDPPyramidLevel& pyr=_pyramid[level_num];
-      pyr.has_intensity = _config.has_intensity;
       WorkspaceEntry& ws=_workspace[level_num];
       cv::Size level_size(pyr.cols, pyr.rows);
       Cloud3D& current_cloud=pyr.cloud;

@@ -71,7 +71,6 @@ namespace srrg_projective_icp {
   const PDPPyramid&  PDPAligner::buildPyramid(const srrg_core::RawDepthImage& raw_depth,
 				  const srrg_core::RGBImage& raw_rgb) {
     _pyramid_generator.setImages(raw_depth, raw_rgb);
-    _pyramid_generator.setHasIntensity(_config_ptr->pyramid.has_intensity);
     _pyramid_generator.compute();
     return _pyramid_generator.pyramid();
   }
