@@ -164,10 +164,7 @@ int main(int argc, char** argv) {
     
     const Eigen::Vector4f& K_fuck = spherical_msg->cameraMatrix();
     Eigen::Matrix3f K;
-    K <<
-      K_fuck(2), 0,         cols/2,
-      0,         K_fuck(3), rows/2,
-      0,         0,         1;
+    convertCameraMatrix(K, K_fuck, rows, cols);
     
     if (!pyramid_init) {
 

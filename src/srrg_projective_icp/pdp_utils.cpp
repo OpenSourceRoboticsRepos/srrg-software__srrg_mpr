@@ -154,4 +154,15 @@ namespace srrg_projective_icp {
     return v;
   }
 
+  //! utility to convert the spherical camera matrix (Vector4f) to a
+  //! standard, pinhole-like, camera matrix (Matrix3f)
+  void convertCameraMatrix(Eigen::Matrix3f& K,
+                           const Eigen::Vector4f& spherical_k,
+                           const int rows,
+                           const int cols) {
+    K <<
+      spherical_k(2), 0,              cols/2,
+      0,              spherical_k(3), rows/2,
+      0,              0,              1;
+  }
 }
