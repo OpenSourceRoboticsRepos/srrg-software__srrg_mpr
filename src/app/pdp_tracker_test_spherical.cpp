@@ -48,10 +48,16 @@ void initConfigs() {
 
   PDPTracker::Config c_720x120_spherical;
   c_720x120_spherical.pyramid.camera_type = PDPPyramidLevel::Spherical;
+  c_720x120_spherical.pyramid.normals_max_endpoint_distance=1.f;
+  c_720x120_spherical.pyramid.normals_cross_region_range=2;
+  c_720x120_spherical.pyramid.normals_blur_region_size=2;
   c_720x120_spherical.pyramid.min_depth = 1.5;
   c_720x120_spherical.pyramid.max_depth = 20;
-  c_720x120_spherical.pyramid.scales.push_back(1);
-  c_720x120_spherical.levels_iterations.push_back(10);
+  c_720x120_spherical.pyramid.scales.push_back(2);
+  c_720x120_spherical.levels_iterations.push_back(100);
+  c_720x120_spherical.solver.omega_intensity = 0.; //default no intensity
+  c_720x120_spherical.solver.depth_error_rejection_threshold = 3.f;
+  c_720x120_spherical.solver.kernel_chi_threshold = .1;
   configs.insert(std::make_pair("720x120_spherical", c_720x120_spherical));
 
 }
@@ -110,7 +116,7 @@ int main(int argc, char** argv) {
   float keyframe_rot = 0.1f;
   bool suppress_non_keyframes = false;
     
-  std::string config_name="640x480";
+  std::string config_name="720x120_spherical";
 
   initConfigs();
 
@@ -171,15 +177,6 @@ int main(int argc, char** argv) {
   if(evaluate)
     evaluation_file.open(evaluation_filename);
 
-  
-  std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
-  for (size_t i = 0; i < depth_topics.size(); i++) {
-    std::vector<string> depth_plus_rgb_topic;
-    depth_plus_rgb_topic.push_back(depth_topics[i]);
-    depth_plus_rgb_topic.push_back(rgb_topics[i]);
-    synchronizers[i].setTopics(depth_plus_rgb_topic);
-    synchronizers[i].setTimeInterval(0.03);
-  }
 
   PDPTracker tracker;
   tracker.setup();
@@ -233,48 +230,44 @@ int main(int argc, char** argv) {
 
   int num_keyframes = 0;
   
+  Eigen::Isometry3f previous_odom;
+  previous_odom.setIdentity();
+
   std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
   int seq = -1;
   while (reader.good()) {
-        BaseMessage* msg = reader.readMessage();
+
+    BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
-    BaseImageMessage* base_img = dynamic_cast<BaseImageMessage*>(msg);
-    if (!base_img) {
+    SphericalImageMessage* spherical_msg = dynamic_cast<SphericalImageMessage*>(msg);
+    if (!spherical_msg) {
       delete msg;
       continue;
     }
-    synchronizers[0].putMessage(base_img);
-    if (! synchronizers[0].messagesReady()) {
-      continue;
-    }
+
     count++;
     if (count<skip){
-      synchronizers[0].reset();
       continue;
     }
     
-    count =0;
-    PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
-    depth_msg =
-      dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
-    rgb_msg =
-      dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
-
-    if (!depth_msg || ! rgb_msg) {
-      continue;
-    }
     
-    if (stream_check && seq > -1 && ( depth_msg->seq()<seq+skip || depth_msg->seq()>seq+max_dropped_frames )) {
+    if (stream_check && seq > -1 && ( spherical_msg->seq()<seq+skip || spherical_msg->seq()>seq+max_dropped_frames )) {
       cerr << "frame error detected" << endl;
-      cerr << "expected seq: "<< seq+1 << " received seq: " << depth_msg->seq();
-      synchronizers[0].reset();
+      cerr << "expected seq: "<< seq+1 << " received seq: " << spherical_msg->seq();
       continue;
     }
-    seq = depth_msg->seq();
+    seq = spherical_msg->seq();
     
-    rgb_msg->image().copyTo(rgb_image);
-    depth_msg->image().copyTo(depth_image);
-    const Eigen::Matrix3f K = depth_msg->cameraMatrix();
+    Eigen::Isometry3f odom = spherical_msg->odometry();
+    
+    spherical_msg->image().copyTo(depth_image);
+    int rows = depth_image.rows;
+    int cols = depth_image.cols;
+    rgb_image.create(rows, cols); //black image
+    rgb_image = cv::Vec3b(0,0,0);
+
+    Eigen::Matrix3f K;
+    convertCameraMatrix(K, spherical_msg->cameraMatrix(), rows, cols);
 
     double time_frame = getTime();
     
@@ -301,7 +294,10 @@ int main(int argc, char** argv) {
     line_stream << "**********************************************************\n";
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
 
+    tracker.setT(previous_odom.inverse() * odom);
     tracker.compute();
+    previous_odom = odom;
+
     const PDPStats& stats = tracker.stats();
     if (stats.is_keyframe){
       num_keyframes++;
@@ -340,19 +336,16 @@ int main(int argc, char** argv) {
 
     if (writing && (stats.is_keyframe || ! suppress_non_keyframes)) {
       
-      rgb_msg->setOdometry(odom);
-      depth_msg->setOdometry(odom);
-      writer.writeMessage(*rgb_msg);
-      writer.writeMessage(*depth_msg);
+      spherical_msg->setOdometry(odom);
+      writer.writeMessage(*spherical_msg);
     }
     if(evaluate) {
       evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
-		      << rgb_msg->timestamp() << " ";
+		      << spherical_msg->timestamp() << " ";
       evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
 		      << t2vFull(odom).transpose() << endl;
     }
 
-    synchronizers[0].reset();
     
   }
 
@@ -373,8 +366,8 @@ int main(int argc, char** argv) {
            "the output of the projective_icp reconstruction typing:\n"
         << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app "
            "-config "
-           "do_nothing -bpr 10 -t "
-        << depth_topic << " -rgbt " << rgb_topic << " " << output_filename
+           "do_nothing -bpr 10 -aligner spherical -t "
+        << depth_topic << " " << output_filename
         << endl
         << endl;
 

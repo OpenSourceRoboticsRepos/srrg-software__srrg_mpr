@@ -46,11 +46,9 @@ namespace srrg_projective_icp {
   void PDPSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
 
-    FloatImage depth_image;
-    depth_image.create(_rows, _cols);
-    depth_image = 0;
-
-    cerr << "camera_matrix: " << _camera_matrix << endl;
+    // FloatImage depth_image;
+    // depth_image.create(_rows, _cols);
+    // depth_image = 0;
     
     const Cloud3D& cloud = *_cloud;
     Eigen::Isometry3f ST=_sensor_offset_inverse*_T;
@@ -130,12 +128,12 @@ namespace srrg_projective_icp {
 	entry.intensity=intensity;
 	entry.depth=depth;
 	status.flag = Good;
-	depth_image.at<float>(irow, icol) = depth/_level_ptr->max_depth;
+	//depth_image.at<float>(irow, icol) = depth/_level_ptr->max_depth;
       } else {
 	status.flag = Occluded;
       }
     }
-    cv::imshow("porcata immonda", depth_image);
+    //cv::imshow("porcata immonda", depth_image);
   }
 
   void PDPSolver::updateStats() {

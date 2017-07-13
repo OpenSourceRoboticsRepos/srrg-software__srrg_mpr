@@ -43,6 +43,11 @@ namespace srrg_projective_icp {
     _rgb_moving_raw       = raw_rgb;
   }
 
+
+  void PDPAligner::setT(const Eigen::Isometry3f& T_) {
+    _T = T_;
+  }
+
   void PDPAligner::init() {
     if (_is_ready)
       return;
