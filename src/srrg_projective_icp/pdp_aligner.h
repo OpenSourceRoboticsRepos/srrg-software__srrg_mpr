@@ -38,8 +38,6 @@ namespace srrg_projective_icp {
     
     inline const Eigen::Isometry3f& T() const {return _T;}
 
-    void setT(const Eigen::Isometry3f& T_);
-
     //! this sets the workspace based on the configuration
     virtual void init();
     

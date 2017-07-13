@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
     line_stream << "**********************************************************\n";
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
 
-    tracker.setT(previous_odom.inverse() * odom);
+    tracker.setRelativeMotionGuess(previous_odom.inverse() * odom);
     tracker.compute();
     previous_odom = odom;
 

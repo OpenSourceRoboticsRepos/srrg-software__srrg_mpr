@@ -33,6 +33,10 @@ namespace srrg_projective_icp {
     void setGlobalT(const Eigen::Isometry3f& global_T) {_global_T=global_T;}
     const Eigen::Isometry3f& globalT() const {return _global_T;}
 
+    void setRelativeMotionGuess(const Eigen::Isometry3f& relative_motion_guess) {
+        _relative_motion_guess = relative_motion_guess;
+    }
+
     virtual void compute() override;
 
   protected:
@@ -40,6 +44,9 @@ namespace srrg_projective_icp {
 
     PDPPyramid _keyframe;
     Eigen::Isometry3f _keyframe_T = Eigen::Isometry3f::Identity();
+
+    Eigen::Isometry3f _relative_motion_guess = Eigen::Isometry3f::Identity();
+
 
     PDPPyramid _last_good_frame;
     Eigen::Isometry3f _last_good_frame_in_keyframe_T = Eigen::Isometry3f::Identity();

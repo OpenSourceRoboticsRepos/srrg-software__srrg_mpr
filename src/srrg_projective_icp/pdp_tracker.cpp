@@ -48,9 +48,11 @@ namespace srrg_projective_icp {
 
     bool switch_keyframe = true;
     if (! _keyframe.empty()) {
+      _T = _T*_relative_motion_guess;
       align(_keyframe, _pyramid_generator.pyramid());
       _last_good_frame_in_keyframe_T = _T;
       _global_T= _keyframe_T * _last_good_frame_in_keyframe_T;
+      _relative_motion_guess.setIdentity();
       switch_keyframe=false;
     }
 
