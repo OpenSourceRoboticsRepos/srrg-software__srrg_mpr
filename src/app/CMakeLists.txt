@@ -76,3 +76,11 @@ target_link_libraries(pdp_plot_test
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
+
+add_executable(pdp_velodyne_loader pdp_velodyne_loader.cpp)
+target_link_libraries(pdp_velodyne_loader
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
