@@ -13,10 +13,15 @@
 #include "srrg_projective_icp/pdp_utils.h"
 
 #include <dirent.h> //to folder navigation
+#include <math.h>
 
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_projective_icp;
+
+// From VELODYNE64 specifications
+const float VELODYNE_HFOV = 360.0*M_PI/180.0;
+const float VELODYNE_VFOV = 26.9*M_PI/180.0;
 
 bool sortByName(const std::string& file1, const std::string& file2) {
   return file1 < file2;
@@ -121,15 +126,17 @@ void projectVelodyneCloud(FloatImage& depth_image,
     camera_point.z() = depth;
 
     image_point.x()= camera_matrix(0,0)*camera_point.x() + camera_matrix(0,2);
-    image_point.y()= camera_matrix(1,1)*camera_point.y() + camera_matrix(1,2);    
-
-    int irow = cvRound(image_point.y());
+    image_point.y()= camera_matrix(1,1)*camera_point.y() + camera_matrix(1,2);
+    
+    int irow = -cvRound(image_point.y()) + rows/2;
     int icol = cvRound(image_point.x());
-    if(irow < 0 || irow > rows || icol < 0 || icol > cols)
+    if(irow < 0 || irow > rows || icol < 0 || icol > cols) {
       continue;
+    }
 
     depth_image.at<float>(irow, icol) = depth/max_depth; 
   }
+
 }
 
 const char* banner[] = {
@@ -168,12 +175,12 @@ int main(int argc, char** argv) {
   
   FloatImage depth_image;
   VelodyneParams velodyne_params;
-  velodyne_params.rows = 120;
-  velodyne_params.cols = 720;
+  velodyne_params.rows = 64;
+  velodyne_params.cols = 870;
   velodyne_params.min_depth = 1.5;
-  velodyne_params.max_depth = 30;
-  velodyne_params.hres = velodyne_params.cols/(360.0*3.14/180.0);
-  velodyne_params.vres = velodyne_params.rows/(30.0*3.14/180.0);
+  velodyne_params.max_depth = 120; //VELODYNE_64
+  velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
+  velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
 
   Cloud3D velodyne_cloud;
   velodyne_cloud.clear();
@@ -188,7 +195,6 @@ int main(int argc, char** argv) {
       break;
 
     if(load) {
-      cerr << "loading cloud: " << file_list[cloud_id] <<endl;
       readVelodyneBin(velodyne_cloud, folder_path + "/"+file_list[cloud_id]);
       cerr << "loaded cloud: " << file_list[cloud_id] <<endl;
       project = true;
@@ -196,6 +202,7 @@ int main(int argc, char** argv) {
     }
 
     if(project) {
+      velodyne_params.printParams();
       projectVelodyneCloud(depth_image, velodyne_params, velodyne_cloud);
       project = false;
     }
@@ -203,13 +210,49 @@ int main(int argc, char** argv) {
     cv::imshow("velodyne depth", depth_image);
     char key_pressed = (char)cv::waitKey(0);
     switch(key_pressed) {
-    case 'n':
+    case 'n': //next cloud
       cloud_id++;
       load = true;
       break;
-    case 'b':
+    case 'b': //previous cloud
       cloud_id--;
       load = true;
+      break;
+    case 'r': //rows increase
+      velodyne_params.rows += 5;
+      velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
+      project = true;
+      break;      
+    case 'e': //rows decrease
+      velodyne_params.rows -= 5;
+      velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
+      project = true;
+      break;      
+    case 'c': //cols increase
+      velodyne_params.cols += 5;
+      velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
+      project = true;
+      break;      
+    case 'x': //rows decrease
+      velodyne_params.cols -= 5;
+      velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
+      project = true;
+      break;      
+    case 'l': //max_depth increase
+      velodyne_params.max_depth += 0.5;
+      project = true;
+      break;
+    case 'k': //max_depth decrease
+      velodyne_params.max_depth -= 0.5;
+      project = true;
+      break;
+    case 'j': //min_depth increase
+      velodyne_params.min_depth += 0.1;
+      project = true;
+      break;
+    case 'h': //min_depth decrease
+      velodyne_params.min_depth -= 0.1;
+      project = true;
       break;
     case 27: //ESC
       go_on = false;
