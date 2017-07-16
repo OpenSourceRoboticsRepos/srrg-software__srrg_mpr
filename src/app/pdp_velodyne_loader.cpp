@@ -129,7 +129,7 @@ void projectVelodyneCloud(FloatImage& depth_image,
     image_point.y()= camera_matrix(1,1)*camera_point.y() + camera_matrix(1,2);
     
     int irow = -cvRound(image_point.y()) + rows/2;
-    int icol = cvRound(image_point.x());
+    int icol = -cvRound(image_point.x()) + cols;
     if(irow < 0 || irow > rows || icol < 0 || icol > cols) {
       continue;
     }
