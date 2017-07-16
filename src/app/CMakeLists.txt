@@ -24,6 +24,14 @@ target_link_libraries(pdp_convergence_spherical_app
   ${catkin_LIBRARIES}
  )
 
+add_executable(pdp_convergence_velodyne_app pdp_convergence_velodyne_app.cpp)
+target_link_libraries(pdp_convergence_velodyne_app
+  projective_icp
+  ${OpenCV_LIBS}
+  ${Boost_LIBRARIES}
+  ${catkin_LIBRARIES}
+ )
+
 
 add_executable(pdp_aligner_test pdp_aligner_test.cpp)
 target_link_libraries(pdp_aligner_test

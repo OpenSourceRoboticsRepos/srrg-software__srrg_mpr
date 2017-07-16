@@ -5,6 +5,8 @@
 
 #include <srrg_types/cloud_3d.h>
 #include <srrg_system_utils/system_utils.h>
+#include <srrg_messages/message_writer.h>
+#include <srrg_messages/spherical_image_message.h>
 
 #include <iostream>
 #include <vector>
@@ -14,6 +16,8 @@
 
 #include <dirent.h> //to folder navigation
 #include <math.h>
+#include <sstream>
+#include <iomanip>
 
 using namespace std;
 using namespace srrg_core;
@@ -22,6 +26,8 @@ using namespace srrg_projective_icp;
 // From VELODYNE64 specifications
 const float VELODYNE_HFOV = 360.0*M_PI/180.0;
 const float VELODYNE_VFOV = 26.9*M_PI/180.0;
+
+void keyHelp();
 
 bool sortByName(const std::string& file1, const std::string& file2) {
   return file1 < file2;
@@ -137,7 +143,7 @@ void projectVelodyneCloud(FloatImage& depth_image,
       continue;
     }
 
-    depth_image.at<float>(irow, icol) = depth/max_depth; 
+    depth_image.at<float>(irow, icol) = depth; 
   }
 
 }
@@ -146,18 +152,24 @@ const char* banner[] = {
   "\n\nUsage:   rosrun srrg_projective_icp pdp_velodyne_loader <directory-with-bin>"
   "\n",
   "Example:   ", "Options:\n", "------------------------------------------\n",
-  "-h                          this help\n", 0};
+  "-o <string>                 dataset output name, default 'out.txt'\n",
+  "-h                          this help\n",
+  0};
 
 
 int main(int argc, char** argv) {
 
   std::string folder_path = "";
-
+  std::string dataset_filename = "out.txt";
+  
   int c=1;
   while(c < argc) {
     if(!strcmp(argv[c],"-h")) {
       printBanner(banner);
       return 1;
+    } else if(!strcmp(argv[c],"-o")) {
+      c++;
+      dataset_filename = argv[c];
     }else {
       folder_path = argv[c];
     }
@@ -175,6 +187,7 @@ int main(int argc, char** argv) {
   bool go_on = true;
   bool load = true;
   bool project = true;
+  bool store = false;
   
   FloatImage depth_image;
   VelodyneParams velodyne_params;
@@ -210,9 +223,12 @@ int main(int argc, char** argv) {
       project = false;
     }
 
-    cv::imshow("velodyne depth", depth_image);
+    cv::imshow("velodyne depth", depth_image/velodyne_params.max_depth);
     char key_pressed = (char)cv::waitKey(0);
     switch(key_pressed) {
+    case 'h': //print key help
+      keyHelp();
+      break;      
     case 'n': //next cloud
       cloud_id++;
       load = true;
@@ -249,13 +265,17 @@ int main(int argc, char** argv) {
       velodyne_params.max_depth -= 0.5;
       project = true;
       break;
-    case 'j': //min_depth increase
+    case 'f': //min_depth increase
       velodyne_params.min_depth += 0.1;
       project = true;
       break;
-    case 'h': //min_depth decrease
+    case 'd': //min_depth decrease
       velodyne_params.min_depth -= 0.1;
       project = true;
+      break;
+    case 's': //store dataset as txtio
+      store = true;
+      go_on = false;
       break;
     case 27: //ESC
       go_on = false;
@@ -263,6 +283,70 @@ int main(int argc, char** argv) {
     }
     
   }while(go_on);
+
+
+  // WRITE THE DATASET IF REQUIRED BY USER
+  if(store) {
+    MessageWriter writer;
+    if(!dataset_filename.empty()){
+      writer.open(dataset_filename);
+    }
+    int seq = 0;
+    double time = 0.f;
+    Eigen::Vector4f K;
+    K << VELODYNE_HFOV , VELODYNE_VFOV, -velodyne_params.hres, -velodyne_params.vres;
+    const std::string topic = "velodyne_topic";
+    const std::string frame = "velodyne_frame_id";
+
+
+
+    for(cloud_id = 0; cloud_id < cloud_number; ++cloud_id) {
+
+      readVelodyneBin(velodyne_cloud, folder_path + "/"+file_list[cloud_id]);
+      cerr << "loaded cloud: " << file_list[cloud_id] <<endl;
+      projectVelodyneCloud(depth_image, velodyne_params, velodyne_cloud);
+    
+      SphericalImageMessage* msg = new SphericalImageMessage(topic, frame, seq, time);
+      msg->setCameraMatrix(K);
+      RawDepthImage raw_depth_image = depth_image * 1000.f; //m to mm
+      
+      msg->setImage(raw_depth_image);
+      msg->setDepthScale(0.001);
+
+      writer.writeMessage(*msg);
+
+      // THIS SUCKS, cheers Bart
+      std::stringstream ss;
+      ss << std::setw(8) << std::setfill('0') << seq;
+      std::string seq_with_zeros = ss.str();
+      std::string file_location = writer.binaryFilePrefix() + topic + "_" + seq_with_zeros + ".pgm";
+        cerr << file_location << endl;
+      
+      cv::imwrite(file_location, raw_depth_image);
+
+
+      seq++;
+      time += .1;
+    }
+
+  }
   
   return 0;
+}
+
+
+/*
+Print the Key help
+*/
+void keyHelp(){
+  cerr << "\n**************************************\n";
+  cerr << "**************KEY HELP****************\n";
+  cerr << "[N/B] - next/previous cloud\n";
+  cerr << "[R/E] - increase/decrease rows\n";
+  cerr << "[C/X] - increase/decrease cols\n";
+  cerr << "[L/K] - increase/decrease max_depth\n";
+  cerr << "[F/D] - increase/decrease min_depth\n";
+  cerr << "[S]   - store dataset as txtio with current conf\n";
+  cerr << "**************************************\n\n";
+
 }
