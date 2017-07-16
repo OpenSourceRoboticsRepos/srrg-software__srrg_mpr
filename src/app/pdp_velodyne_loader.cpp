@@ -108,7 +108,7 @@ void projectVelodyneCloud(FloatImage& depth_image,
   const float& vres = velodyne_params.vres;
   
   Eigen::Matrix3f camera_matrix;
-  convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,hres,vres),rows,cols);
+  convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-hres,-vres),0,cols);
   Eigen::Vector3f camera_point = Eigen::Vector3f::Zero();
   Eigen::Vector2f image_point = Eigen::Vector2f::Zero();
   
@@ -128,8 +128,11 @@ void projectVelodyneCloud(FloatImage& depth_image,
     image_point.x()= camera_matrix(0,0)*camera_point.x() + camera_matrix(0,2);
     image_point.y()= camera_matrix(1,1)*camera_point.y() + camera_matrix(1,2);
     
-    int irow = -cvRound(image_point.y()) + rows/2;
-    int icol = -cvRound(image_point.x()) + cols;
+    //int irow = -cvRound(image_point.y()) + rows/2;
+    //int icol = -cvRound(image_point.x()) + cols;
+    
+    int irow = cvRound(image_point.y());
+    int icol = cvRound(image_point.x());
     if(irow < 0 || irow > rows || icol < 0 || icol > cols) {
       continue;
     }
