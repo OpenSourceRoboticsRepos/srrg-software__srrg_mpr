@@ -60,6 +60,20 @@ void initConfigs() {
   c_720x120_spherical.solver.kernel_chi_threshold = .1;
   configs.insert(std::make_pair("720x120_spherical", c_720x120_spherical));
 
+  PDPTracker::Config c_velodyne64;
+  c_velodyne64.pyramid.camera_type = PDPPyramidLevel::Spherical;
+  c_velodyne64.pyramid.normals_max_endpoint_distance=10.f;
+  c_velodyne64.pyramid.normals_cross_region_range=2;
+  c_velodyne64.pyramid.normals_blur_region_size=2;
+  c_velodyne64.pyramid.min_depth = 1.5;
+  c_velodyne64.pyramid.max_depth = 120.f;
+  c_velodyne64.pyramid.scales.push_back(2);
+  c_velodyne64.levels_iterations.push_back(50);
+  c_velodyne64.solver.omega_intensity = 0.; //default no intensity
+  c_velodyne64.solver.depth_error_rejection_threshold = 3.f;
+  c_velodyne64.solver.kernel_chi_threshold = .1;
+  configs.insert(std::make_pair("velodyne64", c_velodyne64));
+  
 }
 
 void printConfigs() {
@@ -267,7 +281,7 @@ int main(int argc, char** argv) {
     rgb_image = cv::Vec3b(0,0,0);
 
     Eigen::Matrix3f K;
-    convertCameraMatrix(K, spherical_msg->cameraMatrix(), rows, cols);
+    convertCameraMatrix(K, spherical_msg->cameraMatrix(), /*rows*/0, cols);
 
     double time_frame = getTime();
     
