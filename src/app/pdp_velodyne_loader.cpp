@@ -98,10 +98,14 @@ struct VelodyneParams{
   float max_depth;
   float hres;
   float vres;
+  float normals_max_endpoint_distance;
+  int normals_cross_region_range;
+  int normals_blur_region_size;
   void printParams(){
-    printf("image_dim: [%d x %d]   depth_range: [%f - %f]   res h-v: [%f - %f]\n",rows,cols,min_depth,max_depth,hres,vres);
+    printf("IMG image_dim: [%d x %d]   depth_range: [%f - %f]   res h-v: [%f - %f]\nPYR normal_max_endpt_dist: [%f]  normal_cross_reg_range: [%d]  normal_blur_reg_size: [%d]\n",rows,cols,min_depth,max_depth,hres,vres,normals_max_endpoint_distance, normals_cross_region_range, normals_blur_region_size);
   }
 };
+
 
 void projectVelodyneCloud(FloatImage& depth_image,
 			  const VelodyneParams& velodyne_params,
@@ -188,8 +192,10 @@ int main(int argc, char** argv) {
   bool load = true;
   bool project = true;
   bool store = false;
+  bool pyramid = true;
   
   FloatImage depth_image;
+  Float3Image total_pyramid_image;
   VelodyneParams velodyne_params;
   velodyne_params.rows = 64;
   velodyne_params.cols = 870;
@@ -197,7 +203,14 @@ int main(int argc, char** argv) {
   velodyne_params.max_depth = 120; //VELODYNE_64
   velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
   velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
+  velodyne_params.normals_max_endpoint_distance = 1.f;
+  velodyne_params.normals_cross_region_range = 2;
+  velodyne_params.normals_blur_region_size = 2;
 
+  PDPPyramidGenerator pdp_pyramid_generator;
+  pdp_pyramid_generator.mutableConfig().camera_type=PDPPyramidLevel::Spherical;
+  pdp_pyramid_generator.mutableConfig().scales.push_back(2);
+  
   Cloud3D velodyne_cloud;
   velodyne_cloud.clear();
   
@@ -218,12 +231,46 @@ int main(int argc, char** argv) {
     }
 
     if(project) {
-      velodyne_params.printParams();
       projectVelodyneCloud(depth_image, velodyne_params, velodyne_cloud);
       project = false;
+      pyramid = true;
     }
 
+    if(pyramid) {
+      velodyne_params.printParams();
+      pdp_pyramid_generator.mutableConfig().min_depth=velodyne_params.min_depth;
+      pdp_pyramid_generator.mutableConfig().max_depth=velodyne_params.max_depth;
+
+      pdp_pyramid_generator.mutableConfig().normals_max_endpoint_distance=velodyne_params.normals_max_endpoint_distance;
+      pdp_pyramid_generator.mutableConfig().normals_cross_region_range=velodyne_params.normals_cross_region_range;
+      pdp_pyramid_generator.mutableConfig().normals_blur_region_size=velodyne_params.normals_blur_region_size;
+      pdp_pyramid_generator.mutableConfig().rows=velodyne_params.rows;
+      pdp_pyramid_generator.mutableConfig().cols=velodyne_params.cols;
+
+      Eigen::Matrix3f camera_matrix;
+      convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-velodyne_params.hres,-velodyne_params.vres),0,velodyne_params.cols);
+      pdp_pyramid_generator.mutableConfig().camera_matrix = camera_matrix;
+
+      RawDepthImage raw_depth_image = depth_image * 1000.f;
+      RGBImage rgb_image_pece;
+      rgb_image_pece.create(velodyne_params.rows,velodyne_params.cols);
+      rgb_image_pece = cv::Vec3b(0,0,0);
+
+      pdp_pyramid_generator.setImages(depth_image, rgb_image_pece);
+      pdp_pyramid_generator.compute();
+
+      const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
+      const PDPPyramidLevel& pyr=pyramid_levels[0];
+      total_pyramid_image = pyr.getTiledChannels();
+
+      
+      pyramid = false;
+    }
+    
     cv::imshow("velodyne depth", depth_image/velodyne_params.max_depth);
+    cv::imshow("pyramid", total_pyramid_image);
+    cv::moveWindow("pyramid", 0,300);
+
     char key_pressed = (char)cv::waitKey(0);
     switch(key_pressed) {
     case 'h': //print key help
@@ -238,22 +285,22 @@ int main(int argc, char** argv) {
       load = true;
       break;
     case 'r': //rows increase
-      velodyne_params.rows += 5;
+      velodyne_params.rows += 4;
       velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
       project = true;
       break;      
     case 'e': //rows decrease
-      velodyne_params.rows -= 5;
+      velodyne_params.rows -= 4;
       velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
       project = true;
       break;      
     case 'c': //cols increase
-      velodyne_params.cols += 5;
+      velodyne_params.cols += 4;
       velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
       project = true;
       break;      
     case 'x': //rows decrease
-      velodyne_params.cols -= 5;
+      velodyne_params.cols -= 4;
       velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
       project = true;
       break;      
@@ -273,6 +320,30 @@ int main(int argc, char** argv) {
       velodyne_params.min_depth -= 0.1;
       project = true;
       break;
+    case 'p': //normals_max_endpoint_distance increase
+      velodyne_params.normals_max_endpoint_distance += 0.1;
+      pyramid = true;
+      break;
+    case 'o': //normals_max_endpoint_distance decrease
+      velodyne_params.normals_max_endpoint_distance -= 0.1;
+      pyramid = true;
+      break;
+    case 'i': //normals_cross_region_range increase
+      velodyne_params.normals_cross_region_range += 1;
+      pyramid = true;
+      break;
+    case 'u': //normals_cross_region_range decrease
+      velodyne_params.normals_cross_region_range -= 1;
+      pyramid = true;
+      break;
+    case 'y': //normals_blur_region_size increase
+      velodyne_params.normals_blur_region_size += 1;
+      pyramid = true;
+      break;
+    case 't': //normals_blur_region_size decrease
+      velodyne_params.normals_blur_region_size -= 1;
+      pyramid = true;
+      break;      
     case 's': //store dataset as txtio
       store = true;
       go_on = false;
@@ -346,6 +417,9 @@ void keyHelp(){
   cerr << "[C/X] - increase/decrease cols\n";
   cerr << "[L/K] - increase/decrease max_depth\n";
   cerr << "[F/D] - increase/decrease min_depth\n";
+  cerr << "[P/O] - increase/decrease normals_max_endopoint_distance\n"; 
+  cerr << "[I/U] - increase/decrease normals_cross_region_range\n";
+  cerr << "[Y/T] - increase/decrease normals_blur_region_size\n";
   cerr << "[S]   - store dataset as txtio with current conf\n";
   cerr << "**************************************\n\n";
 
