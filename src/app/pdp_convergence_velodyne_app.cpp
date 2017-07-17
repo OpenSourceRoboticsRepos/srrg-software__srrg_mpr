@@ -93,8 +93,8 @@ int main(int argc, char** argv) {
   pdp_pyramid_generator.mutableConfig().min_depth=min_depth;
   pdp_pyramid_generator.mutableConfig().max_depth=max_depth;
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(1);
-  pdp_pyramid_generator.mutableConfig().normals_max_endpoint_distance=1.f;
+  pdp_pyramid_generator.mutableConfig().scales.push_back(2);
+  pdp_pyramid_generator.mutableConfig().normals_max_endpoint_distance=10.f;
   pdp_pyramid_generator.mutableConfig().normals_cross_region_range=2;
   pdp_pyramid_generator.mutableConfig().normals_blur_region_size=2;
   //  pdp_pyramid_generator.mutableConfig().depth_policy =   PDPPyramidGenerator::Config::Ignore;

@@ -256,7 +256,7 @@ int main(int argc, char** argv) {
       rgb_image_pece.create(velodyne_params.rows,velodyne_params.cols);
       rgb_image_pece = cv::Vec3b(0,0,0);
 
-      pdp_pyramid_generator.setImages(depth_image, rgb_image_pece);
+      pdp_pyramid_generator.setImages(raw_depth_image, rgb_image_pece);
       pdp_pyramid_generator.compute();
 
       const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
