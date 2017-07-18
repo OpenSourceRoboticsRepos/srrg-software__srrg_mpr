@@ -26,6 +26,7 @@ using namespace srrg_projective_icp;
 // From VELODYNE64 specifications
 const float VELODYNE_HFOV = 360.0*M_PI/180.0;
 const float VELODYNE_VFOV = 26.9*M_PI/180.0;
+const float POSITIVE_RAYS = 2.0*M_PI/180.0;
 
 void keyHelp();
 
@@ -118,7 +119,7 @@ void projectVelodyneCloud(FloatImage& depth_image,
   const float& vres = velodyne_params.vres;
   
   Eigen::Matrix3f camera_matrix;
-  convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-hres,-vres),0,cols);
+  convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-hres,-vres),POSITIVE_RAYS*vres,cols);
   Eigen::Vector3f camera_point = Eigen::Vector3f::Zero();
   Eigen::Vector2f image_point = Eigen::Vector2f::Zero();
   
@@ -248,7 +249,7 @@ int main(int argc, char** argv) {
       pdp_pyramid_generator.mutableConfig().cols=velodyne_params.cols;
 
       Eigen::Matrix3f camera_matrix;
-      convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-velodyne_params.hres,-velodyne_params.vres),0,velodyne_params.cols);
+      convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-velodyne_params.hres,-velodyne_params.vres),POSITIVE_RAYS*velodyne_params.vres,velodyne_params.cols);
       pdp_pyramid_generator.mutableConfig().camera_matrix = camera_matrix;
 
       RawDepthImage raw_depth_image = depth_image * 1000.f;

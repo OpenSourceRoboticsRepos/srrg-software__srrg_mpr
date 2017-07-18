@@ -9,6 +9,7 @@
 namespace srrg_projective_icp {
   using namespace std;
 
+ 
   void PDPPyramidGenerator::WorkspaceEntry::resize(int rows, int cols){
     this->rows=rows;
     this->cols=cols;
@@ -265,10 +266,19 @@ namespace srrg_projective_icp {
       const int scale=_config.scales[level_num];
       if (scale != 1) {
 #ifdef _USE_CV_SCALING_	
-	cv::resize(_intensity,  ws.intensity, level_size);
+	//	cv::resize(_intensity,  ws.intensity, level_size);
 	shrinkDepth(ws.depth, _depth, scale, true);
+	shrinkIntensity(ws.intensity, _intensity, _depth, scale);
 	//cv::resize(_depth, ws.depth, level_size);
+
+
+
+	/***********************IL MALE ASSOLUTO*************************************/
 	pyr.mask = (ws.depth == 0.f);
+	/***********************IL MALE ASSOLUTO*************************************/
+	
+
+	
 	// srrg_core::growMaskImage(pyr.mask,
 	// 			 pyr.mask,
 	// 			 _config.normals_blur_region_size);

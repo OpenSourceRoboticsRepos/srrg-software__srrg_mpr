@@ -11,6 +11,11 @@ namespace srrg_projective_icp {
 
   void shrinkDepth(FloatImage& dest, const FloatImage& src, int k, bool interpolate = false);
 
+  void shrinkIntensity(FloatImage& dest,
+		       const FloatImage& src,
+		       const FloatImage& src_depth,
+		       int k);
+  
   void convertCameraMatrix(Eigen::Matrix3f& dest,
                            const Eigen::Vector4f& src,
                            const int rows,

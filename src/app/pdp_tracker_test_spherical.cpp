@@ -380,7 +380,7 @@ int main(int argc, char** argv) {
            "the output of the projective_icp reconstruction typing:\n"
         << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app "
            "-config "
-           "do_nothing -bpr 10 -aligner spherical -t "
+      "do_nothing -bpr 10 -aligner spherical -max_distance 120.0 -t "
         << depth_topic << " " << output_filename
         << endl
         << endl;
