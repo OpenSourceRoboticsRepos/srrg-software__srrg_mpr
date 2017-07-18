@@ -108,10 +108,10 @@ int main(int argc, char** argv) {
   pdp_pyramid_generator.mutableConfig().min_depth=.3;
   pdp_pyramid_generator.mutableConfig().max_depth=10;
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(4);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(4,4));
   level_iterations.push_back(10);
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(8);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(8,8));
   level_iterations.push_back(50);
 
   /// Minimal Solver

@@ -3,8 +3,6 @@
 #include "pdp_utils.h"
 #include "pdp_pyramid_generator.h"
 
-// uncomment to enable the non-opencv scaling
-#define _USE_CV_SCALING_
 
 namespace srrg_projective_icp {
   using namespace std;
@@ -69,10 +67,10 @@ namespace srrg_projective_icp {
     _pyramid.resize(num_levels);
     _workspace.resize(num_levels);
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
-      int scale=_config.scales[level_num];
-      const float& camera_scaling = 1. / (float)scale;
-      const float rows = camera_scaling * (float)_config.rows;
-      const float cols = camera_scaling * (float)_config.cols;
+      int scale_row=_config.scales[level_num].first;
+      int scale_col=_config.scales[level_num].second;
+      const float rows = (float)_config.rows/scale_row;
+      const float cols = (float)_config.cols/scale_col;
 
       PDPPyramidLevel& pyr=_pyramid[level_num];
       pyr=PDPPyramidLevel(rows,cols);
@@ -80,10 +78,10 @@ namespace srrg_projective_icp {
       pyr.max_depth=_config.max_depth;
 
       Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
-      scaled_K=_config.camera_matrix; 
-      scaled_K.block<2, 3>(0, 0) *= camera_scaling;
-      scaled_K.row(2) << 0, 0, 1;
-
+      scaled_K=_config.camera_matrix;
+      scaled_K.row(0) *= (1./scale_col);
+      scaled_K.row(1) *= (1./scale_row);
+      
       pyr.sensor_offset=constConfig().sensor_offset;
       pyr.camera_type = constConfig().camera_type;
       WorkspaceEntry& ws=_workspace[level_num];
@@ -263,12 +261,19 @@ namespace srrg_projective_icp {
       WorkspaceEntry& ws=_workspace[level_num];
       cv::Size level_size(pyr.cols, pyr.rows);
       Cloud3D& current_cloud=pyr.cloud;
-      const int scale=_config.scales[level_num];
-      if (scale != 1) {
-#ifdef _USE_CV_SCALING_	
+      const int scale_row=_config.scales[level_num].first;
+      const int scale_col=_config.scales[level_num].second;
+      if (scale_row == 1 && scale_col == 1) {
+
+	ws.depth     = _depth;
+	ws.intensity = _intensity;
+	ws.normals   = _normals;
+	pyr.mask     = _mask;
+	
+      } else {
 	//	cv::resize(_intensity,  ws.intensity, level_size);
-	shrinkDepth(ws.depth, _depth, scale, true);
-	shrinkIntensity(ws.intensity, _intensity, _depth, scale);
+	shrinkDepth(ws.depth, _depth, scale_row, scale_col, true);
+	shrinkIntensity(ws.intensity, _intensity, _depth, scale_row, scale_col);
 	//cv::resize(_depth, ws.depth, level_size);
 
 
@@ -282,28 +287,18 @@ namespace srrg_projective_icp {
 	// srrg_core::growMaskImage(pyr.mask,
 	// 			 pyr.mask,
 	// 			 _config.normals_blur_region_size);
+
+        //********** male totale **********//
+	int hacckame_stocazzo_scale = .5*(scale_col+scale_row);
+	//********** male totale **********//
+	
 	
 	//	cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws.scaled_normals, level_size);
 	normalBlur(ws.normals, ws.scaled_normals,
-		   _config.normals_cross_region_range/scale+1);
-#else// _USE_CV_SCALING_
-	_top_pyramid.scale(pyr);
-#endif// _USE_CV_SCALING_
-	
-      } else {
-#ifdef _USE_CV_SCALING_	
-	ws.depth     = _depth;
-	ws.intensity = _intensity;
-	ws.normals   = _normals;
-	pyr.mask     = _mask;
-#else// _USE_CV_SCALING_
-	pyr=_top_pyramid;
-#endif// _USE_CV_SCALING_
-      }
-#ifdef _USE_CV_SCALING_	
+		   _config.normals_cross_region_range/hacckame_stocazzo_scale+1);
+      } 
       pyr.initialize(ws.intensity, ws.depth, ws.normals);
-#endif// _USE_CV_SCALING_
       computeDerivatives(pyr);
 
       makeCloud(pyr, ws.direction_vectors);

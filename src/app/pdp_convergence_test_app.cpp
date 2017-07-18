@@ -112,13 +112,13 @@ int main(int argc, char** argv) {
   pdp_pyramid_generator.mutableConfig().min_depth=min_depth;
   pdp_pyramid_generator.mutableConfig().max_depth=max_depth;
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(2);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
   level_iterations.push_back(4);
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(4);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(4,4));
   level_iterations.push_back(8);
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(8);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(8,8));
   level_iterations.push_back(20);
 
   ///
@@ -288,7 +288,8 @@ int main(int argc, char** argv) {
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
 	std::cerr << "Image_ID: " << image_id
-		  << "\tLev_scale: " << pdp_pyramid_generator.mutableConfig().scales[idx]
+		  << "\tLev_scale: " << pdp_pyramid_generator.mutableConfig().scales[idx].first
+		  << " " << pdp_pyramid_generator.mutableConfig().scales[idx].second
 		  << "\t iteration: " << computed_iteration++ << std::endl;
 	bool same_frame=true;
 	bool optimize=false;

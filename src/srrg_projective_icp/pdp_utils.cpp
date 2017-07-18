@@ -3,24 +3,27 @@
 namespace srrg_projective_icp {
   using namespace srrg_core;
 
-  void shrinkDepth(FloatImage& dest, const FloatImage& src, int k, bool interpolate){
+  void shrinkDepth(FloatImage& dest,
+		   const FloatImage& src,
+		   int kr,
+		   int kc,
+		   bool interpolate){
 
     int rows = src.rows;
     int cols = src.cols;
-    
 
-    if (rows%k) {
-      std::cerr << "shrinkRawDepth(...) : rows=" << rows << ", cols=" << cols << " k:" << k << std::endl;
+    if (rows%kr) {
+      std::cerr << "shrinkRawDepth(...) : rows=" << rows << ",  kr:" << kr << std::endl;
       throw std::runtime_error("shrinkDepth: fatal, the shrink factor should be perfect divider of the image rows");
     }
 
-    if (cols%k) {
-      std::cerr << "shrinkRawDepth(...) : rows=" << rows << ", cols=" << cols << " k:" << k << std::endl;
+    if (cols%kc) {
+      std::cerr << "shrinkRawDepth(...) : cols=" << cols << " kc:" << kc << std::endl;
       throw std::runtime_error("shrinkDepth: fatal, the shrink factor should be perfect divider of the image cols");
     }
 
-    int drows = rows/k;
-    int dcols = cols/k;
+    int drows = rows/kr;
+    int dcols = cols/kc;
 
 
     dest.create(drows, dcols);
@@ -36,16 +39,19 @@ namespace srrg_projective_icp {
     }
 
     // avoid divisions and use a lookup table
-    int lv = rows>cols?rows:cols;
-    int ttable[lv];
-    for (int i = 0; i<lv; ++ i)
-      ttable[i] = i/k;
+    int rtable[rows];
+    for (int r = 0; r<rows; ++ r)
+      rtable[r] = r/kr;
+
+    int ctable[cols];
+    for (int c = 0; c<cols; ++ c)
+      ctable[c] = c/kc;
 
     for (int r = 0; r<rows; ++r) {
       // get the row pointers of source and destination
 
       const float* src_ptr =src.ptr<const float>(r);
-      int dr = ttable[r];
+      int dr = rtable[r];
       float* dest_ptr = dest.ptr<float>(dr);
       int* counters_ptr = interpolate ? counters.ptr<int>(dr) : 0;
       
@@ -54,10 +60,10 @@ namespace srrg_projective_icp {
 	const float src_z = *src_ptr;
 	if (src_z==0)
 	  continue;
-	float& dest_z = *(dest_ptr+ttable[c]);
+	float& dest_z = *(dest_ptr+ctable[c]);
 	if (interpolate) {
 	  dest_z+=src_z;
-	  int& counter = counters_ptr[ttable[c]];
+	  int& counter = counters_ptr[ctable[c]];
 	  counter++;
 	} else {
 	  if (! dest_z || dest_z<src_z)
@@ -79,29 +85,28 @@ namespace srrg_projective_icp {
 
   }
 
-
-
   void shrinkIntensity(FloatImage& dest,
 		       const FloatImage& src,
 		       const FloatImage& src_depth,
-		       int k) {
+		       int kr,
+		       int kc) {
 
-    int rows = src.rows;
+
+        int rows = src.rows;
     int cols = src.cols;
-    
 
-    if (rows%k) {
-      std::cerr << "shrinkIntensity(...) : rows=" << rows << ", cols=" << cols << " k:" << k << std::endl;
-      throw std::runtime_error("shrinkIntensity: fatal, the shrink factor should be perfect divider of the image rows");
+    if (rows%kr) {
+      std::cerr << "shrinkRawDepth(...) : rows=" << rows << ",  kr:" << kr << std::endl;
+      throw std::runtime_error("shrinkDepth: fatal, the shrink factor should be perfect divider of the image rows");
     }
 
-    if (cols%k) {
-      std::cerr << "shrinkIntensity(...) : rows=" << rows << ", cols=" << cols << " k:" << k << std::endl;
-      throw std::runtime_error("shrinkIntensity: fatal, the shrink factor should be perfect divider of the image cols");
+    if (cols%kc) {
+      std::cerr << "shrinkRawDepth(...) : cols=" << cols << " kc:" << kc << std::endl;
+      throw std::runtime_error("shrinkDepth: fatal, the shrink factor should be perfect divider of the image cols");
     }
 
-    int drows = rows/k;
-    int dcols = cols/k;
+    int drows = rows/kr;
+    int dcols = cols/kc;
 
 
     dest.create(drows, dcols);
@@ -115,17 +120,20 @@ namespace srrg_projective_icp {
     counters=0;
 
     // avoid divisions and use a lookup table
-    int lv = rows>cols?rows:cols;
-    int ttable[lv];
-    for (int i = 0; i<lv; ++ i)
-      ttable[i] = i/k;
+    int rtable[rows];
+    for (int r = 0; r<rows; ++ r)
+      rtable[r] = r/kr;
+
+    int ctable[cols];
+    for (int c = 0; c<cols; ++ c)
+      ctable[c] = c/kc;
 
     for (int r = 0; r<rows; ++r) {
       // get the row pointers of source and destination
 
       const float* src_ptr =src.ptr<const float>(r);
       const float* src_depth_ptr =src_depth.ptr<const float>(r);
-      int dr = ttable[r];
+      int dr = rtable[r];
       float* dest_ptr = dest.ptr<float>(dr);
       int* counters_ptr = counters.ptr<int>(dr);
       
@@ -135,9 +143,9 @@ namespace srrg_projective_icp {
 	const float src_depth_z = *src_depth_ptr;
 	if (src_depth_z==0)
 	  continue;
-	float& dest_intensity = *(dest_ptr+ttable[c]);
+	float& dest_intensity = *(dest_ptr+ctable[c]);
 	dest_intensity+=src_intensity;
-	int& counter = counters_ptr[ttable[c]];
+	int& counter = counters_ptr[ctable[c]];
 	counter++;
       }
     }
@@ -150,7 +158,6 @@ namespace srrg_projective_icp {
 	  (*dest_ptr)*= 1./(*counter_ptr);
       }
     }
-
   }
 
   

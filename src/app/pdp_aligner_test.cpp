@@ -94,10 +94,10 @@ int main(int argc, char** argv) {
   aligner.mutableConfig().pyramid.min_depth=.3;
   aligner.mutableConfig().pyramid.max_depth=10;
 
-  aligner.mutableConfig().pyramid.scales.push_back(4);
+  aligner.mutableConfig().pyramid.scales.push_back(std::make_pair(4,4));
   aligner.mutableConfig().levels_iterations.push_back(10);
   
-  aligner.mutableConfig().pyramid.scales.push_back(8);
+  aligner.mutableConfig().pyramid.scales.push_back(std::make_pair(8,8));
   aligner.mutableConfig().levels_iterations.push_back(50);
 
   /// Minimal Solver

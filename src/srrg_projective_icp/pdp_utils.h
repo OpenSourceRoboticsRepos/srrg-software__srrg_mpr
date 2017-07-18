@@ -9,12 +9,17 @@ namespace srrg_projective_icp {
 
   void tileImages(cv::Mat& dest, const std::vector<cv::Mat> src_images, bool horizontal);
 
-  void shrinkDepth(FloatImage& dest, const FloatImage& src, int k, bool interpolate = false);
-
+  void shrinkDepth(FloatImage& dest,
+		   const FloatImage& src,
+		   int kr,
+		   int kc,
+		   bool interpolate=true);
+      
   void shrinkIntensity(FloatImage& dest,
 		       const FloatImage& src,
 		       const FloatImage& src_depth,
-		       int k);
+		       int kr,
+		       int kc);
   
   void convertCameraMatrix(Eigen::Matrix3f& dest,
                            const Eigen::Vector4f& src,

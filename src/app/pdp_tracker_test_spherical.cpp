@@ -32,17 +32,17 @@ void initConfigs() {
   c_base.pyramid.max_depth=10;
 
   PDPTracker::Config c_320x240=c_base;
-  c_320x240.pyramid.scales.push_back(2);
+  c_320x240.pyramid.scales.push_back(std::make_pair(2,2));
   c_320x240.levels_iterations.push_back(3);
-  c_320x240.pyramid.scales.push_back(4);
+  c_320x240.pyramid.scales.push_back(std::make_pair(4,4));
   c_320x240.levels_iterations.push_back(30);
 
   configs.insert(std::make_pair("320x240", c_320x240));
 
   PDPTracker::Config c_640x480=c_base;
-  c_640x480.pyramid.scales.push_back(4);
+  c_640x480.pyramid.scales.push_back(std::make_pair(4,4));
   c_640x480.levels_iterations.push_back(3);
-  c_640x480.pyramid.scales.push_back(8);
+  c_640x480.pyramid.scales.push_back(std::make_pair(8,8));
   c_640x480.levels_iterations.push_back(30);
   configs.insert(std::make_pair("640x480", c_640x480));
 
@@ -53,7 +53,7 @@ void initConfigs() {
   c_720x120_spherical.pyramid.normals_blur_region_size=2;
   c_720x120_spherical.pyramid.min_depth = 1.5;
   c_720x120_spherical.pyramid.max_depth = 20;
-  c_720x120_spherical.pyramid.scales.push_back(2);
+  c_720x120_spherical.pyramid.scales.push_back(std::make_pair(2,2));
   c_720x120_spherical.levels_iterations.push_back(100);
   c_720x120_spherical.solver.omega_intensity = 0.; //default no intensity
   c_720x120_spherical.solver.depth_error_rejection_threshold = 3.f;
@@ -67,10 +67,10 @@ void initConfigs() {
   c_velodyne64.pyramid.normals_blur_region_size=2;
   c_velodyne64.pyramid.min_depth = 1.5;
   c_velodyne64.pyramid.max_depth = 120.f;
-  c_velodyne64.pyramid.scales.push_back(2);
+  c_velodyne64.pyramid.scales.push_back(std::make_pair(2,10));
   c_velodyne64.levels_iterations.push_back(50);
   c_velodyne64.solver.omega_intensity = 0.; //default no intensity
-  c_velodyne64.solver.depth_error_rejection_threshold = 3.f;
+  c_velodyne64.solver.depth_error_rejection_threshold = 10.f;
   c_velodyne64.solver.kernel_chi_threshold = .1;
   configs.insert(std::make_pair("velodyne64", c_velodyne64));
   

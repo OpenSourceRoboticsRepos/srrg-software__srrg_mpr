@@ -210,7 +210,7 @@ int main(int argc, char** argv) {
 
   PDPPyramidGenerator pdp_pyramid_generator;
   pdp_pyramid_generator.mutableConfig().camera_type=PDPPyramidLevel::Spherical;
-  pdp_pyramid_generator.mutableConfig().scales.push_back(2);
+  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
   
   Cloud3D velodyne_cloud;
   velodyne_cloud.clear();

@@ -31,25 +31,25 @@ void initConfigs() {
   c_base.pyramid.max_depth=10;
 
   PDPTracker::Config c_320x240=c_base;
-  c_320x240.pyramid.scales.push_back(2);
+  c_320x240.pyramid.scales.push_back(std::make_pair(2,2));
   c_320x240.levels_iterations.push_back(3);
-  c_320x240.pyramid.scales.push_back(4);
+  c_320x240.pyramid.scales.push_back(std::make_pair(4,4));
   c_320x240.levels_iterations.push_back(30);
 
   configs.insert(std::make_pair("320x240", c_320x240));
   
   PDPTracker::Config c_640x480=c_base;
-  c_640x480.pyramid.scales.push_back(4);
+  c_640x480.pyramid.scales.push_back(std::make_pair(4,4));
   c_640x480.levels_iterations.push_back(3);
-  c_640x480.pyramid.scales.push_back(8);
+  c_640x480.pyramid.scales.push_back(std::make_pair(8,8));
   c_640x480.levels_iterations.push_back(30);
   configs.insert(std::make_pair("640x480", c_640x480));
 
 
   PDPTracker::Config c_kinectv2=c_base;
-  c_kinectv2.pyramid.scales.push_back(4);
+  c_kinectv2.pyramid.scales.push_back(std::make_pair(4,4));
   c_kinectv2.levels_iterations.push_back(30);
-  c_kinectv2.pyramid.scales.push_back(8);
+  c_kinectv2.pyramid.scales.push_back(std::make_pair(8,8));
   c_kinectv2.levels_iterations.push_back(30);
   c_kinectv2.solver.omega_intensity = 0.f;;
   configs.insert(std::make_pair("kinectv2", c_kinectv2));

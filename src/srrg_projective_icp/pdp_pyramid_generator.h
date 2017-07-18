@@ -51,7 +51,7 @@ namespace srrg_projective_icp {
       FilterPolicy depth_policy             = Suppress;
       FilterPolicy normals_policy           = Clamp;
       PDPPyramidLevel::CameraType camera_type = PDPPyramidLevel::Pinhole;
-      std::vector<int> scales;
+      std::vector<std::pair<int, int> > scales; // scaling for rows and cols
     };  
 
     //! policy to filter the derivatives
