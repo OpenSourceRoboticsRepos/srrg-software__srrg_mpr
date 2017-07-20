@@ -23,6 +23,11 @@ using namespace srrg_core;
 using namespace srrg_projective_icp;
 typedef std::map<std::string, PDPTracker::Config> StringPDPTrackerConfigMap;
 
+#include <math.h>
+// VELODYNE64 has 2deg of positive rays and and 24.9deg of negative.
+// this var serves as a row shifting
+const float VELODYNE_POSITIVE_RAYS = 2.0*M_PI/180.0;
+
 StringPDPTrackerConfigMap configs;
 
 void initConfigs() {
@@ -38,13 +43,22 @@ void initConfigs() {
   c_320x240.levels_iterations.push_back(30);
 
   configs.insert(std::make_pair("320x240", c_320x240));
-
+  
   PDPTracker::Config c_640x480=c_base;
   c_640x480.pyramid.scales.push_back(std::make_pair(4,4));
   c_640x480.levels_iterations.push_back(3);
   c_640x480.pyramid.scales.push_back(std::make_pair(8,8));
   c_640x480.levels_iterations.push_back(30);
   configs.insert(std::make_pair("640x480", c_640x480));
+
+
+  PDPTracker::Config c_kinectv2=c_base;
+  c_kinectv2.pyramid.scales.push_back(std::make_pair(4,4));
+  c_kinectv2.levels_iterations.push_back(30);
+  c_kinectv2.pyramid.scales.push_back(std::make_pair(8,8));
+  c_kinectv2.levels_iterations.push_back(30);
+  c_kinectv2.solver.omega_intensity = 0.f;;
+  configs.insert(std::make_pair("kinectv2", c_kinectv2));
 
   PDPTracker::Config c_720x120_spherical;
   c_720x120_spherical.pyramid.camera_type = PDPPyramidLevel::Spherical;
@@ -89,24 +103,21 @@ const char* banner[] = {
     "Example:   ", "Options:\n", "------------------------------------------\n",
     "-t <string>                 depth image topic name, as in the txtio file",
     "-rgbt <string>              rgb image topic name, as in the txtio file",
-    "-camera-type <string>       camera type [pinhole, spherical] (default "
-    "pinhole)",
     "-o <string>                 output dump file with odometry computed by "
     "projective_icp",
     "-eval<string>               output dump file with odometry in evaluation ",
     "format",
     "-stream-check    <flag>     enable stream checking on seq numbers",
     "-verbose         <flag>     if set it talks",
+    "-use-odom        <flag>     use odometry if available",
     "-nkf             <flag>     suppress writing non keyframes",
     "-list-configs               displays the configs and terminates",
     "-config          <string>   selects a config from the list",
     "-omega-intensity <float>    set omega for intensity channel (default 1.f)",
     "-omega-depth     <float>    set omega for intensity channel (default 1.f)",
     "-omega-normals   <float>    set omega for normals channel (default 1.f)",
-    "-keyframe-trans  <float>    set the trans between keyframes (default "
-    "0.1f)",
-    "-keyframe-rot    <float>    set the rota between keyframes  (default "
-    "0.1f)",
+    "-keyframe-trans  <float>    set the trans between keyframes (default 0.1f)",
+    "-keyframe-rot    <float>    set the rota between keyframes  (default 0.1f)",
     "-omega-normals   <float>    set omega for normals channel (default 1.f)",
     "-h                          this help\n", 0};
 
@@ -120,6 +131,7 @@ int main(int argc, char** argv) {
   bool evaluate = false;
   bool verbose = false;
   bool stream_check = false;
+  bool use_odometry = false;
 
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
@@ -130,7 +142,7 @@ int main(int argc, char** argv) {
   float keyframe_rot = 0.1f;
   bool suppress_non_keyframes = false;
     
-  std::string config_name="720x120_spherical";
+  std::string config_name="640x480";
 
   initConfigs();
 
@@ -157,6 +169,8 @@ int main(int argc, char** argv) {
       c++;
       evaluation_filename = argv[c];
       evaluate = true;
+    } else if (!strcmp(argv[c], "-use-odom")) {
+      use_odometry = true;
     } else if (!strcmp(argv[c], "-config")) {
       c++;
       config_name = argv[c];
@@ -187,10 +201,51 @@ int main(int argc, char** argv) {
     c++;
   }
 
+  // Print Params
+  cerr << "**** PARAMETERS ****\n";
+  cerr << "depth-topics(-t)\t";
+  for(int i=0; i < depth_topics.size(); ++i)
+    cerr << depth_topics[i] << " ";
+  cerr << "\nrgb-topics(-rgbt)\t";
+  for(int i=0; i < rgb_topics.size(); ++i)
+    cerr << rgb_topics[i] << " ";
+  cerr << "\nconfig(-config)\t\t" << config_name;
+  cerr << "\noutput file(-o)\t\t" << output_filename;
+  if(evaluate)
+    cerr << "\nevaluation file(-eval)\t" << evaluation_filename;
+  if(use_odometry)
+    cerr << "\nusing odometry on(-use-odom)";
+  if(verbose)
+    cerr << "\nverbose mode on(-verbose)";
+  if(suppress_non_keyframes)
+    cerr << "\nsuppress non keyframes on(-nkf)";
+  if(stream_check)
+    cerr << "\nstream check on(-stream-check)";
+  cerr << "\nomega i(-omega-intensity)\t" << omega_intensity;
+  cerr << "\nomega depth(-omega-depth)\t" << omega_depth;
+  cerr << "\nomega normals(-omega-normals)\t" << omega_normals;
+  cerr << "\nkeyframe translational threshold(-keyframe-trans)\t" << keyframe_trans;
+  cerr << "\nkeyframe rotational threshold(-keyframe-rot)\t" << keyframe_rot;
+  cerr << endl;
+  
+  
   // store evaluation in TUM format
   if(evaluate)
     evaluation_file.open(evaluation_filename);
 
+  bool has_rgb = (depth_topics.size() == rgb_topics.size());
+  enum ImageType{Pinhole, Spherical};
+  ImageType image_type = Pinhole; //default
+  
+  std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
+  for (size_t i = 0; i < depth_topics.size(); i++) {
+    std::vector<string> depth_plus_rgb_topic;
+    depth_plus_rgb_topic.push_back(depth_topics[i]);
+    if(has_rgb)
+      depth_plus_rgb_topic.push_back(rgb_topics[i]);
+    synchronizers[i].setTopics(depth_plus_rgb_topic);
+    synchronizers[i].setTimeInterval(0.03);
+  }
 
   PDPTracker tracker;
   tracker.setup();
@@ -211,6 +266,9 @@ int main(int argc, char** argv) {
   tracker.mutableConfig().keyframe_max_translation = keyframe_trans;
   tracker.mutableConfig().keyframe_max_rotation = keyframe_rot;
   tracker.mutableConfig().verbose = verbose;
+
+  if(tracker.mutableConfig().pyramid.camera_type ==  PDPPyramidLevel::Spherical)
+    image_type = Spherical;
   
   /// Stats
   int number_of_frames_current_window = 0;
@@ -243,45 +301,100 @@ int main(int argc, char** argv) {
   int max_dropped_frames=3;
 
   int num_keyframes = 0;
-  
+
   Eigen::Isometry3f previous_odom;
   previous_odom.setIdentity();
-
+  
   std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
   int seq = -1;
   while (reader.good()) {
-
+    
     BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
-    SphericalImageMessage* spherical_msg = dynamic_cast<SphericalImageMessage*>(msg);
-    if (!spherical_msg) {
+    BaseImageMessage* base_img = dynamic_cast<BaseImageMessage*>(msg);
+    if (!base_img) {
       delete msg;
       continue;
     }
-
+    synchronizers[0].putMessage(base_img);
+    if (! synchronizers[0].messagesReady()) {
+      continue;
+    }
     count++;
     if (count<skip){
+      synchronizers[0].reset();
       continue;
     }
     
-    
-    if (stream_check && seq > -1 && ( spherical_msg->seq()<seq+skip || spherical_msg->seq()>seq+max_dropped_frames )) {
-      cerr << "frame error detected" << endl;
-      cerr << "expected seq: "<< seq+1 << " received seq: " << spherical_msg->seq();
-      continue;
-    }
-    seq = spherical_msg->seq();
-    
-    Eigen::Isometry3f odom = spherical_msg->odometry();
-    
-    spherical_msg->image().copyTo(depth_image);
-    int rows = depth_image.rows;
-    int cols = depth_image.cols;
-    rgb_image.create(rows, cols); //black image
-    rgb_image = cv::Vec3b(0,0,0);
+    count =0;
+    PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
+    SphericalImageMessage *spherical_msg = 0;
 
+    int msg_seq;
+    
+    if(image_type == Spherical) {
+      spherical_msg =
+	dynamic_cast<SphericalImageMessage*>(synchronizers[0].messages()[0].get());
+      msg_seq = spherical_msg->seq();
+    } else {
+      depth_msg =
+	dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
+      msg_seq = depth_msg->seq();
+      if(has_rgb)
+	rgb_msg =
+	  dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
+    }
+    
+    if (image_type == Pinhole){
+      //      if(!depth_msg || (has_rgb &&  !rgb_msg))) {
+      if(!depth_msg)
+	continue;
+      if(has_rgb && !rgb_msg)
+	continue;
+    } else if(!spherical_msg) {
+      continue;
+    }
+
+
+    
+    if (stream_check && seq > -1 && ( msg_seq<seq+skip || msg_seq>seq+max_dropped_frames )) {
+      cerr << "frame error detected" << endl;
+      cerr << "expected seq: "<< seq+1 << " received seq: " << msg_seq;
+      synchronizers[0].reset();
+      continue;
+    }
+    seq = msg_seq;
+    
+    //camera matrix
     Eigen::Matrix3f K;
-    convertCameraMatrix(K, spherical_msg->cameraMatrix(), /*rows*/0, cols);
+    //odometry, if any
+    Eigen::Isometry3f odom;
+    
+    if(image_type == Pinhole) {
+      //get camera matrix
+      K = depth_msg->cameraMatrix();
+      //get odometry
+      odom = depth_msg->odometry();
+      //get images
+      depth_msg->image().copyTo(depth_image);
+      if(has_rgb)
+	rgb_msg->image().copyTo(rgb_image);
+      else{
+	rgb_image.create(depth_image.rows, depth_image.cols);
+	rgb_image = cv::Vec3b(0,0,0);
+      }
+    }else { //Spherical
+      //get images
+      spherical_msg->image().copyTo(depth_image);
+      rgb_image.create(depth_image.rows,depth_image.cols);
+      rgb_image = cv::Vec3b(0,0,0);
+      //get camera matrix
+      const Eigen::Vector4f spherical_K = spherical_msg->cameraMatrix();
+      const float& vres = spherical_K(3);
+      convertCameraMatrix(K, spherical_K, -VELODYNE_POSITIVE_RAYS*vres,rgb_image.cols); //small hack
+      //get odometry
+      odom = spherical_msg->odometry();
+    }
 
     double time_frame = getTime();
     
@@ -308,10 +421,13 @@ int main(int argc, char** argv) {
     line_stream << "**********************************************************\n";
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
 
-    tracker.setRelativeMotionGuess(previous_odom.inverse() * odom);
-    tracker.compute();
-    previous_odom = odom;
+    if(use_odometry) {
+      tracker.setRelativeMotionGuess(previous_odom.inverse() * odom);
+      previous_odom = odom;
+    }
 
+    tracker.compute();
+    
     const PDPStats& stats = tracker.stats();
     if (stats.is_keyframe){
       num_keyframes++;
@@ -349,17 +465,26 @@ int main(int argc, char** argv) {
     ++number_of_frames_current_window;
 
     if (writing && (stats.is_keyframe || ! suppress_non_keyframes)) {
+
+      if(image_type == Pinhole) {
+	rgb_msg->setOdometry(odom);
+	depth_msg->setOdometry(odom);
+	writer.writeMessage(*rgb_msg);
+	writer.writeMessage(*depth_msg);
+      } else { //Spherical
+	spherical_msg->setOdometry(odom);
+	writer.writeMessage(*spherical_msg);
+      }
       
-      spherical_msg->setOdometry(odom);
-      writer.writeMessage(*spherical_msg);
     }
     if(evaluate) {
       evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
-		      << spherical_msg->timestamp() << " ";
+		      << rgb_msg->timestamp() << " ";
       evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
 		      << t2vFull(odom).transpose() << endl;
     }
 
+    synchronizers[0].reset();
     
   }
 
@@ -375,16 +500,17 @@ int main(int argc, char** argv) {
 
 
   if (writing) {
-    cerr
-        << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
-           "the output of the projective_icp reconstruction typing:\n"
-        << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app "
-           "-config "
-      "do_nothing -bpr 10 -aligner spherical -max_distance 120.0 -t "
-        << depth_topic << " " << output_filename
-        << endl
-        << endl;
 
+    cerr << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
+      "the output of the projective_icp reconstruction typing:\n\n\t";
+    cerr << "rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app -config do_nothing -bpr 10 ";
+    if(image_type == Spherical)
+      cerr << "-aligner spherical -max_distance 120.0 ";
+    cerr << "-t " << depth_topic << " ";
+    if(image_type == Pinhole && has_rgb)
+      cerr << "-rgbt " << rgb_topic << " ";
+    cerr << output_filename << endl << endl;
+    
     std::string stats_filename = output_filename+"_stats.boss";
     cerr <<  "Writing the stats on file [" << stats_filename << "]" << endl;
     srrg_boss::Serializer ser;
