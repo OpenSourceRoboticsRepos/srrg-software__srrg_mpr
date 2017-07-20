@@ -29,21 +29,8 @@ endif ()
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS
   srrg_core
-  srrg_core_viewers
-  srrg_core_map_gui
-  srrg_gl_helpers
-  srrg_nicp
-  srrg_nicp_tracker
-  srrg_nicp_tracker_gui
-#  dvo_core
   )
 
- # find_package(dvo_core QUIET)
- # if(dvo_core_FOUND)
- #   message(STATUS "dvo_core FOUND ${dvo_core_DIR}")
- #   add_definitions(-DSRRG_DVO_COMPARISON=1)
- #   set(SRRG_PROJECTIVE_ICP_USE_DVO true)
- # endif()
 
 ## System dependencies are found with CMake's conventions
 find_package(Boost REQUIRED COMPONENTS system)
@@ -56,48 +43,6 @@ message(STATUS "using OpenCV version ${OpenCV_VERSION} (${OpenCV_DIR})")
 include_directories(${OpenCV_INCLUDE_DIRS})
 message(STATUS "OpenCV_INCLUDE_DIRS: ${OpenCV_INCLUDE_DIRS}")
 
-# Find OpenGL
-find_package(OpenGL REQUIRED)
-include_directories(${OPENGL_INCLUDE})
-
-# Find QGLViewer
-find_package(QGLViewer REQUIRED)
-include_directories(${QGLVIEWER_INCLUDE_DIR})
-
-find_package(YamlCpp REQUIRED)
-message(STATUS YAMLCPP_INCLUDE_DIR = ${YAMLCPP_INCLUDE_DIR})
-message(STATUS YAMLCPP_LIBRARY = ${YAMLCPP_LIBRARY})
-include_directories(${YAMLCPP_INCLUDE_DIR})
-
-#bdc from ds: check if qt5 is available - lock variable to false if qt4 should be used
-set(SRRG_PROJECTIVE_ICP_USE_QT_5 false)
-find_package(Qt5Widgets)
-if(${Qt5Widgets_FOUND})
-
-  #ds only enable qt5 if ros kinetic is present
-  if("$ENV{ROS_DISTRO}" STREQUAL "kinetic")
-    set(SRRG_PROJECTIVE_ICP_USE_QT_5 true)
-  endif()
-endif()
-
-#ds depending on found qt installation
-if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
-  message("using Qt 5")
-  find_package(Qt5 COMPONENTS Xml OpenGL Widgets REQUIRED)
-else()
-  message("using Qt 4")
-  find_package(Qt4 REQUIRED)
-endif()
-
-#bdc from ds: specific includes: qt, switch to modern era
-if(${SRRG_PROJECTIVE_ICP_USE_QT_5})
-  include_directories(${Qt5Xml_INCLUDE_DIRS} ${Qt5OpenGL_INCLUDE_DIRS} ${Qt5Widgets_INCLUDE_DIRS})
-else()
-  include_directories(${QT_INCLUDES})
-endif()
-
-# add some useful constants to configuration
-configure_file(config/config.h.in ${PROJECT_SOURCE_DIR}/config/config.h)
 
 
 find_package(PythonLibs 2.7)
@@ -112,23 +57,12 @@ find_package(PythonLibs 2.7)
 ## LIBRARIES: libraries you create in this project that dependent projects also need
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
-#if(${SRRG_PROJECTIVE_ICP_USE_DVO})
-#  message("setting catkin_depends with DVO")
   catkin_package(
     INCLUDE_DIRS src
     LIBRARIES projective_icp
-    CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_core_map_gui srrg_gl_helpers srrg_nicp srrg_nicp_tracker srrg_nicp_tracker_gui #dvo_core
+    CATKIN_DEPENDS srrg_core
     #  DEPENDS system_lib
     )
-# else()
-#   message("setting catkin_depends without DVO")
-#   catkin_package(
-#     INCLUDE_DIRS src
-#     LIBRARIES projective_icp
-#     CATKIN_DEPENDS srrg_core srrg_core_viewers srrg_core_map_gui srrg_gl_helpers srrg_nicp srrg_nicp_tracker srrg_nicp_tracker_gui
-#     #  DEPENDS system_lib
-#     )
-# endif()
 
 ###########
 ## Build ##

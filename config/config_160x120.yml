@@ -1,9 +1,0 @@
-camera: "Kinect160x120"
-
-threshold: 1.0
-
-levels:
-  - { scale: 8, iterations: 10 }
-  - { scale: 4, iterations: 20 }
-  - { scale: 2, iterations: 20 }
-  - { scale: 1, iterations: 20 }
