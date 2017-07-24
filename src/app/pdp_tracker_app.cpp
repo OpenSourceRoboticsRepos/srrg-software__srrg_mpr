@@ -478,10 +478,17 @@ int main(int argc, char** argv) {
       
     }
     if(evaluate) {
-      evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
-		      << rgb_msg->timestamp() << " ";
-      evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
-		      << t2vFull(odom).transpose() << endl;
+      if(image_type == Pinhole) {//TUM style
+	evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
+			<< rgb_msg->timestamp() << " ";
+	evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
+			<< t2vFull(odom).transpose() << endl;
+      }else{ //kitti style
+	for(uint8_t r = 0; r < 3; ++r)
+	  for(uint8_t c = 0; c < 4; ++c)
+	    evaluation_file << odom(r,c) << " ";
+	evaluation_file << endl;	
+      }
     }
 
     synchronizers[0].reset();
