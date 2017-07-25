@@ -81,7 +81,7 @@ void initConfigs() {
   c_velodyne64.pyramid.normals_blur_region_size=2;
   c_velodyne64.pyramid.min_depth = 1.5;
   c_velodyne64.pyramid.max_depth = 120.f;
-  c_velodyne64.pyramid.scales.push_back(std::make_pair(2,10));
+  c_velodyne64.pyramid.scales.push_back(std::make_pair(1,5));
   c_velodyne64.levels_iterations.push_back(50);
   c_velodyne64.solver.omega_intensity = 0.; //default no intensity
   c_velodyne64.solver.depth_error_rejection_threshold = 10.f;
