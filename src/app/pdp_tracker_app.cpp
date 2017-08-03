@@ -65,8 +65,8 @@ void initConfigs() {
   c_720x120_spherical.pyramid.normals_max_endpoint_distance=1.f;
   c_720x120_spherical.pyramid.normals_cross_region_range=2;
   c_720x120_spherical.pyramid.normals_blur_region_size=2;
-  c_720x120_spherical.pyramid.min_depth = 1.5;
-  c_720x120_spherical.pyramid.max_depth = 20;
+  c_720x120_spherical.pyramid.min_depth = 1.5f;
+  c_720x120_spherical.pyramid.max_depth = 30.f;
   c_720x120_spherical.pyramid.scales.push_back(std::make_pair(2,2));
   c_720x120_spherical.levels_iterations.push_back(100);
   c_720x120_spherical.solver.omega_intensity = 0.; //default no intensity
@@ -79,7 +79,7 @@ void initConfigs() {
   c_velodyne64.pyramid.normals_max_endpoint_distance=10.f;
   c_velodyne64.pyramid.normals_cross_region_range=2;
   c_velodyne64.pyramid.normals_blur_region_size=2;
-  c_velodyne64.pyramid.min_depth = 1.5;
+  c_velodyne64.pyramid.min_depth = 1.5f;
   c_velodyne64.pyramid.max_depth = 120.f;
   c_velodyne64.pyramid.scales.push_back(std::make_pair(2,2));
   c_velodyne64.levels_iterations.push_back(100);
@@ -107,18 +107,19 @@ const char* banner[] = {
     "projective_icp",
     "-eval<string>               output dump file with odometry in evaluation ",
     "format",
-    "-stream-check    <flag>     enable stream checking on seq numbers",
-    "-verbose         <flag>     if set it talks",
-    "-use-odom        <flag>     use odometry if available",
-    "-nkf             <flag>     suppress writing non keyframes",
+    "-stream-check     <flag>     enable stream checking on seq numbers",
+    "-verbose          <flag>     if set it talks",
+    "-use-odom         <flag>     use odometry if available",
+    "-use-motion-model <flag>     use motion model",
+    "-nkf              <flag>     suppress writing non keyframes",
     "-list-configs               displays the configs and terminates",
-    "-config          <string>   selects a config from the list",
-    "-omega-intensity <float>    set omega for intensity channel (default 1.f)",
-    "-omega-depth     <float>    set omega for intensity channel (default 1.f)",
-    "-omega-normals   <float>    set omega for normals channel (default 1.f)",
-    "-keyframe-trans  <float>    set the trans between keyframes (default 0.1f)",
-    "-keyframe-rot    <float>    set the rota between keyframes  (default 0.1f)",
-    "-omega-normals   <float>    set omega for normals channel (default 1.f)",
+    "-config           <string>   selects a config from the list",
+    "-omega-intensity  <float>    set omega for intensity channel (default 1.f)",
+    "-omega-depth      <float>    set omega for intensity channel (default 1.f)",
+    "-omega-normals    <float>    set omega for normals channel (default 1.f)",
+    "-keyframe-trans   <float>    set the trans between keyframes (default 0.1f)",
+    "-keyframe-rot     <float>    set the rota between keyframes  (default 0.1f)",
+    "-omega-normals    <float>    set omega for normals channel (default 1.f)",
     "-h                          this help\n", 0};
 
 int main(int argc, char** argv) {
@@ -132,7 +133,8 @@ int main(int argc, char** argv) {
   bool verbose = false;
   bool stream_check = false;
   bool use_odometry = false;
-
+  bool use_motion_model = false;
+  
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
   float omega_intensity=1.f;
@@ -171,6 +173,8 @@ int main(int argc, char** argv) {
       evaluate = true;
     } else if (!strcmp(argv[c], "-use-odom")) {
       use_odometry = true;
+    } else if (!strcmp(argv[c], "-use-motion-model")) {
+      use_motion_model = true;
     } else if (!strcmp(argv[c], "-config")) {
       c++;
       config_name = argv[c];
@@ -302,8 +306,9 @@ int main(int argc, char** argv) {
 
   int num_keyframes = 0;
 
-  Eigen::Isometry3f previous_odom;
+  Eigen::Isometry3f previous_odom, motion_model_odom;
   previous_odom.setIdentity();
+  motion_model_odom.setIdentity();
   
   std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
   int seq = -1;
@@ -390,8 +395,12 @@ int main(int argc, char** argv) {
       rgb_image = cv::Vec3b(0,0,0);
       //get camera matrix
       const Eigen::Vector4f spherical_K = spherical_msg->cameraMatrix();
-      const float& vres = spherical_K(3);
-      convertCameraMatrix(K, spherical_K, -VELODYNE_POSITIVE_RAYS*vres,rgb_image.cols); //small hack
+      if(!strcmp(config_name.c_str(),"velodyne64")) {
+	const float& vres = spherical_K(3);
+	convertCameraMatrix(K, spherical_K, -VELODYNE_POSITIVE_RAYS*vres, rgb_image.cols); //velodyne
+      } else {
+	convertCameraMatrix(K, spherical_K, rgb_image.rows, rgb_image.cols);
+      }
       //get odometry
       odom = spherical_msg->odometry();
     }
@@ -423,8 +432,10 @@ int main(int argc, char** argv) {
 
     if(use_odometry) {
       tracker.setRelativeMotionGuess(previous_odom.inverse() * odom);
-      previous_odom = odom;
+    } else if(use_motion_model) {
+      tracker.setRelativeMotionGuess(motion_model_odom);
     }
+    
 
     tracker.compute();
     
@@ -459,9 +470,11 @@ int main(int argc, char** argv) {
     line_stream << "**********************************************************" << endl;
     cerr << line_stream.str() << endl;
     stats_history.push_back(stats);
- 
-    odom = tracker.globalT();
 
+    previous_odom = odom;
+    odom = tracker.globalT();
+    motion_model_odom = previous_odom.inverse() * odom;
+    
     ++number_of_frames_current_window;
 
     if (writing && (stats.is_keyframe || ! suppress_non_keyframes)) {

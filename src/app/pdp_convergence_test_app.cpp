@@ -45,6 +45,7 @@ const char* banner[] = {
   "Example:   ", "Options:\n", "------------------------------------------\n",
   "-t <string>                 depth image topic name, as in the txtio file",
   "-rgbt <string>              rgb image topic name, as in the txtio file",
+  "-skip <int>                 number of frame to skip between two compared frames",
   "-o <string>                 output dump file with odometry computed by "
   "projective_icp",
   "-h                          this help\n", 0};
@@ -59,7 +60,8 @@ int main(int argc, char** argv) {
   cv::namedWindow(result_window_name, CV_WINDOW_NORMAL);
   cv::namedWindow(pyramid_window_name, CV_WINDOW_NORMAL);
   bool solver_verbosity = false;
-
+  int skip = 1;
+  
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
 
@@ -76,6 +78,9 @@ int main(int argc, char** argv) {
       c++;
       rgb_topic = argv[c];
       rgb_topics.push_back(rgb_topic);
+    } else if (!strcmp(argv[c], "-skip")) {
+      c++;
+      skip = std::atoi(argv[c]);
     } else if (!strcmp(argv[c], "-o")) {
       c++;
       output_filename = argv[c];
@@ -168,7 +173,6 @@ int main(int argc, char** argv) {
 
   int image_id = 0;
 
-  int skip=1;
   int count=0;
   cerr << "init complete" << endl;
   Float3Image  total_error_image;
