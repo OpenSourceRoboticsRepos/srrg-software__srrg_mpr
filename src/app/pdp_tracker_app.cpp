@@ -134,6 +134,9 @@ int main(int argc, char** argv) {
   bool stream_check = false;
   bool use_odometry = false;
   bool use_motion_model = false;
+
+  bool time_stats = false;
+  std::string time_stats_filename;
   
   std::vector<std::string> depth_topics;
   std::vector<std::string> rgb_topics;
@@ -199,6 +202,10 @@ int main(int argc, char** argv) {
       suppress_non_keyframes = true;
     } else if (!strcmp(argv[c], "-stream-check")) {
       stream_check = true;
+    } else if (!strcmp(argv[c], "-time-stats")) {
+      time_stats = true;
+      c++;
+      time_stats_filename = argv[c];
     } else {
       filename = argv[c];
     }
@@ -509,6 +516,8 @@ int main(int argc, char** argv) {
   }
 
 #ifdef  __PROFILE__
+  float cumulative_time = time_linearize_cumulative + time_projections_cumulative + time_pyramid_cumulative;
+  float period = cumulative_time / (float)number_of_frames_current_window;
   std::cerr <<  "number of frames: " << number_of_frames_current_window << endl << endl;
   std::cerr << "cumulative pyramid time: " <<
     time_pyramid_cumulative << endl;
@@ -516,6 +525,19 @@ int main(int argc, char** argv) {
     time_projections_cumulative << endl;
   std::cerr << "cumulative linearize time: " <<
     time_linearize_cumulative << endl;
+  std::cerr << "cumulative time: " <<
+    cumulative_time << endl;
+  std::cerr << "avg time per frame: " <<
+    period << " s" << endl;
+  std::cerr << "frequency: " << 1. /period << " Hz" << endl;
+
+  if(time_stats){
+    std::fstream fs;
+    fs.open(time_stats_filename, std::fstream::app);
+    fs << std::to_string(period) << endl;
+    fs.close();
+  }
+  
 #endif // __PROFILE__
 
 
