@@ -11,8 +11,9 @@ namespace srrg_projective_icp {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     
-    struct Config {
+      struct Config {
       std::vector<int> levels_iterations;
+      int hysteresis_size = 3;
       PDPPyramidGenerator::Config pyramid;
       PDPSolver::Config solver;
     };
@@ -55,7 +56,7 @@ namespace srrg_projective_icp {
 
     // performs the alignment, of moving vs fixed using _T as initial guess
     // result in _T
-    void align(const PDPPyramid& fixed_pyramid,   const PDPPyramid& moving_pyramid);
+    void align(const PDPPyramid& fixed_pyramid, const PDPPyramid& moving_pyramid);
 
     Config* _config_ptr = nullptr; // instantiated with the setup()
     PDPStats _stats;
@@ -73,6 +74,11 @@ namespace srrg_projective_icp {
     double _time_pyramid;
     double _time_projections;
     double _time_linearize;
+
+    float _best_chi;
+    Eigen::Isometry3f _best_T;
+    std::vector<bool> _higher_chi;
+
   };
   
 }

@@ -57,7 +57,7 @@ void initConfigs() {
   c_kinectv2.levels_iterations.push_back(30);
   c_kinectv2.pyramid.scales.push_back(std::make_pair(8,8));
   c_kinectv2.levels_iterations.push_back(30);
-  c_kinectv2.solver.omega_intensity = 0.f;;
+  c_kinectv2.solver.omega_intensity = 0.f;
   configs.insert(std::make_pair("kinectv2", c_kinectv2));
 
   PDPTracker::Config c_720x120_spherical;

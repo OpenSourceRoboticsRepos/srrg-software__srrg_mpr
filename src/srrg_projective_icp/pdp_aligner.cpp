@@ -64,6 +64,12 @@ namespace srrg_projective_icp {
       level_stat.iterations.resize(mutableConfig().levels_iterations[l]);
       _solvers[l].mutableConfig()=mutableConfig().solver;
     }
+
+    //init hysteresis params
+    _best_chi = FLT_MAX;
+    _best_T = Eigen::Isometry3f::Identity();
+    _higher_chi.resize(mutableConfig().hysteresis_size, false);
+    
     _is_ready=true;
   }
 
@@ -84,6 +90,8 @@ namespace srrg_projective_icp {
     double time_linearize     = 0;
     double time_projections   = 0;
     const int num_levels=conf.levels_iterations.size();
+    std::vector<bool>::iterator hysteresis_it;
+    
     for (int l=num_levels-1; l>=0; --l){
       PDPSolver& solver=_solvers[l];
       PDPLevelStats& level_stats = _stats[l];
@@ -92,6 +100,11 @@ namespace srrg_projective_icp {
       level_stats.rows=pyr.rows;
       level_stats.cols=pyr.cols;
       level_stats.cloud_size=cloud.size();
+
+      //termination criterion reset
+      _best_chi = FLT_MAX;
+      std::fill(_higher_chi.begin(), _higher_chi.end(), false);
+      hysteresis_it = _higher_chi.begin();      
       
       solver.setPyramidLevel(pyr);
       solver.setCloud(cloud);
@@ -106,13 +119,31 @@ namespace srrg_projective_icp {
 
 	time_projections+=solver.timeProjections();
 	time_linearize+=solver.timeLinearize();
+	//termination criterion
+	if(solver.totalChi() < _best_chi) {
+	  _best_chi = solver.totalChi();
+	  _best_T = solver.T();
+	  std::fill(_higher_chi.begin(), _higher_chi.end(), false);	  
+	} else {
+	  *hysteresis_it = true;
+	  bool stop = false;
+	  for(size_t i=0; i < conf.hysteresis_size; ++i)
+	    stop &= _higher_chi[i];
+	  if(stop)
+	    break;
+	  if(hysteresis_it == _higher_chi.end())
+	    hysteresis_it = _higher_chi.begin();
+	  else
+	    hysteresis_it++;
+	}
+	
       }
       level_stats.time_projections = time_projections;
       level_stats.time_linearize   = time_linearize;
       
-      _T=solver.T();
+      _T=_best_T;//solver.T();
     }
-    _stats.T=_T;
+    _stats.T=_best_T;///_T;
   }
 
   
