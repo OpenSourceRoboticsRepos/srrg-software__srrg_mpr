@@ -39,33 +39,45 @@ and compile.
 
 ### Test 1 - RGB-D data
 
-1. download the TUM Dataset sequence [_fr/deskWHATEVER_](http://somewhere.com) (size GB) into a folder on your computer
+**1.** download the TUM Dataset sequence [_fr1/desk_](https://drive.google.com/open?id=0BxhfDMgREiwXM1FVSDM4d2FBVmM) (320 MB) into a folder on your computer
 
-2. launch a terminal in the folder and uncompress the tarball
+**2.** launch a terminal in the folder and uncompress the tarball
+
+`tar -xzvf rgbd_dataset_freiburg1_desk.tar.gz`
+
+**3.** run the example directly in the folder
+
+`cd rgbd_dataset_freiburg1_desk`
+
+`rosrun srrg_projective_icp pdp_tracker_app -t /camera/depth/image -rgbt /camera/rgb/image_color -config 640x480 -o fr1_desk_output.txt rgbd_dataset_freiburg1_desk.txt`
+
+### Test 2 - RobotEye Laser data [TODO]
+
+**1.** download the S.Gennaro Dataset [_S-Gennaro/corridor_](http://somewhere.com) (size GB)
+
+**2.** launch a terminal in the folder and uncompress the tarball
+
 `tar -xzvf NOME_SEQUENCE.tar.gz`
 
-3. run the example directly in the folder
-`rosrun srrg_projective_icp pdp_tracker_app -t /camera/depth/image -rgbt /camera/rgb/image_color -config 640x480 -o deskN_output.txt`
+**3.** run the example directly in the folder
 
-### Test 2 - RobotEye Laser data
+`cd NOME_SEQUENCE`
 
-1. download the S.Gennaro Dataset [_S-Gennaro/corridor_](http://somewhere.com) (size GB)
-
-2. launch a terminal in the folder and uncompress the tarball
-`tar -xzvf NOME_SEQUENCE.tar.gz`
-
-3. run the example directly in the folder
-`rosrun srrg_projective_icp pdp_tracker_app -t /robotEye_topic -config 720x120_spherical -o san_gennaro_output.txt`
+`rosrun srrg_projective_icp pdp_tracker_app -t /robotEye_topic -config 720x120_spherical -o san_gennaro_output.txt NOME_SEQUENCE.txt`
 
 ### Test 3 - Velodyne H64 data
 
-1. download the Kitti Dataset sequence 10 [_kitti/10_](http://somewhere.com) (size GB)
+**1.** download the Kitti Dataset sequence 10 [_kitti/10_](https://drive.google.com/open?id=0BxhfDMgREiwXbVBLNDRkNzV2WVE) (size 82 MB)
 
-2. launch a terminal in the folder and uncompress the tarball
-`tar -xzvf NOME_SEQUENCE.tar.gz`
+**2.** launch a terminal in the folder and uncompress the tarball
 
-3. run the example directly in the folder
-`rosrun srrg_projective_icp pdp_tracker_app -t /velodyne_topic -config velodyne64 -o kitti_10_output.txt`
+`tar -xzvf kitti_velodyne_sequence_10.tar.gz`
+
+**3.** run the example directly in the folder
+
+`cd kitti_velodyne_sequence_10`
+
+`rosrun srrg_projective_icp pdp_tracker_app -t /velodyne_topic -config velodyne64 -o kitti_10_output.txt 10.txtio`
 
 ## Authors
 
