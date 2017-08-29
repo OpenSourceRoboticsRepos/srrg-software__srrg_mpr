@@ -53,17 +53,17 @@ and compile.
 
 ### Test 2 - RobotEye Laser data [TODO]
 
-**1.** download the S.Gennaro Dataset [_S-Gennaro/corridor_](http://somewhere.com) (size GB)
+**1.** download the S.Gennaro Dataset [_S-Gennaro/corridor_](https://drive.google.com/file/d/0BxhfDMgREiwXaGpwcmQzREVFYVE/view?usp=sharing) (size 3 MB)
 
 **2.** launch a terminal in the folder and uncompress the tarball
 
-`tar -xzvf NOME_SEQUENCE.tar.gz`
+`tar -xzvf Naples-laser-big-church-and-tunnel.tar.gz`
 
 **3.** run the example directly in the folder
 
-`cd NOME_SEQUENCE`
+`cd Naples-laser-big-church-and-tunnel`
 
-`rosrun srrg_projective_icp pdp_tracker_app -t /robotEye_topic -config 720x120_spherical -o san_gennaro_output.txt NOME_SEQUENCE.txt`
+`rosrun srrg_projective_icp pdp_tracker_app -t robotEye_topic -use-odom -config 720x120_spherical -o san_gennaro_output.txt Naples-laser-big-church-and-tunnel_2015-12-10-09-54-26.txt`
 
 ### Test 3 - Velodyne H64 data
 
@@ -77,7 +77,7 @@ and compile.
 
 `cd kitti_velodyne_sequence_10`
 
-`rosrun srrg_projective_icp pdp_tracker_app -t /velodyne_topic -config velodyne64 -o kitti_10_output.txt 10.txtio`
+`rosrun srrg_projective_icp pdp_tracker_app -t velodyne_topic -config velodyne64 -o kitti_10_output.txt 10.txtio`
 
 ## Authors
 
