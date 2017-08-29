@@ -51,7 +51,7 @@ and compile.
 
 `rosrun srrg_projective_icp pdp_tracker_app -t /camera/depth/image -rgbt /camera/rgb/image_color -config 640x480 -o fr1_desk_output.txt rgbd_dataset_freiburg1_desk.txt`
 
-### Test 2 - RobotEye Laser data [TODO]
+### Test 2 - RobotEye Laser data
 
 **1.** download the S.Gennaro Dataset [_S-Gennaro/corridor_](https://drive.google.com/file/d/0BxhfDMgREiwXaGpwcmQzREVFYVE/view?usp=sharing) (size 3 MB)
 
