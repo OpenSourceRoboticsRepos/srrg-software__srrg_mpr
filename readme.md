@@ -14,22 +14,40 @@ These instructions will get you a copy of the project up and running on your loc
 
 You can manually install these packages into a catkin workspace, **or**
 
-#### Automatic Deps Fetch 
+#### Installation
+
+#### Automatic Deps Fetch (catkin build)
 
 Assuming the project is already cloned into a catkin workspace and you have access to all `srrg` software.
 
 Easiest way is to use `catkin deps fetch` from package `catkin_tools_fetch`:
-- install `pip`: `sudo apt-get install python-pip`
-- install `catkin_tools_fetch`: `sudo pip install catkin_tools_fetch`
+- install `pip`: 
+```
+sudo apt-get install python-pip
+```
+- install `catkin_tools_fetch`: 
+``` 
+sudo pip install catkin_tools_fetch
+```
 
 With the `catkin_tools_fetch` from anywhere in your catkin workspace:
-- `catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_projective_icp`
-
-### Installing
-
-Clone this repo in your catkin workspace
 
 ```
+catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_projective_icp
+```
+
+It will clone the required repos.
+
+Compile.
+
+### Manual Installing (catkin_make)
+
+Clone the following repos in your catkin workspace
+
+```
+git clone https://gitlab.com/srrg-software/srrg_cmake_modules
+git clone https://gitlab.com/srrg-software/srrg_boss
+git clone https://gitlab.com/srrg-software/srrg_core
 git clone https://gitlab.com/srrg-software/srrg_projective_icp
 ```
 
