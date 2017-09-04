@@ -14,9 +14,9 @@ These instructions will get you a copy of the project up and running on your loc
 
 You can manually install these packages into a catkin workspace, **or**
 
-#### Installation
+## Installation
 
-#### Automatic Deps Fetch (catkin build)
+### Automatic Deps Fetch (catkin build)
 
 Assuming the project is already cloned into a catkin workspace and you have access to all `srrg` software.
 
