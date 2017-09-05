@@ -106,4 +106,4 @@ and compile.
 
 ## License
 
-This project is licensed under the ??? License - see the ??? file for details
+This project is licensed under the FreeBSD License - see the LICENSE file for details.
