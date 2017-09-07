@@ -41,7 +41,8 @@ namespace srrg_projective_icp {
       Eigen::Isometry3f sensor_offset       = Eigen::Isometry3f::Identity(); 
       float min_depth                       = 0.3;
       float max_depth                       = 10.;
-      int normals_cross_region_range        = 3;
+      int normals_cross_region_range_col    = 3;
+      int normals_cross_region_range_row    = 3;
       float normals_max_endpoint_distance   = 0.3;
       int normals_blur_region_size          = 3;
       float intensity_derivative_threshold  = 10;

@@ -100,10 +100,11 @@ struct VelodyneParams{
   float hres;
   float vres;
   float normals_max_endpoint_distance;
-  int normals_cross_region_range;
+  int normals_cross_region_range_col;
+  int normals_cross_region_range_row;
   int normals_blur_region_size;
   void printParams(){
-    printf("IMG image_dim: [%d x %d]   depth_range: [%f - %f]   res h-v: [%f - %f]\nPYR normal_max_endpt_dist: [%f]  normal_cross_reg_range: [%d]  normal_blur_reg_size: [%d]\n",rows,cols,min_depth,max_depth,hres,vres,normals_max_endpoint_distance, normals_cross_region_range, normals_blur_region_size);
+    printf("IMG image_dim: [%d x %d]   depth_range: [%f - %f]   res h-v: [%f - %f]\nPYR normal_max_endpt_dist: [%f]  normal_cross_reg_range_col: [%d] normal_cross_reg_range_row: [%d]  normal_blur_reg_size: [%d]\n",rows,cols,min_depth,max_depth,hres,vres,normals_max_endpoint_distance, normals_cross_region_range_col, normals_cross_region_range_row, normals_blur_region_size);
   }
 };
 
@@ -205,7 +206,8 @@ int main(int argc, char** argv) {
   velodyne_params.hres = velodyne_params.cols/VELODYNE_HFOV;
   velodyne_params.vres = velodyne_params.rows/VELODYNE_VFOV;
   velodyne_params.normals_max_endpoint_distance = 1.f;
-  velodyne_params.normals_cross_region_range = 2;
+  velodyne_params.normals_cross_region_range_col = 2;
+  velodyne_params.normals_cross_region_range_row = 2;
   velodyne_params.normals_blur_region_size = 2;
 
   PDPPyramidGenerator pdp_pyramid_generator;
@@ -243,7 +245,8 @@ int main(int argc, char** argv) {
       pdp_pyramid_generator.mutableConfig().max_depth=velodyne_params.max_depth;
 
       pdp_pyramid_generator.mutableConfig().normals_max_endpoint_distance=velodyne_params.normals_max_endpoint_distance;
-      pdp_pyramid_generator.mutableConfig().normals_cross_region_range=velodyne_params.normals_cross_region_range;
+      pdp_pyramid_generator.mutableConfig().normals_cross_region_range_col=velodyne_params.normals_cross_region_range_col;
+      pdp_pyramid_generator.mutableConfig().normals_cross_region_range_row=velodyne_params.normals_cross_region_range_row;
       pdp_pyramid_generator.mutableConfig().normals_blur_region_size=velodyne_params.normals_blur_region_size;
       pdp_pyramid_generator.mutableConfig().rows=velodyne_params.rows;
       pdp_pyramid_generator.mutableConfig().cols=velodyne_params.cols;
@@ -330,11 +333,19 @@ int main(int argc, char** argv) {
       pyramid = true;
       break;
     case 'i': //normals_cross_region_range increase
-      velodyne_params.normals_cross_region_range += 1;
+      velodyne_params.normals_cross_region_range_row += 1;
       pyramid = true;
       break;
     case 'u': //normals_cross_region_range decrease
-      velodyne_params.normals_cross_region_range -= 1;
+      velodyne_params.normals_cross_region_range_row -= 1;
+      pyramid = true;
+      break;
+    case 'w': //normals_cross_region_range increase
+      velodyne_params.normals_cross_region_range_col += 1;
+      pyramid = true;
+      break;
+    case 'q': //normals_cross_region_range decrease
+      velodyne_params.normals_cross_region_range_col -= 1;
       pyramid = true;
       break;
     case 'y': //normals_blur_region_size increase
@@ -419,7 +430,8 @@ void keyHelp(){
   cerr << "[L/K] - increase/decrease max_depth\n";
   cerr << "[F/D] - increase/decrease min_depth\n";
   cerr << "[P/O] - increase/decrease normals_max_endopoint_distance\n"; 
-  cerr << "[I/U] - increase/decrease normals_cross_region_range\n";
+  cerr << "[I/U] - increase/decrease normals_cross_region_range_row\n";
+  cerr << "[W/Q] - increase/decrease normals_cross_region_range_col\n";
   cerr << "[Y/T] - increase/decrease normals_blur_region_size\n";
   cerr << "[S]   - store dataset as txtio with current conf\n";
   cerr << "**************************************\n\n";

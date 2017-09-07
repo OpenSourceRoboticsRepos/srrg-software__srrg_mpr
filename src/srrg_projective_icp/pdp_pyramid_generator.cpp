@@ -244,8 +244,8 @@ namespace srrg_projective_icp {
 		       _config.max_depth);
     
     computeSimpleNormals(_cross_normals, _points,
-			 _config.normals_cross_region_range,
-			 _config.normals_cross_region_range,
+             _config.normals_cross_region_range_col,
+             _config.normals_cross_region_range_row,
 			 _config.normals_max_endpoint_distance);
     
     normalBlur(_normals, _cross_normals, _config.normals_blur_region_size);
@@ -295,8 +295,8 @@ namespace srrg_projective_icp {
 	
 	//	cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws.scaled_normals, level_size);
-	normalBlur(ws.normals, ws.scaled_normals,
-		   _config.normals_cross_region_range/hacckame_stocazzo_scale+1);
+    normalBlur(ws.normals, ws.scaled_normals,
+           0.5*(_config.normals_cross_region_range_col+_config.normals_cross_region_range_row)/hacckame_stocazzo_scale + 1);
       } 
       pyr.initialize(ws.intensity, ws.depth, ws.normals);
       computeDerivatives(pyr);
