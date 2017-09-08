@@ -260,7 +260,8 @@ int main(int argc, char** argv) {
          0, 0, 1,
          1, 0, 0;
     T_pdp2Kitti.setIdentity();
-    T_pdp2Kitti.linear() = R;
+//    Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(Eigen::AngleAxisf(24.9*3.14/180, Eigen::Vector3f::UnitX()));
+    T_pdp2Kitti.linear() = R;//*image_center_correction;
     T_pdp2Kitti_inv = T_pdp2Kitti.inverse();
 
     // store evaluation in TUM format
