@@ -295,8 +295,8 @@ namespace srrg_projective_icp {
 	
 	//	cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws.scaled_normals, level_size);
-    normalBlur(ws.normals, ws.scaled_normals,
-           0.5*(_config.normals_cross_region_range_col+_config.normals_cross_region_range_row)/hacckame_stocazzo_scale + 1);
+    normalBlur(ws.normals, ws.scaled_normals, _config.normals_scaled_blur_multiplier *
+           (0.5*(_config.normals_cross_region_range_col+_config.normals_cross_region_range_row)/hacckame_stocazzo_scale + 1));
       } 
       pyr.initialize(ws.intensity, ws.depth, ws.normals);
       computeDerivatives(pyr);

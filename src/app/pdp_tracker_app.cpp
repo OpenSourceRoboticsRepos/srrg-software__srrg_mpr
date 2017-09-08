@@ -27,6 +27,7 @@ typedef std::map<std::string, PDPTracker::Config> StringPDPTrackerConfigMap;
 // VELODYNE64 has 2deg of positive rays and and 24.9deg of negative.
 // this var serves as a row shifting
 const float VELODYNE_POSITIVE_RAYS = 2.0*M_PI/180.0;
+Eigen::Isometry3f T_pdp2Kitti, T_pdp2Kitti_inv;
 
 StringPDPTrackerConfigMap configs;
 
@@ -87,10 +88,11 @@ void initConfigs() {
     c_velodyne64.pyramid.normals_max_endpoint_distance=15.f;
     c_velodyne64.pyramid.normals_cross_region_range_col=1;
     c_velodyne64.pyramid.normals_cross_region_range_row=2;
+    c_velodyne64.pyramid.normals_scaled_blur_multiplier = 0;
     c_velodyne64.pyramid.normals_blur_region_size=2;
     c_velodyne64.pyramid.min_depth = 1.5f;
     c_velodyne64.pyramid.max_depth = 120.f;
-    c_velodyne64.pyramid.scales.push_back(std::make_pair(2,1));
+    c_velodyne64.pyramid.scales.push_back(std::make_pair(2,2));
     c_velodyne64.levels_iterations.push_back(50);
     c_velodyne64.solver.omega_intensity = 0.; //default no intensity
     c_velodyne64.solver.depth_error_rejection_threshold = 10.f;
@@ -116,6 +118,7 @@ const char* banner[] = {
     "projective_icp",
     "-eval<string>               output dump file with odometry in evaluation ",
     "format",
+    "-show-images      <flag>     show processed images",
     "-stream-check     <flag>     enable stream checking on seq numbers",
     "-verbose          <flag>     if set it talks",
     "-use-odom         <flag>     use odometry if available",
@@ -143,6 +146,7 @@ int main(int argc, char** argv) {
     bool stream_check = false;
     bool use_odometry = false;
     bool use_motion_model = false;
+    bool show_images = false;
 
     bool time_stats = false;
     std::string time_stats_filename;
@@ -185,6 +189,8 @@ int main(int argc, char** argv) {
             evaluate = true;
         } else if (!strcmp(argv[c], "-use-odom")) {
             use_odometry = true;
+        } else if (!strcmp(argv[c], "-show-images")) {
+            show_images = true;
         } else if (!strcmp(argv[c], "-use-motion-model")) {
             use_motion_model = true;
         } else if (!strcmp(argv[c], "-config")) {
@@ -248,6 +254,14 @@ int main(int argc, char** argv) {
     cerr << "\nkeyframe rotational threshold(-keyframe-rot)\t" << keyframe_rot;
     cerr << endl;
 
+    // Axis rotation for kitti evaluation
+    Eigen::Matrix3f R;
+    R << 0, -1, 0,
+         0, 0, 1,
+         1, 0, 0;
+    T_pdp2Kitti.setIdentity();
+    T_pdp2Kitti.linear() = R;
+    T_pdp2Kitti_inv = T_pdp2Kitti.inverse();
 
     // store evaluation in TUM format
     if(evaluate)
@@ -451,7 +465,6 @@ int main(int argc, char** argv) {
         } else if(use_motion_model) {
             std::cerr << "mm: " << t2v(motion_model_odom).transpose() << std::endl;
             tracker.setRelativeMotionGuess(motion_model_odom);
-            //motion_model_odom.setIdentity();
         }
 
 
@@ -516,11 +529,25 @@ int main(int argc, char** argv) {
                 evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
                                 << t2vFull(odom).transpose() << endl;
             }else{ //kitti style
+                //first rotate the poses to be compliant with the reference frames (x -> z and so on)
+
+                Eigen::Isometry3f kitti_odom = T_pdp2Kitti * odom * T_pdp2Kitti_inv;
                 for(uint8_t r = 0; r < 3; ++r)
                     for(uint8_t c = 0; c < 4; ++c)
-                        evaluation_file << odom(r,c) << " ";
+                        evaluation_file << kitti_odom(r,c) << " ";
                 evaluation_file << endl;
             }
+        }
+
+        if(show_images){
+            if(image_type == Spherical)
+                cv::imshow("Input depth/range", depth_image);
+            else
+                cv::imshow("Input depth/range", depth_image * tracker.constConfig().pyramid.max_depth);
+
+            if(has_rgb)
+                cv::imshow("Input Intensity",rgb_image);
+            cv::waitKey(1);
         }
 
         synchronizers[0].reset();
