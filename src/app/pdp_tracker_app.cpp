@@ -27,6 +27,9 @@ typedef std::map<std::string, PDPTracker::Config> StringPDPTrackerConfigMap;
 // VELODYNE64 has 2deg of positive rays and and 24.9deg of negative.
 // this var serves as a row shifting
 const float VELODYNE_POSITIVE_RAYS = 2.0*M_PI/180.0;
+const float VELODYNE_IMAGE_CENTER_SHIFT =  11.45*M_PI/180.0;
+// i.e. (26.9/2)-2, (velodyne fov/2 - positive rays)
+// 
 Eigen::Isometry3f T_pdp2Kitti, T_pdp2Kitti_inv;
 
 StringPDPTrackerConfigMap configs;
@@ -260,10 +263,15 @@ int main(int argc, char** argv) {
     0, 0, -1,
     1, 0, 0;
   T_pdp2Kitti.setIdentity();
-  //  Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(Eigen::AngleAxisf(-11.45*3.14/180, Eigen::Vector3f::UnitX()));
-  T_pdp2Kitti.linear() = /*image_center_correction * */R;
+  T_pdp2Kitti.linear() = R;
   T_pdp2Kitti_inv = T_pdp2Kitti.inverse();
 
+  Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(
+      Eigen::AngleAxisf(VELODYNE_IMAGE_CENTER_SHIFT, Eigen::Vector3f::UnitZ()));
+  Eigen::Isometry3f T_velodyne_image_center_shift;
+  T_velodyne_image_center_shift.setIdentity();
+  T_velodyne_image_center_shift.linear() = image_center_correction; 
+  
 
   Eigen::Isometry3f kitti_odom;
   kitti_odom.setIdentity();
@@ -537,9 +545,10 @@ int main(int argc, char** argv) {
 	//first rotate the poses to be compliant with the reference frames (x -> z and so on)
 	//then apply the pitch rotation due to velodyne fov, then add the relative motion
 	kitti_odom = kitti_odom * (T_pdp2Kitti * motion_model_odom * T_pdp2Kitti_inv);
+	Eigen::Isometry3f kitti_odom_image_shifted = T_velodyne_image_center_shift * kitti_odom;
 	for(uint8_t r = 0; r < 3; ++r)
 	  for(uint8_t c = 0; c < 4; ++c)
-	    evaluation_file << kitti_odom(r,c) << " ";
+	    evaluation_file << kitti_odom_image_shifted(r,c) << " ";
 	evaluation_file << endl;
 	std::cerr << "##########################################   z: "<< kitti_odom(1,3) << std::endl;
       }
