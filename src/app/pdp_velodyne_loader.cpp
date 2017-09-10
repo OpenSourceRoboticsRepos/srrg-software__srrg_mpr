@@ -9,6 +9,7 @@
 #include <srrg_messages/spherical_image_message.h>
 
 #include <iostream>
+#include <fstream>
 #include <vector>
 #include "srrg_projective_icp/pdp_pyramid_generator.h"
 #include "srrg_projective_icp/pdp_solver.h"
@@ -194,6 +195,7 @@ int main(int argc, char** argv) {
   bool load = true;
   bool project = true;
   bool store = false;
+  bool generate = false;
   bool pyramid = true;
   
   FloatImage depth_image;
@@ -356,6 +358,10 @@ int main(int argc, char** argv) {
       velodyne_params.normals_blur_region_size -= 1;
       pyramid = true;
       break;      
+    case 'g': //generate txt file with points of current cloud
+      generate = true;
+      go_on = false;
+      break;      
     case 's': //store dataset as txtio
       store = true;
       go_on = false;
@@ -367,7 +373,25 @@ int main(int argc, char** argv) {
     
   }while(go_on);
 
+  if(generate) {
+    std::cerr << "Generating txt file containing the 3D points of the current cloud\n";
+    readVelodyneBin(velodyne_cloud, folder_path + "/"+file_list[cloud_id]);
+    cerr << "loaded cloud: " << file_list[cloud_id] <<endl;
+    projectVelodyneCloud(depth_image, velodyne_params, velodyne_cloud);
 
+    RawDepthImage raw_depth_image = depth_image * 1000.f; //m to mm
+    cv::imwrite("output_range_image.pgm", raw_depth_image);
+
+    ofstream output_cloud_writer;
+    output_cloud_writer.open("output_cloud_file.txt");
+    for(int i=0; i<velodyne_cloud.size(); ++i) {
+      const RichPoint3D& point = velodyne_cloud[i];
+      output_cloud_writer << point.point().x() << " " << point.point().y() << " " << point.point().z() << " " << std::endl;
+    }
+    output_cloud_writer.close();
+  }
+
+  
   // WRITE THE DATASET IF REQUIRED BY USER
   if(store) {
     MessageWriter writer;
@@ -433,6 +457,7 @@ void keyHelp(){
   cerr << "[I/U] - increase/decrease normals_cross_region_range_row\n";
   cerr << "[W/Q] - increase/decrease normals_cross_region_range_col\n";
   cerr << "[Y/T] - increase/decrease normals_blur_region_size\n";
+  cerr << "[G]   - generate txt file containing point of current cloud\n";
   cerr << "[S]   - store dataset as txtio with current conf\n";
   cerr << "**************************************\n\n";
 
