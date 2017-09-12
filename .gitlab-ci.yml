@@ -30,19 +30,9 @@
 
 build_kinetic:
   <<: *ros_job
-  image: registry.gitlab.com/srrg-software/srrg_projective_icp/ros_kinetic
+  image: registry.gitlab.com/srrg-software/mpr/ros_kinetic
   stage: build
   script:
   - catkin build --no-status --verbose
   - catkin run_tests --no-status --verbose
   - catkin test --no-status --verbose
-
-
-# build_indigo:
-#   <<: *ros_job
-#   image: registry.gitlab.com/srrg-software/srrg_projective_icp/ros_indigo
-#   stage: build
-#   script:
-#   - catkin build --no-status --verbose
-#   - catkin run_tests --no-status --verbose
-#   - catkin test --no-status --verbose
