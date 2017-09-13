@@ -104,6 +104,8 @@ and compile.
 * Cyrill Stachniss
 * Giorgio Grisetti
 
-## License
+## License and credits
 
 This project is licensed under the FreeBSD License - see the LICENSE file for details.
+
+The logo adapted from [Dribbble](https://dribbble.com/shots/3372412-Falling-Lasagna).
