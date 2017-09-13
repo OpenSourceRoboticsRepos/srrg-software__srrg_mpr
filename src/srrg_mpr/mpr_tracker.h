@@ -11,9 +11,10 @@ namespace srrg_mpr {
   
   class MPRTracker : public MPRAligner  {
   public:
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
     struct Config : public MPRAligner::Config{
+      EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
       float keyframe_max_translation = 0.1;
       float keyframe_max_rotation = 0.1;
       bool verbose=false;

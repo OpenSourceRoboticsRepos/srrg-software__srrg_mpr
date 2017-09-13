@@ -9,9 +9,10 @@ namespace srrg_mpr {
   
   class MPRAligner  {
   public:
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
     
-      struct Config {
+    struct Config {
+      EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
       std::vector<int> levels_iterations;
       int hysteresis_size = 3;
       MPRPyramidGenerator::Config pyramid;
@@ -61,7 +62,7 @@ namespace srrg_mpr {
     Config* _config_ptr = nullptr; // instantiated with the setup()
     MPRStats _stats;
     MPRPyramidGenerator _pyramid_generator;
-    std::vector<MPRSolver>  _solvers;
+    MPRSolverVector  _solvers;
 
     srrg_core::RGBImage _rgb_fixed_raw;
     srrg_core::RGBImage _rgb_moving_raw;

@@ -33,7 +33,7 @@ namespace srrg_mpr {
 
     
     struct Config{
-      EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+      EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
       enum FilterPolicy { Ignore, Suppress, Clamp };
       int rows                              = 0;
       int cols                              = 0;

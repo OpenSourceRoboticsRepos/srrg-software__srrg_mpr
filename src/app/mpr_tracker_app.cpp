@@ -21,7 +21,12 @@
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_mpr;
-typedef std::map<std::string, MPRTracker::Config> StringMPRTrackerConfigMap;
+typedef std::map<std::string,
+		 MPRTracker::Config,
+		 std::less<std::string>,
+		 Eigen::aligned_allocator<std::pair<std::string, MPRTracker::Config> >
+		 >
+StringMPRTrackerConfigMap;
 
 #include <math.h>
 // VELODYNE64 has 2deg of positive rays and and 24.9deg of negative.
@@ -387,6 +392,8 @@ int main(int argc, char** argv) {
     } else {
       depth_msg =
 	dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
+      if (! depth_msg)
+	throw std::runtime_error("depth msg expected. Shall thou burn in hell.");
       msg_seq = depth_msg->seq();
       if(has_rgb)
 	rgb_msg =
