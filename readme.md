@@ -56,7 +56,7 @@ and compile.
 
 ### Test 1 - RGB-D data
 
-**1.** download the TUM Dataset sequence [_fr1/desk_](https://drive.google.com/open?id=0BxhfDMgREiwXM1FVSDM4d2FBVmM) (320 MB) into a folder on your computer
+**1.** download the TUM Dataset sequence [_fr1/desk_](hhttps://drive.google.com/file/d/0BxhfDMgREiwXc1pwY0lWVVU1LTQ/view?usp=sharing) (320 MB) into a folder on your computer
 
 **2.** launch a terminal in the folder and uncompress the tarball
 
@@ -66,11 +66,13 @@ and compile.
 
 `cd rgbd_dataset_freiburg1_desk`
 
-`rosrun srrg_mpr mpr_tracker_app -t /camera/depth/image -rgbt /camera/rgb/image_color -config 640x480 -o fr1_desk_output.txt rgbd_dataset_freiburg1_desk.txt`
+`. run_srrg_mpr.sh`
+
+The script will execute the `mpr_tracker_app` and will evaluate the result with the TUM Relative Pose Error computation script.
 
 ### Test 2 - RobotEye Laser data
 
-**1.** download the S.Gennaro Dataset [_S-Gennaro/corridor_](https://drive.google.com/file/d/0BxhfDMgREiwXaGpwcmQzREVFYVE/view?usp=sharing) (size 3 MB)
+**1.** download the S.Gennaro Dataset [_S-Gennaro/corridor_](https://drive.google.com/file/d/0BxhfDMgREiwXaWJyRGdGSHpnaFk/view?usp=sharing) (size 3 MB)
 
 **2.** launch a terminal in the folder and uncompress the tarball
 
@@ -78,23 +80,21 @@ and compile.
 
 **3.** run the example directly in the folder
 
-`cd Naples-laser-big-church-and-tunnel`
-
-`rosrun srrg_mpr mpr_tracker_app -t robotEye_topic -use-odom -config 720x120_spherical -o san_gennaro_output.txt Naples-laser-big-church-and-tunnel_2015-12-10-09-54-26.txt`
+`. run_srrg_mpr.sh`
 
 ### Test 3 - Velodyne H64 data
 
-**1.** download the Kitti Dataset sequence 10 [_kitti/10_](https://drive.google.com/open?id=0BxhfDMgREiwXbVBLNDRkNzV2WVE) (size 82 MB)
+**1.** download the KITTI Dataset sequence 10 [_kitti/10_](https://drive.google.com/file/d/0BxhfDMgREiwXNUxNOFprb0d3MEE/view?usp=sharing) (size 85 MB)
 
 **2.** launch a terminal in the folder and uncompress the tarball
 
-`tar -xzvf kitti_velodyne_sequence_10.tar.gz`
+`tar -xzvf KITTI_velodyne_10.tar.gz`
 
-**3.** run the example directly in the folder
+**3.** run the example script directly in the folder
 
-`cd kitti_velodyne_sequence_10`
+`. run_srrg_mpr.sh`
 
-`rosrun srrg_mpr mpr_tracker_app -t velodyne_topic -config velodyne64 -o kitti_10_output.txt 10.txtio`
+The script will execute the `mpr_tracker_app` and will evaluate the result with the KITTI odometry evaluation utility.
 
 ## Authors
 
