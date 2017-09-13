@@ -1,4 +1,4 @@
-# MRP: Multi-Cue Photometric Registration
+# MPR: Multi-Cue Photometric Registration
 
 ## Getting Started
 
