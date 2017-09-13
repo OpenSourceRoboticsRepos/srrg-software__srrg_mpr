@@ -1,10 +1,10 @@
 #pragma once
 #include <limits>
 #include <iostream>
-#include "pdp_pyramid.h"
+#include "mpr_pyramid.h"
 #include "srrg_types/vector_2d.h"
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
 
   using srrg_core::RichPoint3D;
   typedef Eigen::Matrix<float, 5, 1> Vector5f;
@@ -16,7 +16,7 @@ namespace srrg_projective_icp {
   using srrg_core::Vec5f;
 
 
-  class PDPSolver {
+  class MPRSolver {
     using Cloud=srrg_core::Cloud3D;
     struct WorkspaceEntry;
   public:
@@ -51,16 +51,16 @@ namespace srrg_projective_icp {
 
     typedef std::vector<PointStatus, Eigen::aligned_allocator<PointStatus> > PointStatusVector;
 
-    PDPSolver();
-    ~PDPSolver() {}
+    MPRSolver();
+    ~MPRSolver() {}
 
-    void setPyramidLevel(const PDPPyramidLevel& pyramid_level);
+    void setPyramidLevel(const MPRPyramidLevel& pyramid_level);
 
     void setCloud(const Cloud& cloud);
     
     inline Eigen::Isometry3f T() { return _T; }
 
-    cv::Mat getErrorImage(PDPPyramidLevel::ChannelType type) const;
+    cv::Mat getErrorImage(MPRPyramidLevel::ChannelType type) const;
     cv::Mat getTiledErrorImage() const;
     
     inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; }
@@ -99,7 +99,7 @@ namespace srrg_projective_icp {
     Config _config;
 
     // input
-    const PDPPyramidLevel* _level_ptr;
+    const MPRPyramidLevel* _level_ptr;
     const srrg_core::Cloud3D* _cloud;
 
     // transform
@@ -109,7 +109,7 @@ namespace srrg_projective_icp {
     int _rows;
     int _cols;
     Eigen::Matrix3f _camera_matrix;
-    PDPPyramidLevel::CameraType _camera_type;
+    MPRPyramidLevel::CameraType _camera_type;
     Eigen::Matrix3f _sensor_offset_rotation_inverse;
     Eigen::Isometry3f _sensor_offset_inverse;
     float _min_depth;

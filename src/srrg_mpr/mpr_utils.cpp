@@ -1,6 +1,6 @@
-#include "pdp_utils.h"
+#include "mpr_utils.h"
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using namespace srrg_core;
 
   void shrinkDepth(FloatImage& dest,

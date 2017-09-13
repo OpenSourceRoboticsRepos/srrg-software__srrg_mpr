@@ -1,27 +1,27 @@
 #pragma once
-#include "pdp_stats.h"
-#include "pdp_pyramid_generator.h"
-#include "pdp_solver.h"
-namespace srrg_projective_icp {
+#include "mpr_stats.h"
+#include "mpr_pyramid_generator.h"
+#include "mpr_solver.h"
+namespace srrg_mpr {
   using namespace std;
   
-  typedef std::vector<PDPSolver, Eigen::aligned_allocator<PDPSolver> > PDPSolverVector;
+  typedef std::vector<MPRSolver, Eigen::aligned_allocator<MPRSolver> > MPRSolverVector;
   
-  class PDPAligner  {
+  class MPRAligner  {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     
       struct Config {
       std::vector<int> levels_iterations;
       int hysteresis_size = 3;
-      PDPPyramidGenerator::Config pyramid;
-      PDPSolver::Config solver;
+      MPRPyramidGenerator::Config pyramid;
+      MPRSolver::Config solver;
     };
 
     // this has to be called explicitly after construction
     virtual void setup();
 
-    virtual ~PDPAligner();
+    virtual ~MPRAligner();
     
     
     Config& mutableConfig();
@@ -44,24 +44,24 @@ namespace srrg_projective_icp {
     
     virtual void compute();
 
-    inline const PDPStats& stats() const {return _stats;}
+    inline const MPRStats& stats() const {return _stats;}
 
-    PDPPyramid _fixed_pyramid;
-    PDPPyramid _moving_pyramid;  
+    MPRPyramid _fixed_pyramid;
+    MPRPyramid _moving_pyramid;  
 
   protected:
     // constructs a pyramid in the generator, using raw_depth and raw rgb images
-    const PDPPyramid&  buildPyramid(const srrg_core::RawDepthImage& raw_depth,
+    const MPRPyramid&  buildPyramid(const srrg_core::RawDepthImage& raw_depth,
 				    const srrg_core::RGBImage& raw_rgb);
 
     // performs the alignment, of moving vs fixed using _T as initial guess
     // result in _T
-    void align(const PDPPyramid& fixed_pyramid, const PDPPyramid& moving_pyramid);
+    void align(const MPRPyramid& fixed_pyramid, const MPRPyramid& moving_pyramid);
 
     Config* _config_ptr = nullptr; // instantiated with the setup()
-    PDPStats _stats;
-    PDPPyramidGenerator _pyramid_generator;
-    std::vector<PDPSolver>  _solvers;
+    MPRStats _stats;
+    MPRPyramidGenerator _pyramid_generator;
+    std::vector<MPRSolver>  _solvers;
 
     srrg_core::RGBImage _rgb_fixed_raw;
     srrg_core::RGBImage _rgb_moving_raw;

@@ -5,10 +5,10 @@
 #include <Eigen/StdVector>
 #include <srrg_boss/serializable.h>
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using namespace srrg_boss;
   
-  struct PDPIterationStats: public srrg_boss::Serializable {
+  struct MPRIterationStats: public srrg_boss::Serializable {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     Eigen::Isometry3f T = Eigen::Isometry3f::Identity(); // not saved in log
     float chi = 0;
@@ -18,22 +18,22 @@ namespace srrg_projective_icp {
 
   };
 
-  struct PDPLevelStats : public srrg_boss::Serializable{
+  struct MPRLevelStats : public srrg_boss::Serializable{
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     int rows = 0;
     int cols = 0;
     int cloud_size = 0;
     double time_projections = 0;
     double time_linearize = 0;
-    std::vector<PDPIterationStats, Eigen::aligned_allocator<PDPIterationStats> > iterations;
+    std::vector<MPRIterationStats, Eigen::aligned_allocator<MPRIterationStats> > iterations;
 
     void serialize(ObjectData& data, IdContext& context) override;
     void deserialize(ObjectData& data, IdContext& context)  override;
 
   };
 
-  struct  PDPStats:
-    public std::vector<PDPLevelStats, Eigen::aligned_allocator<PDPLevelStats> >,
+  struct  MPRStats:
+    public std::vector<MPRLevelStats, Eigen::aligned_allocator<MPRLevelStats> >,
     public srrg_boss::Serializable
   {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW

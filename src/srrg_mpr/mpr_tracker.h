@@ -1,19 +1,19 @@
 #pragma once
-#include "pdp_pyramid_generator.h"
-#include "pdp_solver.h"
-#include "pdp_stats.h"
-#include "pdp_aligner.h"
+#include "mpr_pyramid_generator.h"
+#include "mpr_solver.h"
+#include "mpr_stats.h"
+#include "mpr_aligner.h"
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using namespace std;
   
-  typedef std::vector<PDPSolver, Eigen::aligned_allocator<PDPSolver> > PDPSolverVector;
+  typedef std::vector<MPRSolver, Eigen::aligned_allocator<MPRSolver> > MPRSolverVector;
   
-  class PDPTracker : public PDPAligner  {
+  class MPRTracker : public MPRAligner  {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-    struct Config : public PDPAligner::Config{
+    struct Config : public MPRAligner::Config{
       float keyframe_max_translation = 0.1;
       float keyframe_max_rotation = 0.1;
       bool verbose=false;
@@ -42,13 +42,13 @@ namespace srrg_projective_icp {
   protected:
     Eigen::Isometry3f _global_T = Eigen::Isometry3f::Identity();
 
-    PDPPyramid _keyframe;
+    MPRPyramid _keyframe;
     Eigen::Isometry3f _keyframe_T = Eigen::Isometry3f::Identity();
 
     Eigen::Isometry3f _relative_motion_guess = Eigen::Isometry3f::Identity();
 
 
-    PDPPyramid _last_good_frame;
+    MPRPyramid _last_good_frame;
     Eigen::Isometry3f _last_good_frame_in_keyframe_T = Eigen::Isometry3f::Identity();
 
     Config* _config_ptr = nullptr;

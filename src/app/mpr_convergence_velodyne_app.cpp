@@ -8,16 +8,16 @@
 #include <srrg_messages/message_reader.h>
 #include <srrg_messages/message_timestamp_synchronizer.h>
 #include <srrg_messages/message_writer.h>
-#include <srrg_messages/pinhole_image_message.h>
+#include <srrg_messages/spherical_image_message.h>
 #include <iostream>
 #include <vector>
-#include "srrg_projective_icp/pdp_pyramid_generator.h"
-#include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pdp_utils.h"
+#include "srrg_mpr/mpr_pyramid_generator.h"
+#include "srrg_mpr/mpr_solver.h"
+#include "srrg_mpr/mpr_utils.h"
 
 using namespace std;
 using namespace srrg_core;
-using namespace srrg_projective_icp;
+using namespace srrg_mpr;
 using Cloud=srrg_core::Cloud3D;
 
 bool input_image_placed = false;
@@ -44,26 +44,18 @@ const char* banner[] = {
   "\n",
   "Example:   ", "Options:\n", "------------------------------------------\n",
   "-t <string>                 depth image topic name, as in the txtio file",
-  "-rgbt <string>              rgb image topic name, as in the txtio file",
-  "-skip <int>                 number of frame to skip between two compared frames",
   "-o <string>                 output dump file with odometry computed by "
-  "projective_icp",
+  "mpr",
   "-h                          this help\n", 0};
 
 int main(int argc, char** argv) {
   std::string depth_topic = "";
-  std::string rgb_topic = "";
   std::string filename = "";
-  std::string output_filename = "";
   std::string result_window_name = "total error tot, id, dn";
   std::string pyramid_window_name = "pyramid";
   cv::namedWindow(result_window_name, CV_WINDOW_NORMAL);
   cv::namedWindow(pyramid_window_name, CV_WINDOW_NORMAL);
   bool solver_verbosity = false;
-  int skip = 1;
-  
-  std::vector<std::string> depth_topics;
-  std::vector<std::string> rgb_topics;
 
   int c = 1;
   while (c < argc) {
@@ -73,17 +65,6 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[c], "-t")) {
       c++;
       depth_topic = argv[c];
-      depth_topics.push_back(depth_topic);
-    } else if (!strcmp(argv[c], "-rgbt")) {
-      c++;
-      rgb_topic = argv[c];
-      rgb_topics.push_back(rgb_topic);
-    } else if (!strcmp(argv[c], "-skip")) {
-      c++;
-      skip = std::atoi(argv[c]);
-    } else if (!strcmp(argv[c], "-o")) {
-      c++;
-      output_filename = argv[c];
     } else if (!strcmp(argv[c], "-verbose")) {
       solver_verbosity = true;
     } else {
@@ -92,56 +73,45 @@ int main(int argc, char** argv) {
     c++;
   }
 
-  std::vector<MessageTimestampSynchronizer> synchronizers(depth_topics.size());
-  for (size_t i = 0; i < depth_topics.size(); i++) {
-    std::vector<string> depth_plus_rgb_topic;
-    depth_plus_rgb_topic.push_back(depth_topics[i]);
-    depth_plus_rgb_topic.push_back(rgb_topics[i]);
-    synchronizers[i].setTopics(depth_plus_rgb_topic);
-    synchronizers[i].setTimeInterval(0.03);
-  }
 
-
-  float min_depth=0.3f;
-  float max_depth=5.f;
+  float min_depth=1.5f;
+  float max_depth=120.f;
 
   /// Pyramid Calculator
   ///
-  PDPPyramidGenerator pdp_pyramid_generator;
+  MPRPyramidGenerator mpr_pyramid_generator;
 
   std::vector<int> level_iterations;
-  Eigen::Isometry3f forced_offset;
-  forced_offset.setIdentity();
-  forced_offset.linear()=Eigen::AngleAxisf(1,Eigen::Vector3f(1,0,0)).toRotationMatrix();
-  pdp_pyramid_generator.mutableConfig().sensor_offset=forced_offset;
-  pdp_pyramid_generator.mutableConfig().min_depth=min_depth;
-  pdp_pyramid_generator.mutableConfig().max_depth=max_depth;
+  Eigen::Isometry3f offset;
+  offset.setIdentity();
+  
+  // forced_offset.linear()=Eigen::AngleAxisf(1,Eigen::Vector3f(1,0,0)).toRotationMatrix();
+  
+  //  mpr_pyramid_generator.mutableConfig().sensor_offset=forced_offset;
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
+  mpr_pyramid_generator.mutableConfig().camera_type=MPRPyramidLevel::Spherical;
+  mpr_pyramid_generator.mutableConfig().min_depth=min_depth;
+  mpr_pyramid_generator.mutableConfig().max_depth=max_depth;
+
+  mpr_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
+  mpr_pyramid_generator.mutableConfig().normals_max_endpoint_distance=10.f;
+  mpr_pyramid_generator.mutableConfig().normals_cross_region_range_col=2;
+  mpr_pyramid_generator.mutableConfig().normals_cross_region_range_row=2;
+  mpr_pyramid_generator.mutableConfig().normals_blur_region_size=2;
+  //  mpr_pyramid_generator.mutableConfig().depth_policy =   MPRPyramidGenerator::Config::Ignore;
+  // mpr_pyramid_generator.mutableConfig().normals_policy = MPRPyramidGenerator::Config::Ignore;
+  
   level_iterations.push_back(4);
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(4,4));
-  level_iterations.push_back(8);
-
-  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(8,8));
-  level_iterations.push_back(20);
-
   ///
-  PDPSolver full_solver;
+  MPRSolver full_solver;
   full_solver.mutableConfig().damping               = 1.;
   full_solver.mutableConfig().verbose               = solver_verbosity;
-  full_solver.mutableConfig().omega_intensity       = 1.;
+  full_solver.mutableConfig().omega_intensity       = 0.;
   full_solver.mutableConfig().omega_depth           = 1.;
   full_solver.mutableConfig().omega_normals          = 1.;
-
-  PDPSolver id_solver;
-  id_solver.mutableConfig()=full_solver.mutableConfig();
-  id_solver.mutableConfig().omega_normals          = 0.;
-
-  PDPSolver dn_solver;
-  dn_solver.mutableConfig() = full_solver.mutableConfig();
-  dn_solver.mutableConfig().omega_intensity       = 0.;
-
+  full_solver.mutableConfig().depth_error_rejection_threshold = 3.f;
+  full_solver.mutableConfig().kernel_chi_threshold = .1f;
   bool pyramid_init = false;
 
   /// Stats
@@ -152,19 +122,12 @@ int main(int argc, char** argv) {
   MessageReader reader;
   reader.open(filename);
 
-  MessageWriter writer;
-  bool writing = false;
-  if (!output_filename.empty()) {
-    writer.open(output_filename);
-    writing = true;
-  }
-
   // The transform
   Eigen::Isometry3f odom;
   odom.setIdentity();
 
   // The Cloud and pyramid
-  PDPPyramidLevelVector previous_pyramid;
+  MPRPyramidLevelVector previous_pyramid;
 
   // Transfor to be found by the solver
   Vector6f guess_t;
@@ -173,82 +136,73 @@ int main(int argc, char** argv) {
 
   int image_id = 0;
 
+  int skip=1;
   int count=0;
   cerr << "init complete" << endl;
   Float3Image  total_error_image;
   Float3Image  total_pyramid_image;
-
+  Eigen::Isometry3f previous_odom=Eigen::Isometry3f::Identity();
   while (reader.good()) {
+    
     BaseMessage* msg = reader.readMessage();
     if (!msg) { continue; }
-    BaseImageMessage* base_img = dynamic_cast<BaseImageMessage*>(msg);
-    if (!base_img) {
+    SphericalImageMessage* spherical_msg = dynamic_cast<SphericalImageMessage*>(msg);
+    if (!spherical_msg) {
       delete msg;
       continue;
     }
 
-    synchronizers[0].putMessage(base_img);
-    if (! synchronizers[0].messagesReady()) {
-      continue;
-    }
-    cerr << "messages ready" << endl;
-    count++;
-    if (count<skip){
-      synchronizers[0].reset();
-      continue;
-    }
-    count=0;
-
-    PinholeImageMessage *depth_msg = 0, *rgb_msg = 0;
-    depth_msg =
-      dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
-    rgb_msg =
-      dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
-
-    if (!depth_msg || ! rgb_msg) { continue; }
-
-    RGBImage rgb_image;
+    Eigen::Isometry3f  odom=spherical_msg->odometry();
+    
     RawDepthImage depth_image;
-    rgb_msg->image().copyTo(rgb_image);
-    depth_msg->image().copyTo(depth_image);
-    const Eigen::Matrix3f K = depth_msg->cameraMatrix();
-    synchronizers[0].reset();
-
+    spherical_msg->image().copyTo(depth_image);
+    
+    const int rows = depth_image.rows;
+    const int cols = depth_image.cols;
+    RGBImage rgb_image_pece;
+    rgb_image_pece.create(rows, cols);
+    rgb_image_pece = cv::Vec3b(0,0,0);
+    
+    const Eigen::Vector4f& K_fuck = spherical_msg->cameraMatrix();
+    Eigen::Matrix3f K;
+    convertCameraMatrix(K, K_fuck, /*rows*/0, cols); ///// BART CHECK THIS
+    
     if (!pyramid_init) {
 
       // set camera matrix, rows, cols
-      const int rows = rgb_image.rows;
-      const int cols = rgb_image.cols;
-      pdp_pyramid_generator.mutableConfig().rows=rows;
-      pdp_pyramid_generator.mutableConfig().cols=cols;
+      mpr_pyramid_generator.mutableConfig().rows=rows;
+      mpr_pyramid_generator.mutableConfig().cols=cols;
 
-      pdp_pyramid_generator.mutableConfig().camera_matrix=K;
+      mpr_pyramid_generator.mutableConfig().camera_matrix=K;
+      mpr_pyramid_generator.mutableConfig().sensor_offset=spherical_msg->offset();
 
+      cerr << "offset: " << endl;
+      cerr <<mpr_pyramid_generator.mutableConfig().sensor_offset.matrix() << endl;
       cerr << "Min Max Depths: "
-	   << pdp_pyramid_generator.mutableConfig().min_depth << " "
-	   << pdp_pyramid_generator.mutableConfig().max_depth << endl;
+	   << mpr_pyramid_generator.mutableConfig().min_depth << " "
+	   << mpr_pyramid_generator.mutableConfig().max_depth << endl;
 
       pyramid_init = true;
     }
 
 
-    // compute a test on PDPPyramidGenerator
-    pdp_pyramid_generator.setImages(depth_image, rgb_image);
-    pdp_pyramid_generator.compute();
+    // compute a test on MPRPyramidGenerator
+    mpr_pyramid_generator.setImages(depth_image, rgb_image_pece);
+    mpr_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pdp_pyramid_generator.pyramid();
+      previous_pyramid=mpr_pyramid_generator.pyramid();
+      previous_odom = odom;
       continue;
     }
 
-    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
+    const MPRPyramidLevelVector& pyramid_levels=mpr_pyramid_generator.pyramid();
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)
-    full_solver.setT();
-    id_solver.setT();
-    dn_solver.setT();
-
+    full_solver.setT( previous_odom.inverse()*odom);
+    previous_odom = odom;
+    
     int idx = pyramid_levels.size() - 1;
 
     bool next_image = false;
@@ -261,7 +215,7 @@ int main(int argc, char** argv) {
 	next_image = false;
 	break;
       }
-      const PDPPyramidLevel& pyr=pyramid_levels[idx];
+      const MPRPyramidLevel& pyr=pyramid_levels[idx];
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
 
       cerr << "showing images" << endl;
@@ -277,12 +231,6 @@ int main(int argc, char** argv) {
       full_solver.setCloud(previous_cloud);
       full_solver.setPyramidLevel(pyr);
 
-      id_solver.setCloud(previous_cloud);
-      id_solver.setPyramidLevel(pyr);
-
-      dn_solver.setCloud(previous_cloud);
-      dn_solver.setPyramidLevel(pyr);
-
       int computed_iteration = 0;
       bool next_scale = false;
 
@@ -292,8 +240,8 @@ int main(int argc, char** argv) {
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
 	std::cerr << "Image_ID: " << image_id
-		  << "\tLev_scale: " << pdp_pyramid_generator.mutableConfig().scales[idx].first
-		  << " " << pdp_pyramid_generator.mutableConfig().scales[idx].second
+		  << "\tLev_scale: " << mpr_pyramid_generator.mutableConfig().scales[idx].first
+		  << " " << mpr_pyramid_generator.mutableConfig().scales[idx].second
 		  << "\t iteration: " << computed_iteration++ << std::endl;
 	bool same_frame=true;
 	bool optimize=false;
@@ -360,14 +308,13 @@ int main(int argc, char** argv) {
 
 	  if (optimize) {
 	    full_solver.compute();
-	    id_solver.compute();
-	    dn_solver.compute();
 	    const float min_value = 0.001;
 
 	    std::cerr << "T:     " << guess_t.transpose() << std::endl;
 	    const Eigen::Isometry3f& T = guess_T * full_solver.T();
 	    std::cerr << "I+D+N: ";
             std::cerr << "chi: " << full_solver.totalChi() << endl;
+            std::cerr << "num_inliers: " << full_solver.numInliers() << endl;
 	    std::cerr << "chi diff: "
               << fabs(full_solver.totalChi() - prev_error) << endl;
             std::cerr << "iteration: " << computed_iteration++ << std::endl;
@@ -375,23 +322,7 @@ int main(int argc, char** argv) {
 	    printTransform(t2v(T), min_value);
 	    std::cerr << endl;
 
-	    const Eigen::Isometry3f& T_id = guess_T * id_solver.T();
-	    std::cerr << "I+D:   ";
-	    std::cerr << "chi: " << id_solver.totalChi() << endl;
-	    printTransform(t2v(T_id), min_value);
-	    std::cerr << endl;
-
-	    const Eigen::Isometry3f& T_dn = guess_T * dn_solver.T();
-	    std::cerr << "chi: " << dn_solver.totalChi() << endl;
-	    std::cerr << "D+N:   ";
-	    printTransform(t2v(T_dn),min_value);
-	    std::cerr << endl;
-
-	    std::vector<cv::Mat> error_images(3);
-	    error_images[0]=full_solver.getTiledErrorImage();
-	    error_images[1]=id_solver.getTiledErrorImage();
-	    error_images[2]=dn_solver.getTiledErrorImage();
-	    tileImages(total_error_image, error_images, false);
+	    total_error_image=full_solver.getTiledErrorImage();
 
 	    if (! total_error_image.empty())
 	      cv::imshow(result_window_name, total_error_image);

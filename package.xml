@@ -1,11 +1,11 @@
 <?xml version="1.0"?>
 <package>
-  <name>srrg_projective_icp</name>
+  <name>srrg_mpr</name>
   <version>0.0.0</version>
-  <description>The srrg_projective_icp package</description>
-  <maintainer email="bart@todo.todo">bart</maintainer>
-  <maintainer email="igor@todo.todo">igor</maintainer>
-  <license>TODO</license>
+  <description>The srrg_mpr package</description>
+  <maintainer email="dellacorte@dis.uniroma1.it">Bartolomeo Della Corte</maintainer>
+  <maintainer email="igor.bogoslavskyi@uni-bonn.de">Igor Bogoslavskyi</maintainer>
+  <license>FreeBSD</license>
 
   <buildtool_depend>catkin</buildtool_depend>
 

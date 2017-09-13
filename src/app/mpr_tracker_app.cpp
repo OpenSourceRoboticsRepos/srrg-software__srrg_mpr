@@ -7,10 +7,10 @@
 #include "srrg_messages/message_timestamp_synchronizer.h"
 #include "srrg_messages/message_reader.h"
 #include "srrg_messages/message_writer.h"
-#include "srrg_projective_icp/pdp_pyramid_generator.h"
-#include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pdp_utils.h"
-#include "srrg_projective_icp/pdp_tracker.h"
+#include "srrg_mpr/mpr_pyramid_generator.h"
+#include "srrg_mpr/mpr_solver.h"
+#include "srrg_mpr/mpr_utils.h"
+#include "srrg_mpr/mpr_tracker.h"
 #include "srrg_boss/serializer.h"
 
 #include <iomanip>
@@ -20,8 +20,8 @@
 
 using namespace std;
 using namespace srrg_core;
-using namespace srrg_projective_icp;
-typedef std::map<std::string, PDPTracker::Config> StringPDPTrackerConfigMap;
+using namespace srrg_mpr;
+typedef std::map<std::string, MPRTracker::Config> StringMPRTrackerConfigMap;
 
 #include <math.h>
 // VELODYNE64 has 2deg of positive rays and and 24.9deg of negative.
@@ -30,17 +30,17 @@ const float VELODYNE_POSITIVE_RAYS = 2.0*M_PI/180.0;
 const float VELODYNE_IMAGE_CENTER_SHIFT =  11.45*M_PI/180.0;
 // i.e. (26.9/2)-2, (velodyne fov/2 - positive rays)
 // 
-Eigen::Isometry3f T_pdp2Kitti, T_pdp2Kitti_inv;
+Eigen::Isometry3f T_mpr2Kitti, T_mpr2Kitti_inv;
 
-StringPDPTrackerConfigMap configs;
+StringMPRTrackerConfigMap configs;
 
 void initConfigs() {
-  PDPTracker::Config c_base;
+  MPRTracker::Config c_base;
 
   c_base.pyramid.min_depth=.3;
   c_base.pyramid.max_depth=10;
 
-  PDPTracker::Config c_320x240=c_base;
+  MPRTracker::Config c_320x240=c_base;
   c_320x240.pyramid.scales.push_back(std::make_pair(2,2));
   c_320x240.levels_iterations.push_back(3);
   c_320x240.pyramid.scales.push_back(std::make_pair(4,4));
@@ -48,14 +48,14 @@ void initConfigs() {
 
   configs.insert(std::make_pair("320x240", c_320x240));
 
-  // PDPTracker::Config c_640x480=c_base;
+  // MPRTracker::Config c_640x480=c_base;
   // c_640x480.pyramid.scales.push_back(std::make_pair(4,4));
   // c_640x480.levels_iterations.push_back(3);
   // c_640x480.pyramid.scales.push_back(std::make_pair(8,8));
   // c_640x480.levels_iterations.push_back(30);
   // configs.insert(std::make_pair("640x480", c_640x480));
 
-  PDPTracker::Config c_640x480=c_base;
+  MPRTracker::Config c_640x480=c_base;
   c_640x480.pyramid.scales.push_back(std::make_pair(8,8));
   c_640x480.levels_iterations.push_back(20);
   c_640x480.pyramid.scales.push_back(std::make_pair(16,16));
@@ -63,7 +63,7 @@ void initConfigs() {
   configs.insert(std::make_pair("640x480", c_640x480));
 
 
-  PDPTracker::Config c_kinectv2=c_base;
+  MPRTracker::Config c_kinectv2=c_base;
   c_kinectv2.pyramid.scales.push_back(std::make_pair(4,4));
   c_kinectv2.levels_iterations.push_back(30);
   c_kinectv2.pyramid.scales.push_back(std::make_pair(8,8));
@@ -71,8 +71,8 @@ void initConfigs() {
   c_kinectv2.solver.omega_intensity = 0.f;
   configs.insert(std::make_pair("kinectv2", c_kinectv2));
 
-  PDPTracker::Config c_720x120_spherical;
-  c_720x120_spherical.pyramid.camera_type = PDPPyramidLevel::Spherical;
+  MPRTracker::Config c_720x120_spherical;
+  c_720x120_spherical.pyramid.camera_type = MPRPyramidLevel::Spherical;
   c_720x120_spherical.pyramid.normals_max_endpoint_distance=1.f;
   c_720x120_spherical.pyramid.normals_cross_region_range_col=2;
   c_720x120_spherical.pyramid.normals_cross_region_range_row=2;
@@ -86,8 +86,8 @@ void initConfigs() {
   c_720x120_spherical.solver.kernel_chi_threshold = .1;
   configs.insert(std::make_pair("720x120_spherical", c_720x120_spherical));
 
-  PDPTracker::Config c_velodyne64;
-  c_velodyne64.pyramid.camera_type = PDPPyramidLevel::Spherical;
+  MPRTracker::Config c_velodyne64;
+  c_velodyne64.pyramid.camera_type = MPRPyramidLevel::Spherical;
   c_velodyne64.pyramid.normals_max_endpoint_distance=15.f;
   c_velodyne64.pyramid.normals_cross_region_range_col=1;
   c_velodyne64.pyramid.normals_cross_region_range_row=2;
@@ -118,7 +118,7 @@ const char* banner[] = {
   "-t <string>                 depth image topic name, as in the txtio file",
   "-rgbt <string>              rgb image topic name, as in the txtio file",
   "-o <string>                 output dump file with odometry computed by "
-  "projective_icp",
+  "mpr",
   "-eval<string>               output dump file with odometry in evaluation ",
   "format",
   "-show-images      <flag>     show processed images",
@@ -262,9 +262,9 @@ int main(int argc, char** argv) {
   R << 0, -1, 0,
     0, 0, -1,
     1, 0, 0;
-  T_pdp2Kitti.setIdentity();
-  T_pdp2Kitti.linear() = R;
-  T_pdp2Kitti_inv = T_pdp2Kitti.inverse();
+  T_mpr2Kitti.setIdentity();
+  T_mpr2Kitti.linear() = R;
+  T_mpr2Kitti_inv = T_mpr2Kitti.inverse();
 
   Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(
       Eigen::AngleAxisf(VELODYNE_IMAGE_CENTER_SHIFT, Eigen::Vector3f::UnitZ()));
@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
-  PDPTracker tracker;
+  MPRTracker tracker;
   tracker.setup();
 
   auto config_it=configs.find(config_name);
@@ -314,7 +314,7 @@ int main(int argc, char** argv) {
   tracker.mutableConfig().keyframe_max_rotation = keyframe_rot;
   tracker.mutableConfig().verbose = verbose;
 
-  if(tracker.mutableConfig().pyramid.camera_type ==  PDPPyramidLevel::Spherical)
+  if(tracker.mutableConfig().pyramid.camera_type ==  MPRPyramidLevel::Spherical)
     image_type = Spherical;
 
   /// Stats
@@ -353,7 +353,7 @@ int main(int argc, char** argv) {
   previous_odom.setIdentity();
   motion_model_odom.setIdentity();
 
-  std::vector<PDPStats, Eigen::aligned_allocator<PDPStats> > stats_history;
+  std::vector<MPRStats, Eigen::aligned_allocator<MPRStats> > stats_history;
   int seq = -1;
   while (reader.good()) {
 
@@ -487,20 +487,20 @@ int main(int argc, char** argv) {
     odom = tracker.globalT();
     motion_model_odom = motion_model_old_odom.inverse() * odom;
 
-    const PDPStats& stats = tracker.stats();
+    const MPRStats& stats = tracker.stats();
     if (stats.is_keyframe){
       num_keyframes++;
     }
     line_stream << "keyframe num: " << num_keyframes << endl;
 
     for (int idx = stats.size() - 1; idx >= 0; --idx) {
-      const PDPLevelStats& level_stats = stats[idx];
+      const MPRLevelStats& level_stats = stats[idx];
       const int num_iterations = level_stats.iterations.size();
       line_stream << "Level: " << " { num: " << idx << ", "
 		  << "iter: " << num_iterations << ", "
 		  << "points: " << level_stats.cloud_size << ", ";
-      const PDPIterationStats& start_iteration_stats=*level_stats.iterations.begin();
-      const PDPIterationStats& end_iteration_stats=*level_stats.iterations.rbegin();
+      const MPRIterationStats& start_iteration_stats=*level_stats.iterations.begin();
+      const MPRIterationStats& end_iteration_stats=*level_stats.iterations.rbegin();
       line_stream << "chi: [" << start_iteration_stats.chi << ", " << end_iteration_stats.chi <<"], ";
       line_stream << "inliers: [" << start_iteration_stats.num_inliers << ", " << end_iteration_stats.num_inliers <<"] }\n";
 
@@ -544,7 +544,7 @@ int main(int argc, char** argv) {
       }else{ //kitti style
 	//first rotate the poses to be compliant with the reference frames (x -> z and so on)
 	//then apply the pitch rotation due to velodyne fov, then add the relative motion
-	kitti_odom = kitti_odom * (T_pdp2Kitti * motion_model_odom * T_pdp2Kitti_inv);
+	kitti_odom = kitti_odom * (T_mpr2Kitti * motion_model_odom * T_mpr2Kitti_inv);
 	Eigen::Isometry3f kitti_odom_image_shifted = T_velodyne_image_center_shift * kitti_odom;
 	for(uint8_t r = 0; r < 3; ++r)
 	  for(uint8_t c = 0; c < 4; ++c)
@@ -598,7 +598,7 @@ int main(int argc, char** argv) {
   if (writing) {
 
     cerr << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
-      "the output of the projective_icp reconstruction typing:\n\n\t";
+      "the output of the mpr reconstruction typing:\n\n\t";
     cerr << "rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app -config do_nothing -bpr 10 ";
     if(image_type == Spherical)
       cerr << "-aligner spherical -max_distance 120.0 ";

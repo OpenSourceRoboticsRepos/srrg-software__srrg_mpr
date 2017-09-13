@@ -2,9 +2,9 @@
 #include <iostream>
 #include <srrg_types/cloud_3d.h>
 #include <vector>
-#include "pdp_pyramid.h"
+#include "mpr_pyramid.h"
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
 
   /**
      Pyramid Generator class. Follows the init, set, compute paradigm.
@@ -26,7 +26,7 @@ namespace srrg_projective_icp {
      You can copy the result if you need
   */
   
-  class PDPPyramidGenerator {
+  class MPRPyramidGenerator {
 
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -52,24 +52,24 @@ namespace srrg_projective_icp {
       FilterPolicy intensity_policy         = Ignore;
       FilterPolicy depth_policy             = Suppress;
       FilterPolicy normals_policy           = Clamp;
-      PDPPyramidLevel::CameraType camera_type = PDPPyramidLevel::Pinhole;
+      MPRPyramidLevel::CameraType camera_type = MPRPyramidLevel::Pinhole;
       std::vector<std::pair<int, int> > scales; // scaling for rows and cols
     };  
 
     //! policy to filter the derivatives
     enum FilterPolicy { Ignore, Suppress, Clamp };
 
-    PDPPyramidGenerator();
+    MPRPyramidGenerator();
 
     // d_tors
-    ~PDPPyramidGenerator() {}
+    ~MPRPyramidGenerator() {}
 
     //! sets the images. Remember to call compute() affterwards
     void setImages(const srrg_core::RawDepthImage& raw_depth,
 		   const srrg_core::RGBImage& raw_rgb);
 
     //! retrieves the pyramid vector calculated after compute
-    inline PDPPyramid& pyramid() {return _pyramid;}
+    inline MPRPyramid& pyramid() {return _pyramid;}
 
     //! calculates the pyramid (stored in _pyramid)
     //! based on the configuration set
@@ -84,7 +84,7 @@ namespace srrg_projective_icp {
     bool _containers_ready;
     Config _config;
     
-    PDPPyramid _pyramid;
+    MPRPyramid _pyramid;
     
     //! prepares the storage
     void prepareContainers();
@@ -95,9 +95,9 @@ namespace srrg_projective_icp {
 			  const srrg_core::RGBImage& rgb_image);
 
     // computes the derivatives and applies the filtering
-    void computeDerivatives(PDPPyramidLevel& level);
+    void computeDerivatives(MPRPyramidLevel& level);
 
-    void makeCloud(PDPPyramidLevel& level,
+    void makeCloud(MPRPyramidLevel& level,
 		   const Float3Image& direction_vectors);
 
 
@@ -123,7 +123,7 @@ namespace srrg_projective_icp {
     // normals after cross product
     Float3Image _cross_normals;
 
-    PDPPyramidLevel _top_pyramid;
+    MPRPyramidLevel _top_pyramid;
     
     // this contains some per level temporaries
     // rewritten during the iterations to avoid newing stuff

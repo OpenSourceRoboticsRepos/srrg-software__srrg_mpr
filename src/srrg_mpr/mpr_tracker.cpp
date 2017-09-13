@@ -1,24 +1,24 @@
-#include "pdp_tracker.h"
+#include "mpr_tracker.h"
 #include "srrg_system_utils/system_utils.h"
 
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using srrg_core::getTime;
   using namespace std;
   
-  void PDPTracker::setImages(const srrg_core::RawDepthImage& raw_depth,
+  void MPRTracker::setImages(const srrg_core::RawDepthImage& raw_depth,
 			      const srrg_core::RGBImage& raw_rgb) {
-    PDPAligner::setMovingImages(raw_depth, raw_rgb);
+    MPRAligner::setMovingImages(raw_depth, raw_rgb);
   }
 
 
-  void PDPTracker::setup(){
+  void MPRTracker::setup(){
     if (!_config_ptr)
       _config_ptr=new Config;
-    PDPAligner::_config_ptr=_config_ptr;
+    MPRAligner::_config_ptr=_config_ptr;
   }
 
-  PDPTracker::Config& PDPTracker::mutableConfig() {
+  MPRTracker::Config& MPRTracker::mutableConfig() {
     cerr << "Tracker::using non const accessor" << endl;
     if (_config_ptr==nullptr) {
       throw std::runtime_error("config invalid. Call setup() after construction");
@@ -27,14 +27,14 @@ namespace srrg_projective_icp {
     return *_config_ptr;
   }
 
-  const PDPTracker::Config& PDPTracker::constConfig() const {
+  const MPRTracker::Config& MPRTracker::constConfig() const {
     if (_config_ptr==nullptr) {
       throw std::runtime_error("config invalid. Call setup() after construction");
     }
     return *_config_ptr;
   }
 
-  void PDPTracker::compute() {
+  void MPRTracker::compute() {
     using namespace std;
     init();
     

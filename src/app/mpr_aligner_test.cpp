@@ -6,17 +6,17 @@
 #include "srrg_messages/message_timestamp_synchronizer.h"
 #include "srrg_messages/message_reader.h"
 #include "srrg_messages/message_writer.h"
-#include "srrg_projective_icp/pdp_pyramid_generator.h"
-#include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pdp_utils.h"
-#include "srrg_projective_icp/pdp_aligner.h"
+#include "srrg_mpr/mpr_pyramid_generator.h"
+#include "srrg_mpr/mpr_solver.h"
+#include "srrg_mpr/mpr_utils.h"
+#include "srrg_mpr/mpr_aligner.h"
 
 //uncomment for timing stats
 #define __PROFILE__
 
 using namespace std;
 using namespace srrg_core;
-using namespace srrg_projective_icp;
+using namespace srrg_mpr;
 
 const char* banner[] = {
     "\n\nUsage:   "
@@ -28,7 +28,7 @@ const char* banner[] = {
     "-omega-intensity <float>    set omega for intensity channel (default 1.f)"
     "-omega-depth     <float>    set omega for intensity channel (default 1.f)"
     "-omega-normals   <float>    set omega for normals channel (default 1.f)"
-    "projective_icp",
+    "mpr",
     "-h                          this help\n", 0};
 
 
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
     synchronizers[i].setTimeInterval(0.03);
   }
 
-  PDPAligner aligner;
+  MPRAligner aligner;
   aligner.setup();
   
   std::vector<int> level_iterations;
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
 
   /// Minimal Solver
   ///
-  PDPSolver solver;
+  MPRSolver solver;
   aligner.mutableConfig().solver.omega_intensity = omega_intensity;
   aligner.mutableConfig().solver.omega_depth     = omega_depth;
   aligner.mutableConfig().solver.omega_normals   = omega_normals;
@@ -205,15 +205,15 @@ int main(int argc, char** argv) {
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
 
     aligner.compute();
-    const PDPStats& stats = aligner.stats();
+    const MPRStats& stats = aligner.stats();
     for (int idx = stats.size() - 1; idx >= 0; --idx) {
-      const PDPLevelStats& level_stats = stats[idx];
+      const MPRLevelStats& level_stats = stats[idx];
       const int num_iterations = level_stats.iterations.size();
       line_stream << "Level: " << " { num: " << idx << ", "
 	          << "iter: " << num_iterations << ", "
 		  << "points: " << level_stats.cloud_size << ", ";
-      const PDPIterationStats& start_iteration_stats=*level_stats.iterations.begin();
-      const PDPIterationStats& end_iteration_stats=*level_stats.iterations.rbegin();
+      const MPRIterationStats& start_iteration_stats=*level_stats.iterations.begin();
+      const MPRIterationStats& end_iteration_stats=*level_stats.iterations.rbegin();
       line_stream << "chi: [" << start_iteration_stats.chi << ", " << end_iteration_stats.chi <<"], ";
       line_stream << "inliers: [" << start_iteration_stats.num_inliers << ", " << end_iteration_stats.num_inliers <<"] }\n";
       
@@ -263,7 +263,7 @@ int main(int argc, char** argv) {
   if (writing) {
     cerr
         << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
-           "the output of the projective_icp reconstruction typing:\n"
+           "the output of the mpr reconstruction typing:\n"
         << "\n\t rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app "
            "-config "
            "do_nothing -bpr 10 -t "

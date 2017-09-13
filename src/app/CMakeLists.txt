@@ -1,60 +1,56 @@
 include_directories(".")
 
-add_executable(pdp_tracker_app pdp_tracker_app.cpp)
-target_link_libraries(pdp_tracker_app
-  projective_icp
+add_executable(mpr_tracker_app mpr_tracker_app.cpp)
+target_link_libraries(mpr_tracker_app
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
 
-add_executable(pdp_convergence_test_app pdp_convergence_test_app.cpp)
-target_link_libraries(pdp_convergence_test_app
-  projective_icp
+add_executable(mpr_convergence_test_app mpr_convergence_test_app.cpp)
+target_link_libraries(mpr_convergence_test_app
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
 
-add_executable(pdp_convergence_spherical_app pdp_convergence_spherical_app.cpp)
-target_link_libraries(pdp_convergence_spherical_app
-  projective_icp
+add_executable(mpr_convergence_spherical_app mpr_convergence_spherical_app.cpp)
+target_link_libraries(mpr_convergence_spherical_app
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
 
-add_executable(pdp_convergence_velodyne_app pdp_convergence_velodyne_app.cpp)
-target_link_libraries(pdp_convergence_velodyne_app
-  projective_icp
+add_executable(mpr_convergence_velodyne_app mpr_convergence_velodyne_app.cpp)
+target_link_libraries(mpr_convergence_velodyne_app
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
 
-
-add_executable(pdp_aligner_test pdp_aligner_test.cpp)
-target_link_libraries(pdp_aligner_test
-  projective_icp
+add_executable(mpr_aligner_test mpr_aligner_test.cpp)
+target_link_libraries(mpr_aligner_test
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
 
-
-add_executable(pdp_log_loader_test pdp_log_loader.cpp)
-target_link_libraries(pdp_log_loader_test
-  projective_icp
+add_executable(mpr_log_loader_test mpr_log_loader.cpp)
+target_link_libraries(mpr_log_loader_test
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}
  )
 
-
-
-add_executable(pdp_velodyne_loader pdp_velodyne_loader.cpp)
-target_link_libraries(pdp_velodyne_loader
-  projective_icp
+add_executable(mpr_velodyne_loader mpr_velodyne_loader.cpp)
+target_link_libraries(mpr_velodyne_loader
+  mpr
   ${OpenCV_LIBS}
   ${Boost_LIBRARIES}
   ${catkin_LIBRARIES}

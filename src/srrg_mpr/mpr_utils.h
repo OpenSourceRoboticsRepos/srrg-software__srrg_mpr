@@ -2,7 +2,7 @@
 #include "srrg_types/defs.h"
 #include "srrg_types/cloud_3d.h"
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using namespace srrg_core;
   
   Float3Image replicateChannels(const FloatImage& src);

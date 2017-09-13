@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 2.8.3)
-project(srrg_projective_icp)
+project(srrg_mpr)
 
 #set the default path for built executables to the "bin" directory
 set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)
@@ -59,7 +59,7 @@ find_package(PythonLibs 2.7)
 ## DEPENDS: system dependencies of this project that dependent projects also need
   catkin_package(
     INCLUDE_DIRS src
-    LIBRARIES projective_icp
+    LIBRARIES mpr
     CATKIN_DEPENDS srrg_core
     #  DEPENDS system_lib
     )

@@ -5,7 +5,7 @@
 #include <srrg_types/vector_2d.h>
 #include <vector>
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using srrg_core::Float3Image;
   using srrg_core::RawDepthImage;
   using srrg_core::Float5Image;
@@ -26,15 +26,15 @@ namespace srrg_projective_icp {
      derivatives.col(0): col derivative
      derivatives.col(1): row derivative
    */
-  struct PDPPyramidImageEntry{
+  struct MPRPyramidImageEntry{
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     Vector5f   point;
     Matrix5_2f derivatives;
   };
 
   // this is basically a 2D grid of points
-  typedef srrg_core::Vector2D<PDPPyramidImageEntry, Eigen::aligned_allocator<PDPPyramidImageEntry> >
-  PDPPyramidImage;
+  typedef srrg_core::Vector2D<MPRPyramidImageEntry, Eigen::aligned_allocator<MPRPyramidImageEntry> >
+  MPRPyramidImage;
 
   /**
      IT IS MEANT TO BE A STUPID STORAGE OBJECT
@@ -49,19 +49,19 @@ namespace srrg_projective_icp {
 
      can be initialized from three separate channels
      It only supprts bilinear interpolation
-     It is written by the PDPPyramidGenerator. All others should just read from it.
+     It is written by the MPRPyramidGenerator. All others should just read from it.
 
      The data can be exported in cv images using the getChannel function.
    */
-  struct PDPPyramidLevel {
+  struct MPRPyramidLevel {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
     enum CameraType { Pinhole, Spherical };
 
     //ctor, allocates storage
-    PDPPyramidLevel(int rows_=0, int cols_=0);
+    MPRPyramidLevel(int rows_=0, int cols_=0);
 
-    PDPPyramidLevel(const PDPPyramidLevel& other) = default;
-    PDPPyramidLevel& operator=(const PDPPyramidLevel& other) = default;
+    MPRPyramidLevel(const MPRPyramidLevel& other) = default;
+    MPRPyramidLevel& operator=(const MPRPyramidLevel& other) = default;
 
     //resize_operator, allocates storage
     void resize(int rows_, int cols_);
@@ -99,10 +99,10 @@ namespace srrg_projective_icp {
     // @param dest is the pyramid level where to write.
     // The scaling factor is inferred by the destination. Rows and cols of dest
     // of dest should be perfect dividers of rows and dest of the current object;
-    void scale(PDPPyramidLevel& dest) const;
+    void scale(MPRPyramidLevel& dest) const;
 
     UnsignedCharImage mask;        //< invalid pizels are 1
-    PDPPyramidImage image;    //< image with all stuff;
+    MPRPyramidImage image;    //< image with all stuff;
 
     float min_depth;                 //< minimum depth of the cloud
     float max_depth;                 //< max depth of the cloud
@@ -116,6 +116,6 @@ namespace srrg_projective_icp {
 
 
   // vector to store a pyramid of images
-  typedef std::vector<PDPPyramidLevel, Eigen::aligned_allocator<PDPPyramidLevel> > PDPPyramidLevelVector;
-  typedef PDPPyramidLevelVector PDPPyramid;
+  typedef std::vector<MPRPyramidLevel, Eigen::aligned_allocator<MPRPyramidLevel> > MPRPyramidLevelVector;
+  typedef MPRPyramidLevelVector MPRPyramid;
 }

@@ -11,13 +11,13 @@
 #include <srrg_messages/spherical_image_message.h>
 #include <iostream>
 #include <vector>
-#include "srrg_projective_icp/pdp_pyramid_generator.h"
-#include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pdp_utils.h"
+#include "srrg_mpr/mpr_pyramid_generator.h"
+#include "srrg_mpr/mpr_solver.h"
+#include "srrg_mpr/mpr_utils.h"
 
 using namespace std;
 using namespace srrg_core;
-using namespace srrg_projective_icp;
+using namespace srrg_mpr;
 using Cloud=srrg_core::Cloud3D;
 
 bool input_image_placed = false;
@@ -46,7 +46,7 @@ const char* banner[] = {
   "-t <string>                 depth image topic name, as in the txtio file",
   "-rgbt <string>              rgb image topic name, as in the txtio file",
   "-o <string>                 output dump file with odometry computed by "
-  "projective_icp",
+  "mpr",
   "-h                          this help\n", 0};
 
 int main(int argc, char** argv) {
@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
 
   /// Pyramid Calculator
   ///
-  PDPPyramidGenerator pdp_pyramid_generator;
+  MPRPyramidGenerator mpr_pyramid_generator;
 
   std::vector<int> level_iterations;
   Eigen::Isometry3f offset;
@@ -88,24 +88,24 @@ int main(int argc, char** argv) {
   
   // forced_offset.linear()=Eigen::AngleAxisf(1,Eigen::Vector3f(1,0,0)).toRotationMatrix();
   
-  //  pdp_pyramid_generator.mutableConfig().sensor_offset=forced_offset;
+  //  mpr_pyramid_generator.mutableConfig().sensor_offset=forced_offset;
 
-  pdp_pyramid_generator.mutableConfig().camera_type=PDPPyramidLevel::Spherical;
-  pdp_pyramid_generator.mutableConfig().min_depth=min_depth;
-  pdp_pyramid_generator.mutableConfig().max_depth=max_depth;
+  mpr_pyramid_generator.mutableConfig().camera_type=MPRPyramidLevel::Spherical;
+  mpr_pyramid_generator.mutableConfig().min_depth=min_depth;
+  mpr_pyramid_generator.mutableConfig().max_depth=max_depth;
 
-  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
-  pdp_pyramid_generator.mutableConfig().normals_max_endpoint_distance=1.f;
-  pdp_pyramid_generator.mutableConfig().normals_cross_region_range_col=2;
-  pdp_pyramid_generator.mutableConfig().normals_cross_region_range_row=2;
-  pdp_pyramid_generator.mutableConfig().normals_blur_region_size=1;
-  //  pdp_pyramid_generator.mutableConfig().depth_policy =   PDPPyramidGenerator::Config::Ignore;
-  // pdp_pyramid_generator.mutableConfig().normals_policy = PDPPyramidGenerator::Config::Ignore;
+  mpr_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
+  mpr_pyramid_generator.mutableConfig().normals_max_endpoint_distance=1.f;
+  mpr_pyramid_generator.mutableConfig().normals_cross_region_range_col=2;
+  mpr_pyramid_generator.mutableConfig().normals_cross_region_range_row=2;
+  mpr_pyramid_generator.mutableConfig().normals_blur_region_size=1;
+  //  mpr_pyramid_generator.mutableConfig().depth_policy =   MPRPyramidGenerator::Config::Ignore;
+  // mpr_pyramid_generator.mutableConfig().normals_policy = MPRPyramidGenerator::Config::Ignore;
   
   level_iterations.push_back(4);
 
   ///
-  PDPSolver full_solver;
+  MPRSolver full_solver;
   full_solver.mutableConfig().damping               = 1.;
   full_solver.mutableConfig().verbose               = solver_verbosity;
   full_solver.mutableConfig().omega_intensity       = 0.;
@@ -128,7 +128,7 @@ int main(int argc, char** argv) {
   odom.setIdentity();
 
   // The Cloud and pyramid
-  PDPPyramidLevelVector previous_pyramid;
+  MPRPyramidLevelVector previous_pyramid;
 
   // Transfor to be found by the solver
   Vector6f guess_t;
@@ -170,33 +170,33 @@ int main(int argc, char** argv) {
     if (!pyramid_init) {
 
       // set camera matrix, rows, cols
-      pdp_pyramid_generator.mutableConfig().rows=rows;
-      pdp_pyramid_generator.mutableConfig().cols=cols;
+      mpr_pyramid_generator.mutableConfig().rows=rows;
+      mpr_pyramid_generator.mutableConfig().cols=cols;
 
-      pdp_pyramid_generator.mutableConfig().camera_matrix=K;
-      pdp_pyramid_generator.mutableConfig().sensor_offset=spherical_msg->offset();
+      mpr_pyramid_generator.mutableConfig().camera_matrix=K;
+      mpr_pyramid_generator.mutableConfig().sensor_offset=spherical_msg->offset();
 
       cerr << "offset: " << endl;
-      cerr <<pdp_pyramid_generator.mutableConfig().sensor_offset.matrix() << endl;
+      cerr <<mpr_pyramid_generator.mutableConfig().sensor_offset.matrix() << endl;
       cerr << "Min Max Depths: "
-	   << pdp_pyramid_generator.mutableConfig().min_depth << " "
-	   << pdp_pyramid_generator.mutableConfig().max_depth << endl;
+	   << mpr_pyramid_generator.mutableConfig().min_depth << " "
+	   << mpr_pyramid_generator.mutableConfig().max_depth << endl;
 
       pyramid_init = true;
     }
 
 
-    // compute a test on PDPPyramidGenerator
-    pdp_pyramid_generator.setImages(depth_image, rgb_image_pece);
-    pdp_pyramid_generator.compute();
+    // compute a test on MPRPyramidGenerator
+    mpr_pyramid_generator.setImages(depth_image, rgb_image_pece);
+    mpr_pyramid_generator.compute();
 
     if (!previous_pyramid.size()){
-      previous_pyramid=pdp_pyramid_generator.pyramid();
+      previous_pyramid=mpr_pyramid_generator.pyramid();
       previous_odom = odom;
       continue;
     }
 
-    const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
+    const MPRPyramidLevelVector& pyramid_levels=mpr_pyramid_generator.pyramid();
 
     // reset the Solver transform to identity() (since here we are testing 1
     // vs 1 data)
@@ -215,7 +215,7 @@ int main(int argc, char** argv) {
 	next_image = false;
 	break;
       }
-      const PDPPyramidLevel& pyr=pyramid_levels[idx];
+      const MPRPyramidLevel& pyr=pyramid_levels[idx];
       const Cloud& previous_cloud=previous_pyramid[idx].cloud;
 
       cerr << "showing images" << endl;
@@ -240,8 +240,8 @@ int main(int argc, char** argv) {
       // continue computing, depending on the pressed key
       while(! next_image && ! next_scale) {
 	std::cerr << "Image_ID: " << image_id
-		  << "\tLev_scale: " << pdp_pyramid_generator.mutableConfig().scales[idx].first
-		  << " " << pdp_pyramid_generator.mutableConfig().scales[idx].second
+		  << "\tLev_scale: " << mpr_pyramid_generator.mutableConfig().scales[idx].first
+		  << " " << mpr_pyramid_generator.mutableConfig().scales[idx].second
 		  << "\t iteration: " << computed_iteration++ << std::endl;
 	bool same_frame=true;
 	bool optimize=false;

@@ -1,20 +1,19 @@
-#include "pdp_stats.h"
-namespace srrg_projective_icp {
+#include "mpr_stats.h"
+namespace srrg_mpr {
 
-
-  void PDPIterationStats::serialize(ObjectData& data, IdContext& context) {
+  void MPRIterationStats::serialize(ObjectData& data, IdContext& context) {
     data.setFloat("chi",chi);
     data.setInt("num_inliers", num_inliers);
     //T.matrix().toBOSS(data, "T" );
   }
 
-  void PDPIterationStats::deserialize(ObjectData& data, IdContext& context) {
+  void MPRIterationStats::deserialize(ObjectData& data, IdContext& context) {
     chi=data.getFloat("chi");
     num_inliers=data.getInt("num_inliers");
     //T.matrix().fromBOSS(data, "T" );
   }
 
-  void PDPLevelStats::serialize(ObjectData& data, IdContext& context){
+  void MPRLevelStats::serialize(ObjectData& data, IdContext& context){
     data.setInt("rows", rows);
     data.setInt("cols", cols);
     data.setInt("cloud_size", cloud_size);
@@ -29,7 +28,7 @@ namespace srrg_projective_icp {
     data.setField("iterations", adata);
   }
   
-  void PDPLevelStats::deserialize(ObjectData& data, IdContext& context){
+  void MPRLevelStats::deserialize(ObjectData& data, IdContext& context){
     rows=data.getInt("rows");
     cols=data.getInt("cols");
     cloud_size=data.getInt("cloud_size" );
@@ -43,7 +42,7 @@ namespace srrg_projective_icp {
     }
    }
 
-  double PDPStats::timeProjections() const {
+  double MPRStats::timeProjections() const {
     double t=0;
     for (const_iterator it=begin(); it!=end(); ++it) {
       t+=it->time_projections;
@@ -52,7 +51,7 @@ namespace srrg_projective_icp {
   }
 
 
-  double PDPStats::timeLinearize() const {
+  double MPRStats::timeLinearize() const {
     double t=0;
     for (const_iterator it=begin(); it!=end(); ++it) {
       t+=it->time_linearize;
@@ -60,7 +59,7 @@ namespace srrg_projective_icp {
     return t;
   }
  
-  void PDPStats::serialize(ObjectData& data, IdContext& context){
+  void MPRStats::serialize(ObjectData& data, IdContext& context){
     data.setBool("is_keyframe", is_keyframe);
     data.setDouble("time_pyr", time_pyramid);
     T.matrix().toBOSS(data, "T" );
@@ -74,7 +73,7 @@ namespace srrg_projective_icp {
     data.setField("levels", adata);
   }
   
-  void PDPStats::deserialize(ObjectData& data, IdContext& context){
+  void MPRStats::deserialize(ObjectData& data, IdContext& context){
     is_keyframe=data.getBool("is_keyframe");
     time_pyramid=data.getDouble("time_pyr");
     T.matrix().fromBOSS(data, "T" );
@@ -87,9 +86,9 @@ namespace srrg_projective_icp {
     }
    }
 
-  BOSS_REGISTER_CLASS(PDPStats)
-  BOSS_REGISTER_CLASS(PDPLevelStats)
-  BOSS_REGISTER_CLASS(PDPIterationStats)
+  BOSS_REGISTER_CLASS(MPRStats)
+  BOSS_REGISTER_CLASS(MPRLevelStats)
+  BOSS_REGISTER_CLASS(MPRIterationStats)
   
   
 }

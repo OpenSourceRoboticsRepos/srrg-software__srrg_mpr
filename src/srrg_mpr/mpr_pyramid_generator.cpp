@@ -1,14 +1,14 @@
 #include <srrg_image_utils/point_image_utils.h>
 #include <srrg_image_utils/depth_utils.h>
-#include "pdp_utils.h"
-#include "pdp_pyramid_generator.h"
+#include "mpr_utils.h"
+#include "mpr_pyramid_generator.h"
 
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using namespace std;
 
  
-  void PDPPyramidGenerator::WorkspaceEntry::resize(int rows, int cols){
+  void MPRPyramidGenerator::WorkspaceEntry::resize(int rows, int cols){
     this->rows=rows;
     this->cols=cols;
     direction_vectors.create(rows,cols);
@@ -20,11 +20,11 @@ namespace srrg_projective_icp {
 
   
   
-  PDPPyramidGenerator::PDPPyramidGenerator() {
+  MPRPyramidGenerator::MPRPyramidGenerator() {
     _containers_ready = false;
   }
 
-  void PDPPyramidGenerator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
+  void MPRPyramidGenerator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
 					   const srrg_core::RGBImage& rgb_image) {
     if (depth_image.size()!=cv::Size(_config.cols, _config.rows)) {
       cerr << depth_image.rows << "x" << depth_image.cols << endl;
@@ -37,7 +37,7 @@ namespace srrg_projective_icp {
   }
 
   
-  void PDPPyramidGenerator::setImages(const srrg_core::RawDepthImage& raw_depth,
+  void MPRPyramidGenerator::setImages(const srrg_core::RawDepthImage& raw_depth,
 				      const srrg_core::RGBImage& raw_rgb) {
     checkImageSizes(raw_depth, raw_rgb);
     _raw_depth = raw_depth;
@@ -56,7 +56,7 @@ namespace srrg_projective_icp {
     _intensity = _raw_intensity * (1. / 255);
   }
 
-  void PDPPyramidGenerator::prepareContainers() {
+  void MPRPyramidGenerator::prepareContainers() {
     if (_containers_ready) { return; }
     cerr << __PRETTY_FUNCTION__ << endl;
     if (_config.camera_matrix == Eigen::Matrix3f::Identity() || _config.rows == 0 || _config.cols == 0) {
@@ -72,8 +72,8 @@ namespace srrg_projective_icp {
       const float rows = (float)_config.rows/scale_row;
       const float cols = (float)_config.cols/scale_col;
 
-      PDPPyramidLevel& pyr=_pyramid[level_num];
-      pyr=PDPPyramidLevel(rows,cols);
+      MPRPyramidLevel& pyr=_pyramid[level_num];
+      pyr=MPRPyramidLevel(rows,cols);
       pyr.min_depth=_config.min_depth;
       pyr.max_depth=_config.max_depth;
 
@@ -87,10 +87,10 @@ namespace srrg_projective_icp {
       WorkspaceEntry& ws=_workspace[level_num];
       ws.resize(rows, cols);
       switch(constConfig().camera_type) {
-      case PDPPyramidLevel::Pinhole:
+      case MPRPyramidLevel::Pinhole:
 	srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K);
 	break;
-      case PDPPyramidLevel::Spherical:
+      case MPRPyramidLevel::Spherical:
 	srrg_core::initializeSphericalDirections(ws.direction_vectors, scaled_K);
 	break;
       default:
@@ -105,7 +105,7 @@ namespace srrg_projective_icp {
     _containers_ready = true;
   }
 
-  void PDPPyramidGenerator::computeDerivatives(PDPPyramidLevel&  pyr) {
+  void MPRPyramidGenerator::computeDerivatives(MPRPyramidLevel&  pyr) {
     using namespace srrg_core;
 
     // these are for the normalization
@@ -124,9 +124,9 @@ namespace srrg_projective_icp {
       // so we increment the pointers by 1 
 
       unsigned char* mask_ptr=pyr.mask.ptr<unsigned char>(r)+1;
-      PDPPyramidImageEntry* entry_ptr_r0=pyr.image.rowPtr(r-1)+1;
-      PDPPyramidImageEntry* entry_ptr=pyr.image.rowPtr(r)+1;
-      PDPPyramidImageEntry* entry_ptr_r1=pyr.image.rowPtr(r+1)+1;
+      MPRPyramidImageEntry* entry_ptr_r0=pyr.image.rowPtr(r-1)+1;
+      MPRPyramidImageEntry* entry_ptr=pyr.image.rowPtr(r)+1;
+      MPRPyramidImageEntry* entry_ptr_r1=pyr.image.rowPtr(r+1)+1;
 
       for (int c=1; c<cols-1;
 	   ++c,  ++mask_ptr, ++entry_ptr_r0, ++entry_ptr, ++entry_ptr_r1){
@@ -187,7 +187,7 @@ namespace srrg_projective_icp {
     }
   }
 
-  void PDPPyramidGenerator::makeCloud(PDPPyramidLevel& pyr,
+  void MPRPyramidGenerator::makeCloud(MPRPyramidLevel& pyr,
 				      const Float3Image& direction_vectors){
     int rows=pyr.rows;
     int cols=pyr.cols;
@@ -195,11 +195,11 @@ namespace srrg_projective_icp {
     int num_points=0;
     for (int r=0; r<rows; ++r){
       const unsigned char* mask_ptr= pyr.mask.empty() ? 0 : pyr.mask.ptr<const unsigned char>(r);
-      const PDPPyramidImageEntry* entry_ptr = pyr.image.rowPtr(r);
+      const MPRPyramidImageEntry* entry_ptr = pyr.image.rowPtr(r);
       const cv::Vec3f* dir_ptr=direction_vectors.ptr<const cv::Vec3f>(r);
       for (int c=0; c<cols; ++c, ++entry_ptr, ++dir_ptr) {
 	if (!mask_ptr || !*mask_ptr){
-	  const PDPPyramidImageEntry& entry = *entry_ptr;
+	  const MPRPyramidImageEntry& entry = *entry_ptr;
 	  srrg_core::RichPoint3D& cloud_point = pyr.cloud[num_points];
 	  Eigen::Map<const Eigen::Vector3f> dir(&((*dir_ptr)[0]));
 	  const float& intensity=entry.point(0);
@@ -224,7 +224,7 @@ namespace srrg_projective_icp {
   }
 
   
-  void PDPPyramidGenerator::compute() {
+  void MPRPyramidGenerator::compute() {
     using namespace std;
     using namespace srrg_core;
 
@@ -257,7 +257,7 @@ namespace srrg_projective_icp {
     // double start_time = srrg_core::getTime();
     size_t num_levels=_config.scales.size();
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
-      PDPPyramidLevel& pyr=_pyramid[level_num];
+      MPRPyramidLevel& pyr=_pyramid[level_num];
       WorkspaceEntry& ws=_workspace[level_num];
       cv::Size level_size(pyr.cols, pyr.rows);
       Cloud3D& current_cloud=pyr.cloud;
@@ -307,4 +307,4 @@ namespace srrg_projective_icp {
     double end_method = srrg_core::getTime();
   }
 
-}  // namespace srrg_projective_icp
+}  // namespace srrg_mpr

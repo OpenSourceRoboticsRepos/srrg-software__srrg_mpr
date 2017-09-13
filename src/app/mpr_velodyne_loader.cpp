@@ -11,9 +11,9 @@
 #include <iostream>
 #include <fstream>
 #include <vector>
-#include "srrg_projective_icp/pdp_pyramid_generator.h"
-#include "srrg_projective_icp/pdp_solver.h"
-#include "srrg_projective_icp/pdp_utils.h"
+#include "srrg_mpr/mpr_pyramid_generator.h"
+#include "srrg_mpr/mpr_solver.h"
+#include "srrg_mpr/mpr_utils.h"
 
 #include <dirent.h> //to folder navigation
 #include <math.h>
@@ -22,7 +22,7 @@
 
 using namespace std;
 using namespace srrg_core;
-using namespace srrg_projective_icp;
+using namespace srrg_mpr;
 
 // From VELODYNE64 specifications
 const float VELODYNE_HFOV = 360.0*M_PI/180.0;
@@ -156,7 +156,7 @@ void projectVelodyneCloud(FloatImage& depth_image,
 }
 
 const char* banner[] = {
-  "\n\nUsage:   rosrun srrg_projective_icp pdp_velodyne_loader <directory-with-bin>"
+  "\n\nUsage:   rosrun srrg_mpr mpr_velodyne_loader <directory-with-bin>"
   "\n",
   "Example:   ", "Options:\n", "------------------------------------------\n",
   "-o <string>                 dataset output name, default 'out.txt'\n",
@@ -212,9 +212,9 @@ int main(int argc, char** argv) {
   velodyne_params.normals_cross_region_range_row = 2;
   velodyne_params.normals_blur_region_size = 2;
 
-  PDPPyramidGenerator pdp_pyramid_generator;
-  pdp_pyramid_generator.mutableConfig().camera_type=PDPPyramidLevel::Spherical;
-  pdp_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
+  MPRPyramidGenerator mpr_pyramid_generator;
+  mpr_pyramid_generator.mutableConfig().camera_type=MPRPyramidLevel::Spherical;
+  mpr_pyramid_generator.mutableConfig().scales.push_back(std::make_pair(2,2));
   
   Cloud3D velodyne_cloud;
   velodyne_cloud.clear();
@@ -243,30 +243,30 @@ int main(int argc, char** argv) {
 
     if(pyramid) {
       velodyne_params.printParams();
-      pdp_pyramid_generator.mutableConfig().min_depth=velodyne_params.min_depth;
-      pdp_pyramid_generator.mutableConfig().max_depth=velodyne_params.max_depth;
+      mpr_pyramid_generator.mutableConfig().min_depth=velodyne_params.min_depth;
+      mpr_pyramid_generator.mutableConfig().max_depth=velodyne_params.max_depth;
 
-      pdp_pyramid_generator.mutableConfig().normals_max_endpoint_distance=velodyne_params.normals_max_endpoint_distance;
-      pdp_pyramid_generator.mutableConfig().normals_cross_region_range_col=velodyne_params.normals_cross_region_range_col;
-      pdp_pyramid_generator.mutableConfig().normals_cross_region_range_row=velodyne_params.normals_cross_region_range_row;
-      pdp_pyramid_generator.mutableConfig().normals_blur_region_size=velodyne_params.normals_blur_region_size;
-      pdp_pyramid_generator.mutableConfig().rows=velodyne_params.rows;
-      pdp_pyramid_generator.mutableConfig().cols=velodyne_params.cols;
+      mpr_pyramid_generator.mutableConfig().normals_max_endpoint_distance=velodyne_params.normals_max_endpoint_distance;
+      mpr_pyramid_generator.mutableConfig().normals_cross_region_range_col=velodyne_params.normals_cross_region_range_col;
+      mpr_pyramid_generator.mutableConfig().normals_cross_region_range_row=velodyne_params.normals_cross_region_range_row;
+      mpr_pyramid_generator.mutableConfig().normals_blur_region_size=velodyne_params.normals_blur_region_size;
+      mpr_pyramid_generator.mutableConfig().rows=velodyne_params.rows;
+      mpr_pyramid_generator.mutableConfig().cols=velodyne_params.cols;
 
       Eigen::Matrix3f camera_matrix;
       convertCameraMatrix(camera_matrix,Eigen::Vector4f(0.f,0.f,-velodyne_params.hres,-velodyne_params.vres),POSITIVE_RAYS*velodyne_params.vres,velodyne_params.cols);
-      pdp_pyramid_generator.mutableConfig().camera_matrix = camera_matrix;
+      mpr_pyramid_generator.mutableConfig().camera_matrix = camera_matrix;
 
       RawDepthImage raw_depth_image = depth_image * 1000.f;
       RGBImage rgb_image_pece;
       rgb_image_pece.create(velodyne_params.rows,velodyne_params.cols);
       rgb_image_pece = cv::Vec3b(0,0,0);
 
-      pdp_pyramid_generator.setImages(raw_depth_image, rgb_image_pece);
-      pdp_pyramid_generator.compute();
+      mpr_pyramid_generator.setImages(raw_depth_image, rgb_image_pece);
+      mpr_pyramid_generator.compute();
 
-      const PDPPyramidLevelVector& pyramid_levels=pdp_pyramid_generator.pyramid();
-      const PDPPyramidLevel& pyr=pyramid_levels[0];
+      const MPRPyramidLevelVector& pyramid_levels=mpr_pyramid_generator.pyramid();
+      const MPRPyramidLevel& pyr=pyramid_levels[0];
       total_pyramid_image = pyr.getTiledChannels();
 
       

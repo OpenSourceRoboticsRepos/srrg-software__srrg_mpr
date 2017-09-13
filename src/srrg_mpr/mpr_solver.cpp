@@ -1,6 +1,6 @@
-#include "pdp_solver.h"
+#include "mpr_solver.h"
 #include "srrg_types/defs.h"
-#include "pdp_utils.h"
+#include "mpr_utils.h"
 
 using namespace std;
 
@@ -8,10 +8,10 @@ using namespace std;
 // enable this only if you need to measure the time of the jacobian
 // #define __PROFILE_JACOBIAN__
 
-namespace srrg_projective_icp {
+namespace srrg_mpr {
   using namespace srrg_core;
 
-  PDPSolver::PDPSolver() {
+  MPRSolver::MPRSolver() {
     _T = Eigen::Isometry3f::Identity();
     _camera_matrix = Eigen::Matrix3f::Identity();
     _H = Matrix6f::Identity();
@@ -23,13 +23,13 @@ namespace srrg_projective_icp {
     _cloud = 0;
   }
 
-  void PDPSolver::setCloud(const Cloud& cloud) {
+  void MPRSolver::setCloud(const Cloud& cloud) {
     _cloud = &cloud;
     _point_states.resize(cloud.size());
   }
 
   
-  void PDPSolver::setPyramidLevel(const PDPPyramidLevel& level) {
+  void MPRSolver::setPyramidLevel(const MPRPyramidLevel& level) {
     _level_ptr= &level;
     _rows = _level_ptr->rows;
     _cols = _level_ptr->cols;
@@ -43,7 +43,7 @@ namespace srrg_projective_icp {
   }
 
 
-  void PDPSolver::computeProjections() {
+  void MPRSolver::computeProjections() {
     _workspace.fill(WorkspaceEntry());
 
     // FloatImage depth_image;
@@ -69,7 +69,7 @@ namespace srrg_projective_icp {
 
       
       switch (_camera_type) {
-      case PDPPyramidLevel::Pinhole:
+      case MPRPyramidLevel::Pinhole:
 	depth = transformed_point.z();
 	if (depth < _min_depth || depth > _max_depth){
 	  status.flag=DepthOutOfRange;
@@ -79,7 +79,7 @@ namespace srrg_projective_icp {
 	camera_point = _camera_matrix * transformed_point;
 	image_point = camera_point.head<2>()*inverse_depth;
 	break;
-      case PDPPyramidLevel::Spherical:
+      case MPRPyramidLevel::Spherical:
 	depth=transformed_point.norm();
 	if (depth < _min_depth || depth > _max_depth){
 	  status.flag=DepthOutOfRange;
@@ -136,7 +136,7 @@ namespace srrg_projective_icp {
     //cv::imshow("porcata immonda", depth_image);
   }
 
-  void PDPSolver::updateStats() {
+  void MPRSolver::updateStats() {
     for (int i=0; i<_num_point_states; ++i)
       _point_states_stats[i]=0;
 
@@ -147,7 +147,7 @@ namespace srrg_projective_icp {
 
   
   
-  PDPSolver::PointStatusFlag PDPSolver::errorAndJacobian(Vector5f& error,
+  MPRSolver::PointStatusFlag MPRSolver::errorAndJacobian(Vector5f& error,
 						     Matrix5_6f& jacobian,
 						     const WorkspaceEntry& entry) {
     using namespace std;
@@ -198,7 +198,7 @@ namespace srrg_projective_icp {
     Eigen::Matrix<float, 2, 3> J_proj=Eigen::Matrix<float, 2, 3>::Zero();
     
     switch(_camera_type) {
-    case PDPPyramidLevel::Pinhole:
+    case MPRPyramidLevel::Pinhole:
       // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
       J_proj(0, 0) = fx * iz;
       J_proj(0, 2) = cx * iz - camera_point.x() * iz2;
@@ -209,7 +209,7 @@ namespace srrg_projective_icp {
       jacobian.row(1) = _J_icp.row(2);
       
       break;
-    case PDPPyramidLevel::Spherical:
+    case MPRPyramidLevel::Spherical:
       {
 	const float r=z;
 	const float ir=iz;
@@ -272,7 +272,7 @@ namespace srrg_projective_icp {
 	A(c,r)=A(r,c);
   }
 
-  void PDPSolver::linearize() {
+  void MPRSolver::linearize() {
     // refresh the square roots of omegas from config, just in case
 
     _omega_intensity_sqrt=std::sqrt(_config.omega_intensity);
@@ -333,7 +333,7 @@ namespace srrg_projective_icp {
     }
   }
 
-  void PDPSolver::compute() {
+  void MPRSolver::compute() {
     checkCompute();
     _time_projections = getTime();
     computeProjections();
@@ -356,7 +356,7 @@ namespace srrg_projective_icp {
     _T.linear() -= 0.5 * R * E;
   }
 
-  void PDPSolver::checkCompute(){
+  void MPRSolver::checkCompute(){
     if ( _rows == 0 || _cols == 0)
       throw std::runtime_error("You forgot to setup image!");
     if (_max_depth == 0.f || _min_depth == 0.f)
@@ -366,24 +366,24 @@ namespace srrg_projective_icp {
         << "You leave the damping to 0.f by default\nMay the force be with you";
   }
 
-  cv::Mat PDPSolver::getErrorImage(PDPPyramidLevel::ChannelType type) const {
+  cv::Mat MPRSolver::getErrorImage(MPRPyramidLevel::ChannelType type) const {
     cv::Mat dest;
     int cv_type=0;
     int offset=0;
     int count=1;
     
     switch (type){
-    case PDPPyramidLevel::Intensity:
+    case MPRPyramidLevel::Intensity:
       cv_type=CV_32FC1;
       offset=0;
       count=1;
       break;
-    case PDPPyramidLevel::Depth:
+    case MPRPyramidLevel::Depth:
       cv_type=CV_32FC1;
       offset=1;
       count=1;
       break;
-     case PDPPyramidLevel::Normals:
+     case MPRPyramidLevel::Normals:
       cv_type=CV_32FC3;
       count=3;
       offset=2;
@@ -408,15 +408,15 @@ namespace srrg_projective_icp {
     return dest;
   }
 
-  cv::Mat PDPSolver::getTiledErrorImage() const {
+  cv::Mat MPRSolver::getTiledErrorImage() const {
     std::vector<cv::Mat> error_stripe(3);
-    error_stripe[0]=replicateChannels(getErrorImage(PDPPyramidLevel::Intensity));
+    error_stripe[0]=replicateChannels(getErrorImage(MPRPyramidLevel::Intensity));
     error_stripe[0]*=0.5;
     error_stripe[0]+=cv::Vec3f(0.5, 0.5, 0.5);
-    error_stripe[1]=replicateChannels(getErrorImage(PDPPyramidLevel::Depth));
+    error_stripe[1]=replicateChannels(getErrorImage(MPRPyramidLevel::Depth));
     error_stripe[1]*=2;
     error_stripe[1]+=cv::Vec3f(0.5, 0.5, 0.5);
-    error_stripe[2]=getErrorImage(PDPPyramidLevel::Normals);
+    error_stripe[2]=getErrorImage(MPRPyramidLevel::Normals);
     error_stripe[2]*=0.5;
     error_stripe[2]+=cv::Vec3f(0.5, 0.5, 0.5);
     cv::Mat dest;

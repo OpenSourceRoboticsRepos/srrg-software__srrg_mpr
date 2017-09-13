@@ -1,10 +1,10 @@
 #include "srrg_types/defs.h"
-#include "srrg_projective_icp/pdp_stats.h"
+#include "srrg_mpr/mpr_stats.h"
 #include "srrg_boss/deserializer.h"
 #include "srrg_boss/serializable.h"
 
 using namespace std;
-using namespace srrg_projective_icp;
+using namespace srrg_mpr;
 using namespace srrg_boss;
 using namespace srrg_core;
 
@@ -12,7 +12,7 @@ const char* banner[] = {
     "\n\nUsage:   "
     "\n",
     "Example:   ", "Options:\n", "------------------------------------------\n",
-    "pdp_log_loader  <string>   depth image topic name, as in the txtio file",
+    "mpr_log_loader  <string>   depth image topic name, as in the txtio file",
     "-h                          this help\n", 0};
 
 
@@ -26,9 +26,9 @@ struct LevelExtremas {
 };
 
 void computeLevelExtremas(LevelExtremas & e,
-			  const PDPLevelStats & level){
+			  const MPRLevelStats & level){
   for (int i=0; i<level.iterations.size(); i++){
-    const PDPIterationStats& it_stats=level.iterations[i];
+    const MPRIterationStats& it_stats=level.iterations[i];
     int inl =  level.iterations[i].num_inliers;
     float chi = level.iterations[i].chi;
     e.inl_min = std::min(e.inl_min, inl);
@@ -43,10 +43,10 @@ void computeLevelExtremas(LevelExtremas & e,
   }
 }
 
-std::vector<LevelExtremas> analyzeExtremas(const std::vector<PDPStats*>& total_stats){
+std::vector<LevelExtremas> analyzeExtremas(const std::vector<MPRStats*>& total_stats){
   std::vector<LevelExtremas> level_extremas;
   for (size_t i=1; i<total_stats.size(); ++i) {
-    const PDPStats& stats=*total_stats[i];
+    const MPRStats& stats=*total_stats[i];
     for (int l=0; l<stats.size(); ++l) {
       if (level_extremas.size()<=l){
 	LevelExtremas e;
@@ -60,7 +60,7 @@ std::vector<LevelExtremas> analyzeExtremas(const std::vector<PDPStats*>& total_s
 
 
 void plotStatsLevel(RGBImage& dest,
-		    const PDPLevelStats& level,
+		    const MPRLevelStats& level,
 		    const LevelExtremas& extremas) {
   
   
@@ -85,7 +85,7 @@ void plotStatsLevel(RGBImage& dest,
   cv::Point prev_chi(0, rows);
   
   for (int i=0; i<num_iterations; i++){
-    const PDPIterationStats& it_stats=level.iterations[i];
+    const MPRIterationStats& it_stats=level.iterations[i];
     float col=iterations_scale*i;
 
     float this_chi = chi_scale * (it_stats.chi - extremas.chi_min);
@@ -105,11 +105,11 @@ void plotStatsLevel(RGBImage& dest,
 
 
 int main(int argc, char** argv) {
-  std::vector<PDPStats*> total_stats;
+  std::vector<MPRStats*> total_stats;
   Deserializer des;
   des.setFilePath(argv[1]);
   while ( Serializable* o=des.readObject() ){
-      total_stats.push_back(dynamic_cast<PDPStats*>(o));
+      total_stats.push_back(dynamic_cast<MPRStats*>(o));
   }
   cerr << "loaded " << total_stats.size() << " elements" << endl;
 
@@ -135,8 +135,8 @@ int main(int argc, char** argv) {
   bool run=true;
   while(run) {
     stats_image=cv::Vec3b(255,255,255);
-    const PDPStats& stat = *total_stats[num_frame];
-    const PDPLevelStats& level=stat[num_level];
+    const MPRStats& stat = *total_stats[num_frame];
+    const MPRLevelStats& level=stat[num_level];
     plotStatsLevel(stats_image, level, level_extremas[num_level]);
     cerr << "num_frame: " << num_frame << " num_level: " << num_level << endl;
     
