@@ -1,10 +1,11 @@
-# Projective ICP
-
-_copy the abstract here_
+# MRP: Multi-Cue Photometric Registration
 
 ## Getting Started
 
 These instructions will get you a copy of the project up and running on your local machine for development and testing purposes. 
+
+
+## Installation
 
 ### Prerequisites
 
@@ -13,8 +14,6 @@ These instructions will get you a copy of the project up and running on your loc
 * [srrg_core](https://gitlab.com/srrg-software/srrg_core) - _core, i.e. low-level algorithms and utilities_
 
 You can manually install these packages into a catkin workspace, **or**
-
-## Installation
 
 ### Automatic Deps Fetch (catkin build)
 
@@ -33,7 +32,7 @@ sudo pip install catkin_tools_fetch
 With the `catkin_tools_fetch` from anywhere in your catkin workspace:
 
 ```
-catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_projective_icp
+catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_mpr
 ```
 
 It will clone the required repos.
@@ -48,7 +47,7 @@ Clone the following repos in your catkin workspace
 git clone https://gitlab.com/srrg-software/srrg_cmake_modules
 git clone https://gitlab.com/srrg-software/srrg_boss
 git clone https://gitlab.com/srrg-software/srrg_core
-git clone https://gitlab.com/srrg-software/srrg_projective_icp
+git clone https://gitlab.com/srrg-software/srrg_mpr
 ```
 
 and compile.
@@ -67,7 +66,7 @@ and compile.
 
 `cd rgbd_dataset_freiburg1_desk`
 
-`rosrun srrg_projective_icp pdp_tracker_app -t /camera/depth/image -rgbt /camera/rgb/image_color -config 640x480 -o fr1_desk_output.txt rgbd_dataset_freiburg1_desk.txt`
+`rosrun srrg_mpr mpr_tracker_app -t /camera/depth/image -rgbt /camera/rgb/image_color -config 640x480 -o fr1_desk_output.txt rgbd_dataset_freiburg1_desk.txt`
 
 ### Test 2 - RobotEye Laser data
 
@@ -81,7 +80,7 @@ and compile.
 
 `cd Naples-laser-big-church-and-tunnel`
 
-`rosrun srrg_projective_icp pdp_tracker_app -t robotEye_topic -use-odom -config 720x120_spherical -o san_gennaro_output.txt Naples-laser-big-church-and-tunnel_2015-12-10-09-54-26.txt`
+`rosrun srrg_mpr mpr_tracker_app -t robotEye_topic -use-odom -config 720x120_spherical -o san_gennaro_output.txt Naples-laser-big-church-and-tunnel_2015-12-10-09-54-26.txt`
 
 ### Test 3 - Velodyne H64 data
 
@@ -95,7 +94,7 @@ and compile.
 
 `cd kitti_velodyne_sequence_10`
 
-`rosrun srrg_projective_icp pdp_tracker_app -t velodyne_topic -config velodyne64 -o kitti_10_output.txt 10.txtio`
+`rosrun srrg_mpr mpr_tracker_app -t velodyne_topic -config velodyne64 -o kitti_10_output.txt 10.txtio`
 
 ## Authors
 
