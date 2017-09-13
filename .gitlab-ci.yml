@@ -30,7 +30,7 @@
 
 build_kinetic:
   <<: *ros_job
-  image: registry.gitlab.com/srrg-software/srrg_mpr/ros_kinetic
+  image: registry.gitlab.com/srrg-software/srrg_mpr/docker/ros_kinetic
   stage: build
   script:
   - catkin build --no-status --verbose
