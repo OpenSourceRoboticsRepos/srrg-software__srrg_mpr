@@ -476,7 +476,7 @@ int main(int argc, char** argv) {
     if(use_odometry) {
       tracker.setRelativeMotionGuess(previous_odom.inverse() * odom);
     } else if(use_motion_model) {
-      std::cerr << "mm: " << t2v(motion_model_odom).transpose() << std::endl;
+//      std::cerr << "mm: " << t2v(motion_model_odom).transpose() << std::endl;
       tracker.setRelativeMotionGuess(motion_model_odom);
     }
 
@@ -550,7 +550,7 @@ int main(int argc, char** argv) {
 	  for(uint8_t c = 0; c < 4; ++c)
 	    evaluation_file << kitti_odom_image_shifted(r,c) << " ";
 	evaluation_file << endl;
-	std::cerr << "##########################################   z: "<< kitti_odom(1,3) << std::endl;
+    //std::cerr << "##########################################   z: "<< kitti_odom(1,3) << std::endl;
       }
     }
 
