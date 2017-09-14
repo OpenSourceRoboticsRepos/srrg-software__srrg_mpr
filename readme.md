@@ -48,7 +48,7 @@ catkin build  # build all packages
 
 ### Test 1 - RGB-D data
 
-**1.** download the TUM Dataset sequence [_fr1/desk_](hhttps://drive.google.com/file/d/0BxhfDMgREiwXc1pwY0lWVVU1LTQ/view?usp=sharing) (320 MB) into a folder on your computer
+**1.** download the TUM Dataset sequence [_fr1/desk_](https://drive.google.com/file/d/0BxhfDMgREiwXc1pwY0lWVVU1LTQ/view?usp=sharing) (320 MB) into a folder on your computer
 
 **2.** launch a terminal in the folder and uncompress the tarball
 
