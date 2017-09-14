@@ -264,18 +264,21 @@ int main(int argc, char** argv) {
 
   // Axis rotation for kitti evaluation
   Eigen::Matrix3f R;
-  R << 0, -1, 0,
-    0, 0, -1,
-    1, 0, 0;
+  //calib matrix from KITTI dataset (calib.txt)
+  R << -1.857739385241e-03, -9.999659513510e-01, -8.039975204516e-03,
+          -6.481465826011e-03, 8.051860151134e-03, -9.999466081774e-01,
+          9.999773098287e-01, -1.805528627661e-03, -6.496203536139e-03;
+
   T_mpr2Kitti.setIdentity();
   T_mpr2Kitti.linear() = R;
+  T_mpr2Kitti.translation() = Eigen::Vector3f(-4.784029760483e-03,-7.337429464231e-02,-3.339968064433e-01);
   T_mpr2Kitti_inv = T_mpr2Kitti.inverse();
 
   Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(
       Eigen::AngleAxisf(VELODYNE_IMAGE_CENTER_SHIFT, Eigen::Vector3f::UnitZ()));
   Eigen::Isometry3f T_velodyne_image_center_shift;
   T_velodyne_image_center_shift.setIdentity();
-  T_velodyne_image_center_shift.linear() = image_center_correction; 
+  T_velodyne_image_center_shift.linear() = image_center_correction;
   
 
   Eigen::Isometry3f kitti_odom;
