@@ -13,46 +13,38 @@ These instructions will get you a copy of the project up and running on your loc
 * [srrg_boss](https://gitlab.com/srrg-software/srrg_boss) - _serialization/deserialization library_
 * [srrg_core](https://gitlab.com/srrg-software/srrg_core) - _core, i.e. low-level algorithms and utilities_
 
-You can manually install these packages into a catkin workspace, **or**
+There is a couple of ways how to get these:
 
-### Automatic Deps Fetch (catkin build)
+### Get dependencies automatically
+The easiest way is to use `catkin deps fetch` command from package 
+[catkin_tools_fetch](https://github.com/Photogrammetry-Robotics-Bonn/catkin_tools_fetch):
+```bash
+sudo apt-get install python-pip                                        # install pip
+sudo pip install catkin_tools_fetch                                    # install catkin_tools_fetch
 
-Assuming the project is already cloned into a catkin workspace and you have access to all `srrg` software.
-
-Easiest way is to use `catkin deps fetch` from package `catkin_tools_fetch`:
-- install `pip`: 
-```
-sudo apt-get install python-pip
-```
-- install `catkin_tools_fetch`: 
-``` 
-sudo pip install catkin_tools_fetch
-```
-
-With the `catkin_tools_fetch` from anywhere in your catkin workspace:
-
-```
-catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_mpr
+cd catkin_ws                                                           # navigate to the catkin workspace
+git clone https://gitlab.com/srrg-software/srrg_mpr                    # clone this repo
+catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_mpr  # fetch its dependencies
+catkin build                                                           # build all packages
 ```
 
-It will clone the required repos.
+It will clone the required repos and build everything you need.
 
-Compile.
 
-### Manual Installing (catkin_make)
+### [alternative] Get dependencies manually
 
 Clone the following repos in your catkin workspace
 
-```
+```bash
+cd catkin_ws  # navigate to the catkin workspace
 git clone https://gitlab.com/srrg-software/srrg_cmake_modules
 git clone https://gitlab.com/srrg-software/srrg_boss
 git clone https://gitlab.com/srrg-software/srrg_core
 git clone https://gitlab.com/srrg-software/srrg_mpr
+catkin build  # build all packages
 ```
 
-and compile.
-
-## Running the tests
+## Run the code on test data
 
 ### Test 1 - RGB-D data
 
