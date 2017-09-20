@@ -23,7 +23,7 @@ sudo apt-get install python-pip                                        # install
 sudo pip install catkin_tools_fetch                                    # install catkin_tools_fetch
 
 cd catkin_ws                                                           # navigate to the catkin workspace
-git clone https://gitlab.com/srrg-software/srrg_mpr                    # clone this repo
+git clone https://gitlab.com/srrg-software/srrg_mpr src/srrg_mpr       # clone this repo
 catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_mpr  # fetch its dependencies
 catkin build                                                           # build all packages
 ```
@@ -36,11 +36,12 @@ It will clone the required repos and build everything you need.
 Clone the following repos in your catkin workspace
 
 ```bash
-cd catkin_ws  # navigate to the catkin workspace
+cd catkin_ws/src  # navigate to the catkin workspace
 git clone https://gitlab.com/srrg-software/srrg_cmake_modules
 git clone https://gitlab.com/srrg-software/srrg_boss
 git clone https://gitlab.com/srrg-software/srrg_core
 git clone https://gitlab.com/srrg-software/srrg_mpr
+cd ..         # return to catkin workspace root
 catkin build  # build all packages
 ```
 
