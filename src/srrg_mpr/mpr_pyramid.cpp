@@ -171,10 +171,10 @@ namespace srrg_mpr {
     stripe[1]=
       replicateChannels(getChannel(MPRPyramidLevel::Depth, MPRPyramidLevel::Plain));
     stripe[1]*=(1./max_depth);
-      
+
+    // The normals are in [-1, 1], so we abs them to make them show nicely.
     stripe[2] = getChannel(MPRPyramidLevel::Normals, MPRPyramidLevel::Plain);
-    stripe[2]*=0.5;
-    stripe[2]+=cv::Vec3f(0.5,0.5, 0.5);
+    stripe[2] = cv::abs(stripe[2]);
     tileImages(pyr_tiles[0], stripe,true);
 
     // rows
