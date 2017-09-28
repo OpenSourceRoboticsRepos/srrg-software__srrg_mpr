@@ -1,6 +1,11 @@
 # MPR: Multi-Cue Photometric Registration
 
-[![Youtube_Video](https://imgur.com/a/8s0UF)](https://www.youtube.com/watch?v=56SFGLOk9fw-Y?t=0s "Youtube_Video")
+<!-- blank line -->
+<figure class="video_container">
+  <iframe src="https://www.youtube.com/watch?v=56SFGLOk9fw" frameborder="0" allowfullscreen="true"> </iframe>
+</figure>
+<!-- blank line -->
+
 
 ## Getting Started
 
