@@ -2,10 +2,9 @@
 
 <!-- blank line -->
 <figure class="video_container">
-  <iframe src="https://www.youtube.com/watch?v=56SFGLOk9fw" frameborder="0" allowfullscreen="true"> </iframe>
+    <iframe width="560" height="315" src="https://www.youtube.com/embed/56SFGLOk9fw" frameborder="0" allowfullscreen></iframe>
 </figure>
 <!-- blank line -->
-
 
 ## Getting Started
 
