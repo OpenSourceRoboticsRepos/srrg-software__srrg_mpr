@@ -1,10 +1,9 @@
 # MPR: Multi-Cue Photometric Registration
 
-<!-- blank line -->
-<figure class="video_container">
-    <iframe width="560" height="315" src="https://www.youtube.com/embed/56SFGLOk9fw" frameborder="0" allowfullscreen></iframe>
-</figure>
-<!-- blank line -->
+Check out the video here (click the image below):
+
+[![](http://img.youtube.com/vi/56SFGLOk9fw/0.jpg)](http://www.youtube.com/watch?v=56SFGLOk9fw "MPR: Flexible Multi-Cue Photometric Point Cloud Registration")
+
 
 ## Getting Started
 
