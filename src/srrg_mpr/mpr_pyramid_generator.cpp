@@ -8,24 +8,22 @@ namespace srrg_mpr {
   using namespace std;
 
  
-  void MPRPyramidGenerator::WorkspaceEntry::resize(int rows, int cols){
-    this->rows=rows;
-    this->cols=cols;
-    direction_vectors.create(rows,cols);
-    intensity.create(rows,cols);
-    depth.create(rows,cols);
-    scaled_normals.create(rows,cols);
-    normals.create(rows,cols);
+  void MPRPyramidGenerator::WorkspaceEntry::resize(const int rows, const int cols){
+    _rows=rows;
+    _cols=cols;
+    _direction_vectors.create(rows,cols);
+    _intensity.create(rows,cols);
+    _depth.create(rows,cols);
+    _scaled_normals.create(rows,cols);
+    _normals.create(rows,cols);
   }
-
-  
   
   MPRPyramidGenerator::MPRPyramidGenerator() {
     _containers_ready = false;
   }
 
   void MPRPyramidGenerator::checkImageSizes(const srrg_core::RawDepthImage& depth_image,
-					   const srrg_core::RGBImage& rgb_image) {
+					    const srrg_core::RGBImage& rgb_image) {
     if (depth_image.size()!=cv::Size(_config.cols, _config.rows)) {
       cerr << depth_image.rows << "x" << depth_image.cols << endl;
       cerr << _config.rows << "x" << _config.cols << endl;
@@ -74,24 +72,24 @@ namespace srrg_mpr {
 
       MPRPyramidLevel& pyr=_pyramid[level_num];
       pyr=MPRPyramidLevel(rows,cols);
-      pyr.min_depth=_config.min_depth;
-      pyr.max_depth=_config.max_depth;
+      pyr._min_depth=_config.min_depth;
+      pyr._max_depth=_config.max_depth;
 
-      Eigen::Matrix3f& scaled_K = pyr.camera_matrix;
+      Eigen::Matrix3f& scaled_K = pyr._camera_matrix;
       scaled_K=_config.camera_matrix;
       scaled_K.row(0) *= (1./scale_col);
       scaled_K.row(1) *= (1./scale_row);
       
-      pyr.sensor_offset=constConfig().sensor_offset;
-      pyr.camera_type = constConfig().camera_type;
+      pyr._sensor_offset=constConfig().sensor_offset;
+      pyr._camera_type = constConfig().camera_type;
       WorkspaceEntry& ws=_workspace[level_num];
       ws.resize(rows, cols);
       switch(constConfig().camera_type) {
       case MPRPyramidLevel::Pinhole:
-	srrg_core::initializePinholeDirections(ws.direction_vectors, scaled_K);
+	srrg_core::initializePinholeDirections(ws._direction_vectors, scaled_K);
 	break;
       case MPRPyramidLevel::Spherical:
-	srrg_core::initializeSphericalDirections(ws.direction_vectors, scaled_K);
+	srrg_core::initializeSphericalDirections(ws._direction_vectors, scaled_K);
 	break;
       default:
 	throw std::runtime_error("unknown camera model");
@@ -113,8 +111,8 @@ namespace srrg_mpr {
     const float d2 = pow(_config.depth_derivative_threshold,2);
     const float n2 = pow(_config.depth_derivative_threshold,2);
     
-    const int rows=pyr.rows;
-    const int cols=pyr.cols;
+    const int rows=pyr._rows;
+    const int cols=pyr._cols;
 
     // we start from 1st row
     for (int r=1; r<rows-1; ++r){
@@ -123,19 +121,19 @@ namespace srrg_mpr {
       // in the iteration below we start from the 1st column
       // so we increment the pointers by 1 
 
-      unsigned char* mask_ptr=pyr.mask.ptr<unsigned char>(r)+1;
-      MPRPyramidImageEntry* entry_ptr_r0=pyr.image.rowPtr(r-1)+1;
-      MPRPyramidImageEntry* entry_ptr=pyr.image.rowPtr(r)+1;
-      MPRPyramidImageEntry* entry_ptr_r1=pyr.image.rowPtr(r+1)+1;
+      unsigned char* mask_ptr=pyr._mask.ptr<unsigned char>(r)+1;
+      MPRPyramidImageEntry* entry_ptr_r0=pyr._image.rowPtr(r-1)+1;
+      MPRPyramidImageEntry* entry_ptr=pyr._image.rowPtr(r)+1;
+      MPRPyramidImageEntry* entry_ptr_r1=pyr._image.rowPtr(r+1)+1;
 
       for (int c=1; c<cols-1;
 	   ++c,  ++mask_ptr, ++entry_ptr_r0, ++entry_ptr, ++entry_ptr_r1){
 
-	Vector5f& point_r0=entry_ptr_r0->point;
-	Vector5f& point_r1=entry_ptr_r1->point;
-	Vector5f& point_c0=(entry_ptr-1)->point;
-	Vector5f& point_c1=(entry_ptr+1)->point;
-	Matrix5_2f& derivatives=entry_ptr->derivatives;
+	Vector5f& point_r0=entry_ptr_r0->_point;
+	Vector5f& point_r1=entry_ptr_r1->_point;
+	Vector5f& point_c0=(entry_ptr-1)->_point;
+	Vector5f& point_c1=(entry_ptr+1)->_point;
+	Matrix5_2f& derivatives=entry_ptr->_derivatives;
 	
 	derivatives.col(1) = .5*point_r1 - .5*point_r0;
 	derivatives.col(0) = .5*point_c1 - .5*point_c0;
@@ -189,22 +187,22 @@ namespace srrg_mpr {
 
   void MPRPyramidGenerator::makeCloud(MPRPyramidLevel& pyr,
 				      const Float3Image& direction_vectors){
-    int rows=pyr.rows;
-    int cols=pyr.cols;
-    pyr.cloud.resize(rows*cols);
+    int rows=pyr._rows;
+    int cols=pyr._cols;
+    pyr._cloud.resize(rows*cols);
     int num_points=0;
     for (int r=0; r<rows; ++r){
-      const unsigned char* mask_ptr= pyr.mask.empty() ? 0 : pyr.mask.ptr<const unsigned char>(r);
-      const MPRPyramidImageEntry* entry_ptr = pyr.image.rowPtr(r);
+      const unsigned char* mask_ptr= pyr._mask.empty() ? 0 : pyr._mask.ptr<const unsigned char>(r);
+      const MPRPyramidImageEntry* entry_ptr = pyr._image.rowPtr(r);
       const cv::Vec3f* dir_ptr=direction_vectors.ptr<const cv::Vec3f>(r);
       for (int c=0; c<cols; ++c, ++entry_ptr, ++dir_ptr) {
 	if (!mask_ptr || !*mask_ptr){
 	  const MPRPyramidImageEntry& entry = *entry_ptr;
-	  srrg_core::RichPoint3D& cloud_point = pyr.cloud[num_points];
+	  srrg_core::RichPoint3D& cloud_point = pyr._cloud[num_points];
 	  Eigen::Map<const Eigen::Vector3f> dir(&((*dir_ptr)[0]));
-	  const float& intensity=entry.point(0);
-	  const float& depth=entry.point(1);
-	  const Eigen::Vector3f& normal=entry.point.block<3,1>(2,0);
+	  const float& intensity=entry._point(0);
+	  const float& depth=entry._point(1);
+	  const Eigen::Vector3f& normal=entry._point.block<3,1>(2,0);
 	  cloud_point=srrg_core::RichPoint3D(constConfig().sensor_offset * (dir * depth),
 					     constConfig().sensor_offset.linear() * normal,
 					     1.,
@@ -218,9 +216,9 @@ namespace srrg_mpr {
       }
     }
     if (num_points)
-      pyr.cloud.resize(num_points);
+      pyr._cloud.resize(num_points);
     else
-      pyr.cloud.clear();
+      pyr._cloud.clear();
   }
 
   
@@ -244,14 +242,14 @@ namespace srrg_mpr {
 		       _config.max_depth);
     
     computeSimpleNormals(_cross_normals, _points,
-             _config.normals_cross_region_range_col,
-             _config.normals_cross_region_range_row,
+			 _config.normals_cross_region_range_col,
+			 _config.normals_cross_region_range_row,
 			 _config.normals_max_endpoint_distance);
     
     normalBlur(_normals, _cross_normals, _config.normals_blur_region_size);
 
     _top_pyramid.initialize(_intensity, _depth, _normals);
-    _top_pyramid.mask=_mask;
+    _top_pyramid._mask=_mask;
     
     // iterate over _level_parameter_vector
     // double start_time = srrg_core::getTime();
@@ -259,49 +257,40 @@ namespace srrg_mpr {
     for (size_t level_num=0; level_num<num_levels; ++level_num) {
       MPRPyramidLevel& pyr=_pyramid[level_num];
       WorkspaceEntry& ws=_workspace[level_num];
-      cv::Size level_size(pyr.cols, pyr.rows);
-      Cloud3D& current_cloud=pyr.cloud;
+      cv::Size level_size(pyr._cols, pyr._rows);
+      Cloud3D& current_cloud=pyr._cloud;
       const int scale_row=_config.scales[level_num].first;
       const int scale_col=_config.scales[level_num].second;
       if (scale_row == 1 && scale_col == 1) {
 
-	ws.depth     = _depth;
-	ws.intensity = _intensity;
-	ws.normals   = _normals;
-	pyr.mask     = _mask;
+	ws._depth     = _depth;
+	ws._intensity = _intensity;
+	ws._normals   = _normals;
+	pyr._mask     = _mask;
 	
       } else {
-	//	cv::resize(_intensity,  ws.intensity, level_size);
-	shrinkDepth(ws.depth, _depth, scale_row, scale_col, true);
-	shrinkIntensity(ws.intensity, _intensity, _depth, scale_row, scale_col);
+	//cv::resize(_intensity,  ws.intensity, level_size);
+	shrinkDepth(ws._depth, _depth, scale_row, scale_col, true);
+	shrinkIntensity(ws._intensity, _intensity, _depth, scale_row, scale_col);
 	//cv::resize(_depth, ws.depth, level_size);
 
-
-
-	/***********************IL MALE ASSOLUTO*************************************/
-	pyr.mask = (ws.depth == 0.f);
-	/***********************IL MALE ASSOLUTO*************************************/
+	pyr._mask = (ws._depth == 0.f);
 	
+	// srrg_core::growMaskImage(pyr._mask,
+	// 			    pyr._mask,
+	// 			     _config.normals_blur_region_size);
 
+	int hk_scale = .5*(scale_col+scale_row);
 	
-	// srrg_core::growMaskImage(pyr.mask,
-	// 			 pyr.mask,
-	// 			 _config.normals_blur_region_size);
-
-        //********** male totale **********//
-	int hacckame_stocazzo_scale = .5*(scale_col+scale_row);
-	//********** male totale **********//
-	
-	
-	//	cv::resize(_mask, pyr.mask, level_size);
-	cv::resize(_normals, ws.scaled_normals, level_size);
-    normalBlur(ws.normals, ws.scaled_normals, _config.normals_scaled_blur_multiplier *
-           (0.5*(_config.normals_cross_region_range_col+_config.normals_cross_region_range_row)/hacckame_stocazzo_scale + 1));
+	// cv::resize(_mask, pyr.mask, level_size);
+	cv::resize(_normals, ws._scaled_normals, level_size);
+	normalBlur(ws._normals, ws._scaled_normals, _config.normals_scaled_blur_multiplier *
+		   (0.5*(_config.normals_cross_region_range_col+_config.normals_cross_region_range_row)/hk_scale + 1));
       } 
-      pyr.initialize(ws.intensity, ws.depth, ws.normals);
+      pyr.initialize(ws._intensity, ws._depth, ws._normals);
       computeDerivatives(pyr);
 
-      makeCloud(pyr, ws.direction_vectors);
+      makeCloud(pyr, ws._direction_vectors);
     }
 
     double end_method = srrg_core::getTime();

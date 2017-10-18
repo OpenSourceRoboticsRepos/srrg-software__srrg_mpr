@@ -96,9 +96,9 @@ namespace srrg_mpr {
       MPRSolver& solver=_solvers[l];
       MPRLevelStats& level_stats = _stats[l];
       const MPRPyramidLevel& pyr = fixed_pyramid[l];
-      const Cloud3D & cloud = moving_pyramid[l].cloud;
-      level_stats.rows=pyr.rows;
-      level_stats.cols=pyr.cols;
+      const Cloud3D & cloud = moving_pyramid[l]._cloud;
+      level_stats.rows=pyr._rows;
+      level_stats.cols=pyr._cols;
       level_stats.cloud_size=cloud.size();
 
       //termination criterion reset

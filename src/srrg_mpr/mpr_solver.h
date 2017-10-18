@@ -7,20 +7,25 @@
 namespace srrg_mpr {
 
   using srrg_core::RichPoint3D;
+  using srrg_core::Matrix6f;
+  using srrg_core::Vector6f;
+  using srrg_core::Vec5f;
   typedef Eigen::Matrix<float, 5, 1> Vector5f;
   typedef Eigen::Matrix<float, 2, 6> Matrix2_6f;
   typedef Eigen::Matrix<float, 5, 6> Matrix5_6f;
   typedef Eigen::Matrix<float, 5, 2> Matrix5_2f;
-  using srrg_core::Matrix6f;
-  using srrg_core::Vector6f;
-  using srrg_core::Vec5f;
 
 
+  // MPRSolver: this class implements a least squares solver
+  //            for Photometric error minimization. 
   class MPRSolver {
+
     using Cloud=srrg_core::Cloud3D;
     struct WorkspaceEntry;
+
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+
     struct Config {
       float damping                  = 1.;
       float omega_intensity          = 1.;
@@ -40,7 +45,8 @@ namespace srrg_mpr {
       DepthError=0x5,
       Invalid=0x7
     };
-   static const int _num_point_states=8;
+    
+    static const int _num_point_states=8;
 
     struct PointStatus {
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -90,8 +96,8 @@ namespace srrg_mpr {
 
     void computeProjections();
     PointStatusFlag errorAndJacobian(Vector5f& error,
-				 Matrix5_6f& jacobian,
-				 const WorkspaceEntry& entry);
+				     Matrix5_6f& jacobian,
+				     const WorkspaceEntry& entry);
     void updateStats();
     void checkCompute();
   private:
@@ -144,12 +150,12 @@ namespace srrg_mpr {
     struct WorkspaceEntry {
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
       WorkspaceEntry(const int index=-1,
-			      const float intensity=0.f,
-			      const float depth=std::numeric_limits<float>::max(),
-			      const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
-			      const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
-			      const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
-			      const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
+		     const float intensity=0.f,
+		     const float depth=std::numeric_limits<float>::max(),
+		     const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
+		     const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
+		     const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
+		     const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
 	this->index=index;
 	this->depth=depth;
 	this->intensity=intensity;
@@ -180,7 +186,7 @@ namespace srrg_mpr {
     };
 
     typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
-    Workspace;
+      Workspace;
 
     Workspace _workspace;
   };

@@ -31,13 +31,13 @@ namespace srrg_mpr {
   
   void MPRSolver::setPyramidLevel(const MPRPyramidLevel& level) {
     _level_ptr= &level;
-    _rows = _level_ptr->rows;
-    _cols = _level_ptr->cols;
-    _min_depth = _level_ptr->min_depth;
-    _max_depth = _level_ptr->max_depth;
-    _camera_matrix = _level_ptr->camera_matrix;
-    _camera_type   = _level_ptr->camera_type;
-    _sensor_offset_inverse = _level_ptr->sensor_offset.inverse();
+    _rows = _level_ptr->_rows;
+    _cols = _level_ptr->_cols;
+    _min_depth = _level_ptr->_min_depth;
+    _max_depth = _level_ptr->_max_depth;
+    _camera_matrix = _level_ptr->_camera_matrix;
+    _camera_type   = _level_ptr->_camera_type;
+    _sensor_offset_inverse = _level_ptr->_sensor_offset.inverse();
     _sensor_offset_rotation_inverse = _sensor_offset_inverse.linear();
     _workspace.resize(_rows,_cols);
   }
@@ -107,7 +107,7 @@ namespace srrg_mpr {
       }
 
       // check if masked
-      if(!_level_ptr->mask.empty() && _level_ptr->mask.at<unsigned char>(irow,icol)) {
+      if(!_level_ptr->_mask.empty() && _level_ptr->_mask.at<unsigned char>(irow,icol)) {
        	status.flag = Masked;
 	//cerr << "m";
 	continue;

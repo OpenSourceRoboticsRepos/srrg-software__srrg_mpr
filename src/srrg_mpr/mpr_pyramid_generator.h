@@ -6,31 +6,14 @@
 
 namespace srrg_mpr {
 
-  /**
-     Pyramid Generator class. Follows the init, set, compute paradigm.
-     
-     On creation: 
-     initialize it by setting the config object
-     - camera matrix, 
-     - source image dimensions, 
-     - pyramid levels, 
-     - distances (min/max depth) and other parameters used to compute the normals
-     and filter the derivatives
-     
-     On usage:
-     When a new pair rgb, depth becomes available, 
-     - set it with setImages(...)
-     - call compute(). This will do the job
-
-     The result is stored in a PDPPyramid kept internally.
-     You can copy the result if you need
-  */
-  
+  // MPRPyramidGenerator: generate the pyramidLevels
+  // it follows the init/set/compute paradigm 
   class MPRPyramidGenerator {
 
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
+    enum FilterPolicy { Ignore, Suppress, Clamp };
     
     struct Config{
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -56,43 +39,31 @@ namespace srrg_mpr {
       std::vector<std::pair<int, int> > scales; // scaling for rows and cols
     };  
 
-    //! policy to filter the derivatives
-    enum FilterPolicy { Ignore, Suppress, Clamp };
-
     MPRPyramidGenerator();
-
-    // d_tors
     ~MPRPyramidGenerator() {}
 
-    //! sets the images. Remember to call compute() affterwards
+    // sets the images. Remember to call compute() afterwards
     void setImages(const srrg_core::RawDepthImage& raw_depth,
 		   const srrg_core::RGBImage& raw_rgb);
 
-    //! retrieves the pyramid vector calculated after compute
+    // get the pyramid vector calculated after compute()
     inline MPRPyramid& pyramid() {return _pyramid;}
 
-    //! calculates the pyramid (stored in _pyramid)
-    //! based on the configuration set
+    inline const Config& constConfig() const {return _config;}
+    inline Config& mutableConfig()  {_containers_ready=false; return _config; }
+    
+    // calculates the pyramid (stored in _pyramid)
     void compute();
 
 
-    inline const Config& constConfig() const {return _config;}
-
-    inline Config& mutableConfig()  {_containers_ready=false; return _config; }
-
   private:
-    bool _containers_ready;
-    Config _config;
-    
-    MPRPyramid _pyramid;
-    
-    //! prepares the storage
-    void prepareContainers();
 
-  
+    // prepares the storage
+    void prepareContainers();
+ 
     // asserts if the images are compatible with config
     void checkImageSizes(const srrg_core::RawDepthImage& depth_image,
-			  const srrg_core::RGBImage& rgb_image);
+			 const srrg_core::RGBImage& rgb_image);
 
     // computes the derivatives and applies the filtering
     void computeDerivatives(MPRPyramidLevel& level);
@@ -100,45 +71,36 @@ namespace srrg_mpr {
     void makeCloud(MPRPyramidLevel& level,
 		   const Float3Image& direction_vectors);
 
+    
+    bool _containers_ready;
+    Config _config;
+    MPRPyramid _pyramid;
+    
+    srrg_core::RawDepthImage _raw_depth;           // depth image (uint16)
+    srrg_core::UnsignedCharImage _raw_intensity;   // intensity (0-255) (uint8)
+    srrg_core::FloatImage _depth;                  // depth image (mm)
+    srrg_core::FloatImage _intensity;              // grayscale image
+    srrg_core::UnsignedCharImage _mask;            // invalid pixels in source
+    Float3Image _normals;                          // normals of input image
+    Float3Image _points;                           // 2D points of input image
 
-    /*high res images and cached quantities*/
-
-    srrg_core::RawDepthImage _raw_depth;                     //< depth image (uint16)
-    srrg_core::UnsignedCharImage _raw_intensity;             //< intensity (0-255) (uint8)
-    srrg_core::FloatImage _depth;                            //< depth image (mm)
-    srrg_core::FloatImage _intensity;                        //< grayscale image
-    srrg_core::UnsignedCharImage _mask;                      //< invalid pixels in source
-    Float3Image _normals;                                    //< normals of input image
-    Float3Image _points;                                     //< 2D points of input image
-
-
-
-
-
-    /* cached quantities */
-    //! image of the direction vectors
-    //! of pixels, to compute cloud from image
-
-    Float3Image _direction_vectors;
-    // normals after cross product
-    Float3Image _cross_normals;
+    Float3Image _direction_vectors;  // image of the direction vectors of pixel (to compute cloud)
+    Float3Image _cross_normals;      // normals after cross product
 
     MPRPyramidLevel _top_pyramid;
     
-    // this contains some per level temporaries
-    // rewritten during the iterations to avoid newing stuff
-    // it will be blasted when we implement the resize operation
-    // for pyramid_levels
+    // WorkspaceEntry: contains some per level temporaries to avoid newer(s)
     struct WorkspaceEntry {
-      void resize(int rows, int cols);
-      int rows=0;
-      int cols=0;
-      Float3Image direction_vectors;
-      FloatImage  intensity;
-      FloatImage  depth;
-      Float3Image scaled_normals;
-      Float3Image normals;
+      void resize(const int rows, const int cols);
+      int _rows=0;
+      int _cols=0;
+      Float3Image _direction_vectors;
+      FloatImage  _intensity;
+      FloatImage  _depth;
+      Float3Image _scaled_normals;
+      Float3Image _normals;
     };
+
     std::vector<WorkspaceEntry> _workspace;
 
   };

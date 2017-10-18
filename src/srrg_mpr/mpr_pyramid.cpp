@@ -13,35 +13,37 @@ namespace srrg_mpr {
 
   MPRPyramidLevel::MPRPyramidLevel(int rows_, int cols_) {
     resize(rows_,cols_);
-    min_depth=0;
-    max_depth=0;
+    _min_depth=0;
+    _max_depth=0;
+
+    _sensor_offset = Eigen::Isometry3f::Identity();
   }
 
   void MPRPyramidLevel::resize(int rows_, int cols_) {
-    MPRPyramidLevel::rows=rows_;
-    MPRPyramidLevel::cols=cols_;
-    if (rows && cols) {
-      mask.create(rows, cols);
-      image.resize(rows,cols);
+    _rows=rows_;
+    _cols=cols_;
+    if (_rows && _cols) {
+      _mask.create(_rows, _cols);
+      _image.resize(_rows, _cols);
     }
   }
 
   void MPRPyramidLevel::initialize(const FloatImage& intensity,
 				   const FloatImage& depth,
 				   const Float3Image& normals) {
-    cv::Size s(cols, rows);
+    cv::Size s(_cols, _rows);
     if (intensity.size()!=s || depth.size()!=s || normals.size()!=s ){
       throw std::runtime_error("image size mismatch");
     }
-    for (int r=0; r<rows; ++r){
+    for (int r=0; r<_rows; ++r){
       const float* i_ptr = intensity.ptr<const float>(r);
       const float* d_ptr = depth.ptr<const float>(r);
       const cv::Vec3f* n_ptr = normals.ptr<const cv::Vec3f>(r);
-      MPRPyramidImageEntry* dest_ptr=image.rowPtr(r);
-      for (int c=0; c<cols; ++c, ++i_ptr, ++d_ptr, ++n_ptr, ++dest_ptr){
+      MPRPyramidImageEntry* dest_ptr=_image.rowPtr(r);
+      for (int c=0; c<_cols; ++c, ++i_ptr, ++d_ptr, ++n_ptr, ++dest_ptr){
 	const cv::Vec3f& n=*n_ptr;
 	MPRPyramidImageEntry& dest=*dest_ptr;
-	dest.point << *i_ptr , *d_ptr, n[0], n[1], n[2];
+	dest._point << *i_ptr , *d_ptr, n[0], n[1], n[2];
       }
     }
   }
@@ -49,35 +51,35 @@ namespace srrg_mpr {
   bool MPRPyramidLevel::getSubPixel(Vector5f& point,
 				    Matrix5_2f& derivative,
 				    const Eigen::Vector2f& image_point) const {
-    int x0 = image_point.x();
-    int y0 = image_point.y();
-    if (! image.inside(y0,x0)) return false;
+    int x0 = image_point.x(); // cols
+    int y0 = image_point.y(); // rows
+    if (! _image.inside(y0,x0)) return false;
 
     int x1 = x0 + 1;
     int y1 = y0 + 1;
-    if (! image.inside(y1,x1)) return false;
-    if (mask.at<unsigned char>(y0,x0)
-	|| mask.at<unsigned char>(y0,x1)
-	|| mask.at<unsigned char>(y1,x0)
-	|| mask.at<unsigned char>(y1,x1))
+    if (! _image.inside(y1,x1)) return false;
+    if (_mask.at<unsigned char>(y0,x0)
+	|| _mask.at<unsigned char>(y0,x1)
+	|| _mask.at<unsigned char>(y1,x0)
+	|| _mask.at<unsigned char>(y1,x1))
       return false;
 
-    const MPRPyramidImageEntry& p00 = image(y0,x0);
-    const MPRPyramidImageEntry& p01 = image(y0,x1);
-    const MPRPyramidImageEntry& p10 = image(y1,x0);
-    const MPRPyramidImageEntry& p11 = image(y1,x1);
+    const MPRPyramidImageEntry& p00 = _image(y0,x0);
+    const MPRPyramidImageEntry& p01 = _image(y0,x1);
+    const MPRPyramidImageEntry& p10 = _image(y1,x0);
+    const MPRPyramidImageEntry& p11 = _image(y1,x1);
     const float dx = image_point.x() - (float)x0;
     const float dy = image_point.y() - (float)y0;
     const float dx1 = 1.f-dx;
     const float dy1 = 1.f-dy;
 
     point =
-      (p00.point * dx1 + p01.point * dx) * dy1 +
-      (p10.point * dx1 + p11.point * dx) * dy;
+      (p00._point * dx1 + p01._point * dx) * dy1 +
+      (p10._point * dx1 + p11._point * dx) * dy;
 
     derivative =
-      (p00.derivatives * dx1 + p01.derivatives * dx) * dy1 +
-      (p10.derivatives * dx1 + p11.derivatives * dx) * dy;
+      (p00._derivatives * dx1 + p01._derivatives * dx) * dy1 +
+      (p10._derivatives * dx1 + p11._derivatives * dx) * dy;
     return true;
   }
   
@@ -99,26 +101,26 @@ namespace srrg_mpr {
       offset=1;
       count=1;
       break;
-     case Normals:
+    case Normals:
       cv_type=CV_32FC3;
       count=3;
       offset=2;
       break;
     }
-    dest.create(rows, cols, cv_type);
-    for (int r=0; r<rows; ++r){
-      const MPRPyramidImageEntry* entry_ptr=image.rowPtr(r);
+    dest.create(_rows, _cols, cv_type);
+    for (int r=0; r<_rows; ++r){
+      const MPRPyramidImageEntry* entry_ptr=_image.rowPtr(r);
       float* dest_ptr=dest.ptr<float>(r);
-      for (int c=0; c<cols; ++c, ++entry_ptr){
+      for (int c=0; c<_cols; ++c, ++entry_ptr){
 	const MPRPyramidImageEntry& entry = *entry_ptr;
 	Vector5f src;
 	switch (mode) {
 	case Plain:
-	  src=entry.point; break;
+	  src=entry._point; break;
 	case RowDerivative:
-	  src=entry.derivatives.col(1); break;
+	  src=entry._derivatives.col(1); break;
 	case ColumnDerivative:
-	  src=entry.derivatives.col(0); break;
+	  src=entry._derivatives.col(0); break;
 	}
 	for(int k=0; k<count; ++k, ++dest_ptr)
 	  *dest_ptr=src[offset+k];
@@ -128,30 +130,30 @@ namespace srrg_mpr {
   }
 
   void MPRPyramidLevel::scale(MPRPyramidLevel& dest) const {
-    if (rows % dest.rows) {
+    if (_rows % dest._rows) {
       throw std::runtime_error("MPRPyramidLevel::scale: the rows of dest should divide perfectly the rows of this");
     }
-    if (cols % dest.cols) {
+    if (_cols % dest._cols) {
       throw std::runtime_error("MPRPyramidLevel::scale: the rows of dest should divide perfectly the rows of this");
     }
     
-    int row_skip=rows/dest.rows;
-    int col_skip=cols/dest.cols;
+    int row_skip=_rows/dest._rows;
+    int col_skip=_cols/dest._cols;
     int src_r=0;
-    for (int r=0; r<dest.rows; ++r, src_r+=row_skip){
-      const MPRPyramidImageEntry* src_ptr=image.rowPtr(src_r);
-      MPRPyramidImageEntry* dest_ptr=dest.image.rowPtr(r);
+    for (int r=0; r<dest._rows; ++r, src_r+=row_skip){
+      const MPRPyramidImageEntry* src_ptr=_image.rowPtr(src_r);
+      MPRPyramidImageEntry* dest_ptr=dest._image.rowPtr(r);
 
-      const unsigned char* src_mask_ptr=mask.ptr<const unsigned char>(src_r);
-      unsigned char* dest_mask_ptr=dest.mask.ptr<unsigned char>(r);
+      const unsigned char* src_mask_ptr=_mask.ptr<const unsigned char>(src_r);
+      unsigned char* dest_mask_ptr=dest._mask.ptr<unsigned char>(r);
       
-      for (int c=0; c<dest.cols; ++c,
+      for (int c=0; c<dest._cols; ++c,
 	     ++dest_ptr,
 	     ++dest_mask_ptr,
 	     src_ptr+=col_skip,
 	     src_mask_ptr+=col_skip
 	   ){
-	dest_ptr->point = src_ptr->point;
+	dest_ptr->_point = src_ptr->_point;
 	*dest_mask_ptr = *src_mask_ptr;
       }
     }
@@ -170,7 +172,7 @@ namespace srrg_mpr {
 
     stripe[1]=
       replicateChannels(getChannel(MPRPyramidLevel::Depth, MPRPyramidLevel::Plain));
-    stripe[1]*=(1./max_depth);
+    stripe[1]*=(3./_max_depth);
 
     // The normals are in [-1, 1], so we abs them to make them show nicely.
     stripe[2] = getChannel(MPRPyramidLevel::Normals, MPRPyramidLevel::Plain);
