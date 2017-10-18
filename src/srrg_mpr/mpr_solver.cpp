@@ -54,8 +54,8 @@ namespace srrg_mpr {
     Eigen::Isometry3f ST=_sensor_offset_inverse*_T;
     for (size_t i=0; i<_cloud->size(); ++i) {
       PointStatus& status=_point_states[i];
-      status.error.setZero();
-      status.chi=0.f;
+      status._error.setZero();
+      status._chi=0.f;
       
       const RichPoint3D& full_point=cloud[i];
       const float intensity = full_point.rgb().x();
@@ -72,7 +72,7 @@ namespace srrg_mpr {
       case MPRPyramidLevel::Pinhole:
 	depth = transformed_point.z();
 	if (depth < _min_depth || depth > _max_depth){
-	  status.flag=DepthOutOfRange;
+	  status._flag=DepthOutOfRange;
 	  continue;
 	}
 	inverse_depth = 1.0/depth;
@@ -82,7 +82,7 @@ namespace srrg_mpr {
       case MPRPyramidLevel::Spherical:
 	depth=transformed_point.norm();
 	if (depth < _min_depth || depth > _max_depth){
-	  status.flag=DepthOutOfRange;
+	  status._flag=DepthOutOfRange;
 	  continue;
 	}
 	//cerr << "g";
@@ -101,36 +101,36 @@ namespace srrg_mpr {
       int icol = cvRound(image_point.x());
 
       if (! _workspace.inside(irow, icol) ) {
-       	status.flag=Outside;
+       	status._flag=Outside;
 	//cerr << "o";
 	continue;
       }
 
       // check if masked
       if(!_level_ptr->_mask.empty() && _level_ptr->_mask.at<unsigned char>(irow,icol)) {
-       	status.flag = Masked;
+       	status._flag = Masked;
 	//cerr << "m";
 	continue;
       }
 
       WorkspaceEntry& entry=_workspace(irow,icol);
 
-      if (entry.depth>depth){
-	if(entry.index > -1){
-	  status.flag = Occluded;
+      if (entry._depth>depth){
+	if(entry._index > -1){
+	  status._flag = Occluded;
 	}
 	//cerr << "e";
-	entry.index=i;
-	entry.point=transformed_point;
-	entry.normal=ST.linear() * full_point.normal();
-	entry.camera_point = camera_point;
-	entry.image_point = image_point;
-	entry.intensity=intensity;
-	entry.depth=depth;
-	status.flag = Good;
+	entry._index=i;
+	entry._point=transformed_point;
+	entry._normal=ST.linear() * full_point.normal();
+	entry._camera_point = camera_point;
+	entry._image_point = image_point;
+	entry._intensity=intensity;
+	entry._depth=depth;
+	status._flag = Good;
 	//depth_image.at<float>(irow, icol) = depth/_level_ptr->max_depth;
       } else {
-	status.flag = Occluded;
+	status._flag = Occluded;
       }
     }
     //cv::imshow("porcata immonda", depth_image);
@@ -141,24 +141,24 @@ namespace srrg_mpr {
       _point_states_stats[i]=0;
 
     for (size_t i=0; i<_point_states.size(); ++i){
-      ++_point_states_stats[_point_states[i].flag];
+      ++_point_states_stats[_point_states[i]._flag];
     }
   }
 
   
   
   MPRSolver::PointStatusFlag MPRSolver::errorAndJacobian(Vector5f& error,
-						     Matrix5_6f& jacobian,
-						     const WorkspaceEntry& entry) {
+							 Matrix5_6f& jacobian,
+							 const WorkspaceEntry& entry) {
     using namespace std;
 
     PointStatusFlag status=Good;
-    const float z = entry.depth;
+    const float z = entry._depth;
     const float iz = 1.0f / z;
-    const Eigen::Vector3f& point = entry.point;
-    const Eigen::Vector3f& normal = entry.normal;
-    const Eigen::Vector3f& camera_point = entry.camera_point;
-    const Eigen::Vector2f& image_point = entry.image_point;
+    const Eigen::Vector3f& point = entry._point;
+    const Eigen::Vector3f& normal = entry._normal;
+    const Eigen::Vector3f& camera_point = entry._camera_point;
+    const Eigen::Vector2f& image_point = entry._image_point;
     jacobian.setZero();
 
     Vector5f measurement;
@@ -293,21 +293,21 @@ namespace srrg_mpr {
       const WorkspaceEntry* entry_ptr=_workspace.rowPtr(r);
       for (int c=0; c<_workspace.cols(); ++c, ++entry_ptr) {
 	const WorkspaceEntry& entry=*entry_ptr;
-	const int idx=entry.index;
+	const int idx=entry._index;
 	if (idx<0)
 	  continue;
 
 	PointStatus& status = _point_states[idx];
-	if(status.flag!=Good)
+	if(status._flag!=Good)
 	  continue;
 	
-	status.flag = errorAndJacobian(e, J, entry);
-	if (status.flag!=Good) {
+	status._flag = errorAndJacobian(e, J, entry);
+	if (status._flag!=Good) {
 	  continue;
 	}
 	float chi = e.dot(e);
-	status.chi = chi;
-	status.error=e;
+	status._chi = chi;
+	status._error=e;
         lambda = 1;
 	if (chi > _config.kernel_chi_threshold) {
 	  lambda = sqrt(_config.kernel_chi_threshold / chi);
@@ -383,7 +383,7 @@ namespace srrg_mpr {
       offset=1;
       count=1;
       break;
-     case MPRPyramidLevel::Normals:
+    case MPRPyramidLevel::Normals:
       cv_type=CV_32FC3;
       count=3;
       offset=2;
@@ -397,9 +397,9 @@ namespace srrg_mpr {
       float* dest_ptr=dest.ptr<float>(r);
       for (int c=0; c<_workspace.cols(); ++c, ++entry_ptr, dest_ptr+=count) {
 	const WorkspaceEntry& entry=*entry_ptr;
-	if (entry.index<0)
+	if (entry._index<0)
 	  continue;
-	const Vector5f& error=_point_states[entry.index].error;
+	const Vector5f& error=_point_states[entry._index]._error;
 	for (int k=0; k<count; ++k){
 	  dest_ptr[k]=error[offset+k];
 	}

@@ -22,20 +22,10 @@ namespace srrg_mpr {
 
     using Cloud=srrg_core::Cloud3D;
     struct WorkspaceEntry;
-
+    
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-
-    struct Config {
-      float damping                  = 1.;
-      float omega_intensity          = 1.;
-      float omega_depth              = 1.;
-      float omega_normals            = 1.;
-      float depth_error_rejection_threshold    = 0.25;
-      float kernel_chi_threshold     = 1.;
-      bool verbose                   = false;
-    };
-
+   
     enum PointStatusFlag {
       Good=0x00,
       Outside=0x1,
@@ -46,108 +36,104 @@ namespace srrg_mpr {
       Invalid=0x7
     };
     
+    struct Config {
+      float damping                  = 1.;
+      float omega_intensity          = 1.;
+      float omega_depth              = 1.;
+      float omega_normals            = 1.;
+      float depth_error_rejection_threshold    = 0.25;
+      float kernel_chi_threshold     = 1.;
+      bool verbose                   = false;
+    };
+    
     static const int _num_point_states=8;
 
     struct PointStatus {
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-      Vector5f error;
-      float chi;
-      PointStatusFlag flag;
+      Vector5f _error;
+      float _chi;
+      PointStatusFlag _flag;
     };
 
     typedef std::vector<PointStatus, Eigen::aligned_allocator<PointStatus> > PointStatusVector;
 
     MPRSolver();
-    ~MPRSolver() {}
+    ~MPRSolver(){}
 
+    // set methods
     void setPyramidLevel(const MPRPyramidLevel& pyramid_level);
-
     void setCloud(const Cloud& cloud);
-    
-    inline Eigen::Isometry3f T() { return _T; }
-
-    cv::Mat getErrorImage(MPRPyramidLevel::ChannelType type) const;
-    cv::Mat getTiledErrorImage() const;
-    
     inline void setT(const Eigen::Isometry3f T_=Eigen::Isometry3f::Identity()) { _T = T_; }
 
-    //! status of each individual point
-    const PointStatusVector& pointStates() const {return _point_states;}
+    // get methods
+    inline Eigen::Isometry3f T() { return _T; }
     inline float totalChi() const  {return _total_chi;}
     inline int numInliers() const {return _num_inliers;}
-    const int* measurementStatesStats() const {return _point_states_stats;}
-
     inline double timeLinearize() const { return _time_linearize; }
     inline double timeProjections() const { return _time_projections; }
-
+    const int* measurementStatesStats() const {return _point_states_stats;}
+    inline const Config& constConfig() const {return _config;}
+    inline Config& mutableConfig()  {return _config;}
+    const PointStatusVector& pointStates() const {return _point_states;}
+    cv::Mat getErrorImage(MPRPyramidLevel::ChannelType type) const;
+    cv::Mat getTiledErrorImage() const;   
+  
     void compute();
 
-    inline const Config& constConfig() const {return _config;}
-
-    inline Config& mutableConfig()  {return _config;}
-
-
   protected:
+
+    // compute the pieces needed for the minimization
     void linearize();
-
-    // this one performs the occlusion check
-    // using  az buffer, and caching some quantities
-    // that will be used later on to compute the jacobian
-
-    void computeProjections();
+    // error and Jacobian computation
     PointStatusFlag errorAndJacobian(Vector5f& error,
 				     Matrix5_6f& jacobian,
 				     const WorkspaceEntry& entry);
+    // this one performs the occlusion check
+    void computeProjections();
+    // update convergence/timing stats
     void updateStats();
+    // check Solver state before the compute call
     void checkCompute();
+
   private:
-    // the config;
-    Config _config;
 
-    // input
-    const MPRPyramidLevel* _level_ptr;
-    const srrg_core::Cloud3D* _cloud;
+    Config _config;                                    // the Configuration
 
-    // transform
-    Eigen::Isometry3f _T;
+    const MPRPyramidLevel* _level_ptr;                 // input Pyramid Level
+    const srrg_core::Cloud3D* _cloud;                  // input Cloud
 
-    // these temporaries are set by the level
-    int _rows;
-    int _cols;
-    Eigen::Matrix3f _camera_matrix;
-    MPRPyramidLevel::CameraType _camera_type;
-    Eigen::Matrix3f _sensor_offset_rotation_inverse;
-    Eigen::Isometry3f _sensor_offset_inverse;
-    float _min_depth;
-    float _max_depth;
+    Eigen::Isometry3f _T;                              // output Transform
 
-    // these temporaries are set before compute(), from the config;
-    float _omega_intensity_sqrt;
-    float _omega_depth_sqrt;
-    float _omega_normals_sqrt;
+    int _rows;                                         // Pyramid Level rows
+    int _cols;                                         // Pyramid Level cols
+    float _min_depth;                                  // Pyramid Level min depth
+    float _max_depth;                                  // Pyramid Level max depth
+    Eigen::Matrix3f _sensor_offset_rotation_inverse;   // Pyramid Level sensor rotation inverse
+    Eigen::Isometry3f _sensor_offset_inverse;          // Pyramid Level sensor offset inverse
+    Eigen::Matrix3f _camera_matrix;                    // Pyramid Level camera matrix
+    MPRPyramidLevel::CameraType _camera_type;          // Pyramid Level camera type
 
-    srrg_core::Matrix3_6f _J_icp; // cached quantity to speed up jacobian calculation
+    float _omega_intensity_sqrt;                       // Config omega intensity
+    float _omega_depth_sqrt;                           // Config omega depth
+    float _omega_normals_sqrt;                         // Config omega normals
 
-    // matrix and vectors for quadratic problem
-    Matrix6f _H;
-    Vector6f _b;
+    srrg_core::Matrix3_6f _J_icp;                      // cached quantity to speed up J computation
 
-    // timers
-    double _time_linearize;
-    double _time_projections;
+    Matrix6f _H;                                       // 'Hessian' matrix for linear solution
+    Vector6f _b;                                       // residual vector for linear solution
 
+    double _time_linearize;                            // Stats: linearizing time
+    double _time_projections;                          // Stats: projection time
+    int _point_states_stats[_num_point_states];        // Stats: number of points
+    float _total_chi;                                  // Stats: total chi
+    int _num_inliers;                                  // Stats: number of inliers
+
+    PointStatusVector _point_states;                   // Stats: stat for each point of the cloud
 
 
-    // statistics
-    int _point_states_stats[_num_point_states];
-    float _total_chi;
-    int _num_inliers;
-
-    // what happened to each point in the cloud
-    PointStatusVector _point_states;
-
-    /*workspace part to handle occlusions*/
+    // WorkspaceEntry: an entry of the Solver is represented in this way
     struct WorkspaceEntry {
+
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
       WorkspaceEntry(const int index=-1,
 		     const float intensity=0.f,
@@ -156,33 +142,29 @@ namespace srrg_mpr {
 		     const Eigen::Vector3f& normal = Eigen::Vector3f::Zero(),
 		     const Eigen::Vector3f& camera_point = Eigen::Vector3f::Zero(),
 		     const Eigen::Vector2f& image_point = Eigen::Vector2f::Zero()) {
-	this->index=index;
-	this->depth=depth;
-	this->intensity=intensity;
-	this->point=point;
-	this->normal=normal;
-	this->camera_point=camera_point;
-	this->image_point=image_point;
+	_index=index;
+	_depth=depth;
+	_intensity=intensity;
+	_point=point;
+	_normal=normal;
+	_camera_point=camera_point;
+	_image_point=image_point;
       }
 
-      // sugar
+      // get the prediction for the solver as a Vector5f
       Vector5f  prediction() const {
 	Vector5f pred;
-	pred << intensity, depth, normal[0], normal[1], normal[2];
+	pred << _intensity, _depth, _normal[0], _normal[1], _normal[2];
 	return pred;
       }
 
-      int index; //< index of projected point
-      float intensity; //< intensity
-      float depth; //< depth
-      Eigen::Vector3f point; //< point after applying transform
-      Eigen::Vector3f normal; //< normal after applying transform
-
-      //! on pinhole cameras the following is point in camera coords before hom division
-      //! on spherical cameras the following is the point in polar coordinates
-      Eigen::Vector3f camera_point; 
-
-      Eigen::Vector2f image_point; //< point in image coords
+      int _index;                      // index of projected point
+      float _intensity;                // intensity
+      float _depth;                    // depth
+      Eigen::Vector3f _point;          // point after applying transform
+      Eigen::Vector3f _normal;         // normal after applying transform
+      Eigen::Vector3f _camera_point;   // camera point in camera coords if pinhole, in polar if spherical
+      Eigen::Vector2f _image_point;    // point in image coords
     };
 
     typedef srrg_core::Vector2D <WorkspaceEntry, Eigen::aligned_allocator<WorkspaceEntry> >
