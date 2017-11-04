@@ -122,17 +122,17 @@ namespace srrg_mpr {
       // so we increment the pointers by 1 
 
       unsigned char* mask_ptr=pyr._mask.ptr<unsigned char>(r)+1;
-      MPRPyramidImageEntry* entry_ptr_r0=pyr._image.rowPtr(r-1)+1;
+      const MPRPyramidImageEntry* entry_ptr_r0=pyr._image.rowPtr(r-1)+1;
       MPRPyramidImageEntry* entry_ptr=pyr._image.rowPtr(r)+1;
-      MPRPyramidImageEntry* entry_ptr_r1=pyr._image.rowPtr(r+1)+1;
+      const MPRPyramidImageEntry* entry_ptr_r1=pyr._image.rowPtr(r+1)+1;
 
       for (int c=1; c<cols-1;
 	   ++c,  ++mask_ptr, ++entry_ptr_r0, ++entry_ptr, ++entry_ptr_r1){
 
-	Vector5f& point_r0=entry_ptr_r0->_point;
-	Vector5f& point_r1=entry_ptr_r1->_point;
-	Vector5f& point_c0=(entry_ptr-1)->_point;
-	Vector5f& point_c1=(entry_ptr+1)->_point;
+	const Vector5f& point_r0=entry_ptr_r0->_point;
+	const Vector5f& point_r1=entry_ptr_r1->_point;
+	const Vector5f& point_c0=(entry_ptr-1)->_point;
+	const Vector5f& point_c1=(entry_ptr+1)->_point;
 	Matrix5_2f& derivatives=entry_ptr->_derivatives;
 	
 	derivatives.col(1) = .5*point_r1 - .5*point_r0;
@@ -280,7 +280,7 @@ namespace srrg_mpr {
 	// 			    pyr._mask,
 	// 			     _config.normals_blur_region_size);
 
-	int hk_scale = .5*(scale_col+scale_row);
+ 	int hk_scale = .5*(scale_col+scale_row);
 	
 	// cv::resize(_mask, pyr.mask, level_size);
 	cv::resize(_normals, ws._scaled_normals, level_size);

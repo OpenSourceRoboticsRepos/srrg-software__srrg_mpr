@@ -72,7 +72,7 @@ namespace srrg_mpr {
     cv::Mat getTiledChannels() const;
     
     // get the MPRPyramidImageEntry obtained with bilinear interpolation. False if outside
-    bool getSubPixel(Vector5f& p, Matrix5_2f& d, const Eigen::Vector2f& image_point) const;
+    inline bool getSubPixel(Vector5f& p, Matrix5_2f& d, const Eigen::Vector2f& image_point) const;
 
     // scale the content of this level into dest, depending on dest sizes
     void scale(MPRPyramidLevel& dest) const;
@@ -97,4 +97,7 @@ namespace srrg_mpr {
 
   // MPRPyramid: A pyramid is actually a LevelVector
   typedef MPRPyramidLevelVector MPRPyramid;
+
 }
+
+#include "mpr_pyramid.hpp"
