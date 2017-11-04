@@ -15,7 +15,6 @@ These instructions will get you a copy of the project up and running on your loc
 ### Prerequisites
 
 * [srrg_cmake_modules](https://gitlab.com/srrg-software/srrg_cmake_modules) - _collection of cmake modules_
-* [srrg_boss](https://gitlab.com/srrg-software/srrg_boss) - _serialization/deserialization library_
 * [srrg_core](https://gitlab.com/srrg-software/srrg_core) - _core, i.e. low-level algorithms and utilities_
 
 There is a couple of ways how to get these:
@@ -43,7 +42,6 @@ Clone the following repos in your catkin workspace
 ```bash
 cd catkin_ws/src  # navigate to the catkin workspace
 git clone https://gitlab.com/srrg-software/srrg_cmake_modules
-git clone https://gitlab.com/srrg-software/srrg_boss
 git clone https://gitlab.com/srrg-software/srrg_core
 git clone https://gitlab.com/srrg-software/srrg_mpr
 cd ..         # return to catkin workspace root
