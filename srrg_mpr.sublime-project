@@ -1,0 +1,17 @@
+{
+	"folders":
+	[
+		{
+			"path": "."
+		}
+	],
+  "settings":
+  {
+    "ecc_flags_sources": [
+      {
+        "file": "CMakeLists.txt",
+        "prefix_paths": ["~/Code/catkin_ws/devel", "/opt/ros/kinetic"],
+      },
+    ],
+  }
+}
