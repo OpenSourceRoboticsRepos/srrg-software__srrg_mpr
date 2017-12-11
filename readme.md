@@ -7,7 +7,7 @@ Check out the video here (click the image below):
 
 ## Getting Started
 
-These instructions will get you a copy of the project up and running on your local machine for development and testing purposes. 
+These instructions will get you a copy of the project up and running on your local machine for development and testing purposes.
 
 
 ## Installation
@@ -20,16 +20,16 @@ These instructions will get you a copy of the project up and running on your loc
 There is a couple of ways how to get these:
 
 ### Get dependencies automatically
-The easiest way is to use `catkin deps fetch` command from package 
+The easiest way is to use `catkin deps fetch` command from package
 [catkin_tools_fetch](https://github.com/Photogrammetry-Robotics-Bonn/catkin_tools_fetch):
 ```bash
-sudo apt-get install python-pip                                        # install pip
-sudo pip install catkin_tools_fetch                                    # install catkin_tools_fetch
+sudo apt-get install python-pip                                            # install pip
+sudo pip install catkin_tools_fetch                                        # install catkin_tools_fetch
 
-cd catkin_ws                                                           # navigate to the catkin workspace
-git clone https://gitlab.com/srrg-software/srrg_mpr src/srrg_mpr       # clone this repo
-catkin deps fetch --default_url git@gitlab.com:srrg-software srrg_mpr  # fetch its dependencies
-catkin build                                                           # build all packages
+cd catkin_ws                                                               # navigate to the catkin workspace
+git clone https://gitlab.com/srrg-software/srrg_mpr src/srrg_mpr           # clone this repo
+catkin deps fetch --default_url https://gitlab.com/srrg-software srrg_mpr  # fetch its dependencies
+catkin build                                                               # build all packages
 ```
 
 It will clone the required repos and build everything you need.
