@@ -522,10 +522,12 @@ int main(int argc, char** argv) {
 
     if (writing && (stats.is_keyframe || !suppress_non_keyframes)) {
       if (image_type == Pinhole) {
-        rgb_msg->setOdometry(odom);
         depth_msg->setOdometry(odom);
-        writer.writeMessage(*rgb_msg);
         writer.writeMessage(*depth_msg);
+        if (has_rgb) {
+          rgb_msg->setOdometry(odom);
+          writer.writeMessage(*rgb_msg);
+        }
       } else {  // Spherical
         spherical_msg->setOdometry(odom);
         writer.writeMessage(*spherical_msg);
