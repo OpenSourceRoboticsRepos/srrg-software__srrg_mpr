@@ -1,5 +1,4 @@
 #include "mpr_aligner.h"
-#include "srrg_system_utils/system_utils.h"
 
 namespace srrg_mpr {
 using srrg_core::getTime;

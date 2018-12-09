@@ -1,6 +1,4 @@
 #include "mpr_solver.h"
-#include "mpr_utils.h"
-#include "srrg_types/defs.h"
 
 using namespace std;
 

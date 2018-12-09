@@ -9,10 +9,10 @@
 #include "srrg_messages/message_writer.h"
 #include "srrg_messages/pinhole_image_message.h"
 #include "srrg_messages/spherical_image_message.h"
-#include "srrg_mpr/mpr_pyramid_generator.h"
-#include "srrg_mpr/mpr_solver.h"
-#include "srrg_mpr/mpr_tracker.h"
-#include "srrg_mpr/mpr_utils.h"
+#include "pyramid/mpr_pyramid_generator.h"
+#include "aligner/mpr_solver.h"
+#include "tracker/mpr_tracker.h"
+#include "utils/mpr_utils.h"
 #include "srrg_system_utils/system_utils.h"
 #include "srrg_types/cloud_3d.h"
 
@@ -540,7 +540,7 @@ int main(int argc, char** argv) {
                         << rgb_msg->timestamp() << " ";
         evaluation_file << std::setprecision(
                                std::numeric_limits<float>::digits10)
-                        << t2vFull(odom).transpose() << endl;
+                        << srrg_core::t2w(odom).transpose() << endl;
       } else {  // kitti style
         // first rotate the poses to be compliant with the reference frames (x
         // -> z and so on)

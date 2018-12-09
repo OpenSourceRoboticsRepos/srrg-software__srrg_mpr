@@ -1,7 +1,4 @@
 #include "mpr_pyramid_generator.h"
-#include "mpr_utils.h"
-#include <srrg_image_utils/depth_utils.h>
-#include <srrg_image_utils/point_image_utils.h>
 
 namespace srrg_mpr {
 using namespace std;
