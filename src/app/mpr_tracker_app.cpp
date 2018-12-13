@@ -16,20 +16,20 @@
 #include "srrg_system_utils/system_utils.h"
 #include "srrg_types/cloud_3d.h"
 
+#include <math.h>
+
 // uncomment for timing stats
 #define __PROFILE__
 
 using namespace std;
 using namespace srrg_core;
 using namespace srrg_mpr;
-typedef std::map<
-    std::string,
-    MPRTracker::Config,
-    std::less<std::string>,
-    Eigen::aligned_allocator<std::pair<std::string, MPRTracker::Config> > >
-    StringMPRTrackerConfigMap;
+typedef std::map<std::string,
+                 MPRTracker::Config,
+                 std::less<std::string>,
+                 Eigen::aligned_allocator<std::pair<std::string,
+                                                    MPRTracker::Config> > > StringMPRTrackerConfigMap;
 
-#include <math.h>
 // VELODYNE64 has 2deg of positive rays and and 24.9deg of negative.
 // this var serves as a row shifting
 const float VELODYNE_POSITIVE_RAYS = 2.0 * M_PI / 180.0;
@@ -114,33 +114,29 @@ void printConfigs() {
   cerr << endl;
 }
 const char* banner[] = {
-    "\n\nUsage:   "
-    "\n",
-    "Example:   ", "Options:\n", "------------------------------------------\n",
-    "-t <string>                 depth image topic name, as in the txtio file",
-    "-rgbt <string>              rgb image topic name, as in the txtio file",
-    "-o <string>                 output dump file with odometry computed by "
-    "mpr",
-    "-eval<string>               output dump file with odometry in evaluation ",
-    "format", "-show-images      <flag>     show processed images",
-    "-stream-check     <flag>     enable stream checking on seq numbers",
-    "-verbose          <flag>     if set it talks",
-    "-use-odom         <flag>     use odometry if available",
-    "-use-motion-model <flag>     use motion model",
-    "-nkf              <flag>     suppress writing non keyframes",
-    "-list-configs               displays the configs and terminates",
-    "-config           <string>   selects a config from the list",
-    "-omega-intensity  <float>    set omega for intensity channel (default "
-    "1.f)",
-    "-omega-depth      <float>    set omega for intensity channel (default "
-    "1.f)",
-    "-omega-normals    <float>    set omega for normals channel (default 1.f)",
-    "-keyframe-trans   <float>    set the trans between keyframes (default "
-    "0.1f)",
-    "-keyframe-rot     <float>    set the rota between keyframes  (default "
-    "0.1f)",
-    "-omega-normals    <float>    set omega for normals channel (default 1.f)",
-    "-h                          this help\n", 0};
+  "\n\nUsage:   "
+  "\n",
+  "Example:   ",
+  "Options:\n", "------------------------------------------\n",
+  "-t                <string>   depth image topic name, as in the txtio file",
+  "-rgbt             <string>   rgb image topic name, as in the txtio file",
+  "-o                <string>   output dump file with odometry computed by mpr",
+  "-eval             <string>   output dump file with odometry in evaluation format",
+  "-show-images      <flag>     show processed images",
+  "-stream-check     <flag>     enable stream checking on seq numbers",
+  "-verbose          <flag>     if set it talks",
+  "-use-odom         <flag>     use odometry if available",
+  "-use-motion-model <flag>     use motion model",
+  "-nkf              <flag>     suppress writing non keyframes",
+  "-list-configs                displays the configs and terminates",
+  "-config           <string>   selects a config from the list",
+  "-omega-intensity  <float>    set omega for intensity channel (default 1.f)",
+  "-omega-depth      <float>    set omega for intensity channel (default 1.f)",
+  "-omega-normals    <float>    set omega for normals channel (default 1.f)",
+  "-keyframe-trans   <float>    set the trans between keyframes (default 0.1f)",
+  "-keyframe-rot     <float>    set the rota between keyframes  (default 0.1f)",
+  "-omega-normals    <float>    set omega for normals channel (default 1.f)",
+  "-h                           this help\n", 0};
 
 int main(int argc, char** argv) {
   std::string depth_topic = "";
@@ -260,17 +256,17 @@ int main(int argc, char** argv) {
   Eigen::Matrix3f R;
   // calib matrix from KITTI dataset (calib.txt)
   R << -1.857739385241e-03, -9.999659513510e-01, -8.039975204516e-03,
-      -6.481465826011e-03, 8.051860151134e-03, -9.999466081774e-01,
-      9.999773098287e-01, -1.805528627661e-03, -6.496203536139e-03;
+    -6.481465826011e-03, 8.051860151134e-03, -9.999466081774e-01,
+    9.999773098287e-01, -1.805528627661e-03, -6.496203536139e-03;
 
   T_mpr2Kitti.setIdentity();
   T_mpr2Kitti.linear() = R;
-  T_mpr2Kitti.translation() = Eigen::Vector3f(
-      -4.784029760483e-03, -7.337429464231e-02, -3.339968064433e-01);
+  T_mpr2Kitti.translation() = Eigen::Vector3f(-4.784029760483e-03,
+                                              -7.337429464231e-02,
+                                              -3.339968064433e-01);
   T_mpr2Kitti_inv = T_mpr2Kitti.inverse();
 
-  Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(
-      Eigen::AngleAxisf(VELODYNE_IMAGE_CENTER_SHIFT, Eigen::Vector3f::UnitZ()));
+  Eigen::Matrix3f image_center_correction = Eigen::Matrix3f(Eigen::AngleAxisf(VELODYNE_IMAGE_CENTER_SHIFT, Eigen::Vector3f::UnitZ()));
   Eigen::Isometry3f T_velodyne_image_center_shift;
   T_velodyne_image_center_shift.setIdentity();
   T_velodyne_image_center_shift.linear() = image_center_correction;
@@ -377,19 +373,15 @@ int main(int argc, char** argv) {
     int msg_seq;
 
     if (image_type == Spherical) {
-      spherical_msg = dynamic_cast<SphericalImageMessage*>(
-          synchronizers[0].messages()[0].get());
+      spherical_msg = dynamic_cast<SphericalImageMessage*>(synchronizers[0].messages()[0].get());
       msg_seq = spherical_msg->seq();
     } else {
-      depth_msg = dynamic_cast<PinholeImageMessage*>(
-          synchronizers[0].messages()[0].get());
+      depth_msg = dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[0].get());
       if (!depth_msg)
-        throw std::runtime_error(
-            "depth msg expected. Shall thou burn in hell.");
+        throw std::runtime_error("[MPR::APP]| depth msg expected. Shall thou burn in hell.");
       msg_seq = depth_msg->seq();
       if (has_rgb)
-        rgb_msg = dynamic_cast<PinholeImageMessage*>(
-            synchronizers[0].messages()[1].get());
+        rgb_msg = dynamic_cast<PinholeImageMessage*>(synchronizers[0].messages()[1].get());
     }
 
     if (image_type == Pinhole) {
@@ -400,7 +392,8 @@ int main(int argc, char** argv) {
       continue;
     }
 
-    if (stream_check && seq > -1 &&
+    if (stream_check &&
+        seq > -1 &&
         (msg_seq < seq + skip || msg_seq > seq + max_dropped_frames)) {
       cerr << "frame error detected" << endl;
       cerr << "expected seq: " << seq + 1 << " received seq: " << msg_seq;
@@ -408,12 +401,12 @@ int main(int argc, char** argv) {
       continue;
     }
     seq = msg_seq;
-
+    
     // camera matrix
     Eigen::Matrix3f K;
     // odometry, if any
     Eigen::Isometry3f odom;
-
+    
     if (image_type == Pinhole) {
       // get camera matrix
       K = depth_msg->cameraMatrix();
@@ -444,9 +437,9 @@ int main(int argc, char** argv) {
       // get odometry
       odom = spherical_msg->odometry();
     }
-
+    
     double time_frame = getTime();
-
+    
     if (!pyramid_init) {
       // set camera matrix, rows, cols
       const int rows = rgb_image.rows;
@@ -461,20 +454,17 @@ int main(int argc, char** argv) {
       cerr << "pyramid initialized" << endl;
       pyramid_init = true;
     }
-
+    
     tracker.setImages(depth_image, rgb_image);
-
+    
     // //from lower resolution to higher
     std::ostringstream line_stream;
-    line_stream
-        << "**********************************************************\n";
+    line_stream << "**********************************************************\n";
     line_stream << "FRAME: " << number_of_frames_current_window << endl;
 
     if (use_odometry) {
       tracker.setRelativeMotionGuess(previous_odom.inverse() * odom);
     } else if (use_motion_model) {
-      //      std::cerr << "mm: " << t2v(motion_model_odom).transpose() <<
-      //      std::endl;
       tracker.setRelativeMotionGuess(motion_model_odom);
     }
 
@@ -485,7 +475,8 @@ int main(int argc, char** argv) {
     motion_model_odom = motion_model_old_odom.inverse() * odom;
 
     const MPRStats& stats = tracker.stats();
-    if (stats.is_keyframe) { num_keyframes++; }
+    if (stats.is_keyframe)
+      num_keyframes++;
     line_stream << "keyframe num: " << num_keyframes << endl;
 
     for (int idx = stats.size() - 1; idx >= 0; --idx) {
@@ -493,25 +484,25 @@ int main(int argc, char** argv) {
       const int num_iterations = level_stats.iterations.size();
       line_stream << "Level: "
                   << " { num: " << idx << ", "
-                  << "iter: " << num_iterations << ", "
+                  << "iter: "   << num_iterations << ", "
                   << "points: " << level_stats.cloud_size << ", ";
-      const MPRIterationStats& start_iteration_stats =
-          *level_stats.iterations.begin();
-      const MPRIterationStats& end_iteration_stats =
-          *level_stats.iterations.rbegin();
-      line_stream << "chi: [" << start_iteration_stats.chi << ", "
-                  << end_iteration_stats.chi << "], ";
-      line_stream << "inliers: [" << start_iteration_stats.num_inliers << ", "
-                  << end_iteration_stats.num_inliers << "] }\n";
+      const MPRIterationStats& start_iteration_stats = *level_stats.iterations.begin();
+      const MPRIterationStats& end_iteration_stats   = *level_stats.iterations.rbegin();
+      line_stream << "chi: ["
+                  << start_iteration_stats.chi << ", "
+                  << end_iteration_stats.chi   << "], ";
+      line_stream << "inliers: ["
+                  << start_iteration_stats.num_inliers << ", "
+                  << end_iteration_stats.num_inliers   << "] }\n";
     }
     line_stream << "Timings: { ";
-    line_stream << "pyramid : " << stats.time_pyramid << ", ";
-    line_stream << "project : " << stats.timeProjections() << ", ";
-    line_stream << "linearize : " << stats.timeLinearize() << "}\n";
+    line_stream << "pyramid : "   << stats.time_pyramid      << ", ";
+    line_stream << "project : "   << stats.timeProjections() << ", ";
+    line_stream << "linearize : " << stats.timeLinearize()   << "}\n";
 
-    time_pyramid_cumulative += stats.time_pyramid;
+    time_pyramid_cumulative     += stats.time_pyramid;
     time_projections_cumulative += stats.timeProjections();
-    time_linearize_cumulative += stats.timeLinearize();
+    time_linearize_cumulative   += stats.timeLinearize();
 
     line_stream << "**********************************************************"
                 << endl;
@@ -535,11 +526,9 @@ int main(int argc, char** argv) {
     }
     if (evaluate) {
       if (image_type == Pinhole) {  // TUM style
-        evaluation_file << std::setprecision(
-                               std::numeric_limits<double>::digits10)
+        evaluation_file << std::setprecision(std::numeric_limits<double>::digits10)
                         << rgb_msg->timestamp() << " ";
-        evaluation_file << std::setprecision(
-                               std::numeric_limits<float>::digits10)
+        evaluation_file << std::setprecision(std::numeric_limits<float>::digits10)
                         << srrg_core::t2w(odom).transpose() << endl;
       } else {  // kitti style
         // first rotate the poses to be compliant with the reference frames (x
@@ -547,9 +536,9 @@ int main(int argc, char** argv) {
         // then apply the pitch rotation due to velodyne fov, then add the
         // relative motion
         kitti_odom =
-            kitti_odom * (T_mpr2Kitti * motion_model_odom * T_mpr2Kitti_inv);
+          kitti_odom * (T_mpr2Kitti * motion_model_odom * T_mpr2Kitti_inv);
         Eigen::Isometry3f kitti_odom_image_shifted =
-            T_velodyne_image_center_shift * kitti_odom;
+          T_velodyne_image_center_shift * kitti_odom;
         for (uint8_t r = 0; r < 3; ++r)
           for (uint8_t c = 0; c < 4; ++c)
             evaluation_file << kitti_odom_image_shifted(r, c) << " ";
@@ -575,7 +564,7 @@ int main(int argc, char** argv) {
 
 #ifdef __PROFILE__
   float cumulative_time = time_linearize_cumulative +
-                          time_projections_cumulative + time_pyramid_cumulative;
+    time_projections_cumulative + time_pyramid_cumulative;
   float period = cumulative_time / (float)number_of_frames_current_window;
   std::cerr << "number of frames: " << number_of_frames_current_window << endl
             << endl;
@@ -598,17 +587,14 @@ int main(int argc, char** argv) {
 #endif  // __PROFILE__
 
   if (writing) {
-    cerr
-        << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize "
-           "the output of the mpr reconstruction typing:\n\n\t";
-    cerr << "rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app -config "
-            "do_nothing -bpr 10 ";
+    cerr << "\nIf you have 'srrg_nicp_tracker_gui' installed, you can visualize the output of the mpr reconstruction typing:\n\n\t";
+    cerr << "rosrun srrg_nicp_tracker_gui srrg_nicp_tracker_gui_app -config do_nothing -bpr 10 ";
     if (image_type == Spherical)
       cerr << "-aligner spherical -max_distance 120.0 ";
     cerr << "-t " << depth_topic << " ";
     if (image_type == Pinhole && has_rgb) cerr << "-rgbt " << rgb_topic << " ";
     cerr << output_filename << endl << endl;
-
+    
     std::string stats_filename = output_filename + "_stats.boss";
     cerr << "Writing the stats on file [" << stats_filename << "]" << endl;
     srrg_boss::Serializer ser;

@@ -72,8 +72,8 @@ namespace srrg_mpr {
     int _cols;                         // num cols of all images
     Eigen::Matrix3f _camera_matrix;    // camera matrix for level
     Eigen::Isometry3f _sensor_offset;  // sensor offset
-    Cloud3D _cloud;           // cloud of rich points (point, normal, rgb)
-    CameraType _camera_type;  // pinhole or speherical
+    Cloud3D _cloud;                    // cloud of rich points (point, normal, rgb)
+    CameraType _camera_type;           // pinhole or speherical
   };
 
   // MPRPyramid, aka a vector of PyramidLevels

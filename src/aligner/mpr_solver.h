@@ -60,8 +60,8 @@ namespace srrg_mpr {
       PointStatusFlag _flag;
     };
 
-    typedef std::vector<PointStatus, Eigen::aligned_allocator<PointStatus> >
-    PointStatusVector;
+    typedef std::vector<PointStatus,
+                        Eigen::aligned_allocator<PointStatus> > PointStatusVector;
 
     MPRSolver();
     ~MPRSolver() {}
@@ -114,12 +114,10 @@ namespace srrg_mpr {
     int _cols;         // Pyramid Level cols
     float _min_depth;  // Pyramid Level min depth
     float _max_depth;  // Pyramid Level max depth
-    Eigen::Matrix3f
-    _sensor_offset_rotation_inverse;  // Pyramid Level sensor rotation inverse
-    Eigen::Isometry3f
-    _sensor_offset_inverse;      // Pyramid Level sensor offset inverse
-    Eigen::Matrix3f _camera_matrix;  // Pyramid Level camera matrix
-    MPRPyramidLevel::CameraType _camera_type;  // Pyramid Level camera type
+    Eigen::Matrix3f   _sensor_offset_rotation_inverse;  // Pyramid Level sensor rotation inverse
+    Eigen::Isometry3f _sensor_offset_inverse;           // Pyramid Level sensor offset inverse
+    Eigen::Matrix3f   _camera_matrix;                   // Pyramid Level camera matrix
+    MPRPyramidLevel::CameraType _camera_type;           // Pyramid Level camera type
 
     float _omega_intensity_sqrt;  // Config omega intensity
     float _omega_depth_sqrt;      // Config omega depth
@@ -141,8 +139,7 @@ namespace srrg_mpr {
     // WorkspaceEntry: an entry of the Solver is represented in this way
     struct WorkspaceEntry {
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-      WorkspaceEntry(
-                     const int index = -1,
+      WorkspaceEntry(const int index = -1,
                      const float intensity = 0.f,
                      const float depth = std::numeric_limits<float>::max(),
                      const Eigen::Vector3f& point = Eigen::Vector3f::Zero(),
@@ -176,8 +173,7 @@ namespace srrg_mpr {
     };
 
     typedef srrg_core::Vector2D<WorkspaceEntry,
-                                Eigen::aligned_allocator<WorkspaceEntry> >
-    Workspace;
+                                Eigen::aligned_allocator<WorkspaceEntry> > Workspace;
 
     Workspace _workspace;
   };

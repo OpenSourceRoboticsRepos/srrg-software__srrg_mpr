@@ -2,7 +2,6 @@
 
 #include <srrg_system_utils/system_utils.h>
 
-
 #include <aligner/mpr_aligner.h>
 #include <pyramid/mpr_pyramid_generator.h>
 #include <aligner/mpr_solver.h>
@@ -11,8 +10,7 @@
 namespace srrg_mpr {
   using namespace std;
 
-  typedef std::vector<MPRSolver, Eigen::aligned_allocator<MPRSolver> >
-  MPRSolverVector;
+  typedef std::vector<MPRSolver, Eigen::aligned_allocator<MPRSolver> > MPRSolverVector;
 
   class MPRTracker : public MPRAligner {
   public:
@@ -35,10 +33,10 @@ namespace srrg_mpr {
     virtual void setImages(const srrg_core::RawDepthImage& raw_depth,
                            const srrg_core::RGBImage& raw_rgb);
 
-    void setGlobalT(const Eigen::Isometry3f& global_T) { _global_T = global_T; }
-    const Eigen::Isometry3f& globalT() const { return _global_T; }
+    inline void setGlobalT(const Eigen::Isometry3f& global_T) { _global_T = global_T; }
+    inline const Eigen::Isometry3f& globalT() const { return _global_T; }
 
-    void setRelativeMotionGuess(const Eigen::Isometry3f& relative_motion_guess) {
+    inline void setRelativeMotionGuess(const Eigen::Isometry3f& relative_motion_guess) {
       _relative_motion_guess = relative_motion_guess;
     }
 
@@ -53,8 +51,7 @@ namespace srrg_mpr {
     Eigen::Isometry3f _relative_motion_guess = Eigen::Isometry3f::Identity();
 
     MPRPyramid _last_good_frame;
-    Eigen::Isometry3f _last_good_frame_in_keyframe_T =
-      Eigen::Isometry3f::Identity();
+    Eigen::Isometry3f _last_good_frame_in_keyframe_T = Eigen::Isometry3f::Identity();
 
     Config* _config_ptr = nullptr;
   };
