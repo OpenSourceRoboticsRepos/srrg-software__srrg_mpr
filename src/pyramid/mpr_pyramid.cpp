@@ -41,8 +41,8 @@ namespace srrg_mpr {
     }
   }
 
-  cv::Mat MPRPyramidLevel::getChannel(MPRPyramidLevel::ChannelType type,
-                                      MPRPyramidLevel::ChannelMode mode) const {
+  cv::Mat MPRPyramidLevel::getChannel(ChannelType type,
+                                      ChannelMode mode) const {
     cv::Mat dest;
     int cv_type = 0;
     int offset = 0;
@@ -119,37 +119,37 @@ namespace srrg_mpr {
 
     // original
     std::vector<cv::Mat> stripe(3);
-    stripe[0] = replicateChannels(getChannel(MPRPyramidLevel::Intensity,
-                                             MPRPyramidLevel::Plain));
-    stripe[1] = replicateChannels(getChannel(MPRPyramidLevel::Depth,
-                                             MPRPyramidLevel::Plain));
+    stripe[0] = replicateChannels(getChannel(ChannelType::Intensity,
+                                             ChannelMode::Plain));
+    stripe[1] = replicateChannels(getChannel(ChannelType::Depth,
+                                             ChannelMode::Plain));
     stripe[1] *= (3. / _max_depth);
 
     // The normals are in [-1, 1], so we abs them to make them show nicely.
-    stripe[2] = getChannel(MPRPyramidLevel::Normals, MPRPyramidLevel::Plain);
+    stripe[2] = getChannel(ChannelType::Normals, ChannelMode::Plain);
     stripe[2] = cv::abs(stripe[2]);
     tileImages(pyr_tiles[0], stripe, true);
 
     // rows
-    stripe[0] = replicateChannels(getChannel(MPRPyramidLevel::Intensity,
-                                             MPRPyramidLevel::RowDerivative));
-    stripe[1] = replicateChannels(getChannel(MPRPyramidLevel::Depth,
-                                             MPRPyramidLevel::RowDerivative));
+    stripe[0] = replicateChannels(getChannel(ChannelType::Intensity,
+                                             ChannelMode::RowDerivative));
+    stripe[1] = replicateChannels(getChannel(ChannelType::Depth,
+                                             ChannelMode::RowDerivative));
     stripe[1] *= 0.3;
-    stripe[2] = getChannel(MPRPyramidLevel::Normals,
-                           MPRPyramidLevel::RowDerivative);
+    stripe[2] = getChannel(ChannelType::Normals,
+                           ChannelMode::RowDerivative);
     stripe[2] *= 0.5;
     stripe[2] += cv::Vec3f(0.5, 0.5, 0.5);
     tileImages(pyr_tiles[1], stripe, true);
 
     // cols
-    stripe[0] = replicateChannels(getChannel(MPRPyramidLevel::Intensity,
-                                             MPRPyramidLevel::ColumnDerivative));
-    stripe[1] = replicateChannels(getChannel(MPRPyramidLevel::Depth,
-                                             MPRPyramidLevel::ColumnDerivative));
+    stripe[0] = replicateChannels(getChannel(ChannelType::Intensity,
+                                             ChannelMode::ColumnDerivative));
+    stripe[1] = replicateChannels(getChannel(ChannelType::Depth,
+                                             ChannelMode::ColumnDerivative));
     stripe[1] *= 0.3;
-    stripe[2] =  getChannel(MPRPyramidLevel::Normals,
-                            MPRPyramidLevel::ColumnDerivative);
+    stripe[2] =  getChannel(ChannelType::Normals,
+                            ChannelMode::ColumnDerivative);
     stripe[2] *= 0.5;
     stripe[2] += cv::Vec3f(0.5, 0.5, 0.5);
     tileImages(pyr_tiles[2], stripe, true);

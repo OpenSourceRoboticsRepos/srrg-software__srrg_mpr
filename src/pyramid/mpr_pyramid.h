@@ -5,6 +5,8 @@
 #include <srrg_types/vector_2d.h>
 #include <vector>
 
+#include <types/parameters.h>
+
 namespace srrg_mpr {
 
   using srrg_core::Vector5f;
@@ -20,7 +22,7 @@ namespace srrg_mpr {
   // MPRPyramidImageEntry: represents an entry of a MPR Image,
   struct MPRPyramidImageEntry {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-    Vector5f _point;          // [i,d,nx,ny,nz]
+    Vector5f   _point;        // [i,d,nx,ny,nz]
     Matrix5_2f _derivatives;  // [col derivative | row derivative]
   };
 
@@ -32,9 +34,6 @@ namespace srrg_mpr {
   struct MPRPyramidLevel {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
-    enum CameraType { Pinhole, Spherical };
-    enum ChannelType { Depth = 0x1, Intensity = 0x2, Normals = 0x3 };
-    enum ChannelMode { Plain = 0x1, RowDerivative = 0x2, ColumnDerivative = 0x3 };
     
     MPRPyramidLevel(int rows_ = 0, int cols_ = 0);
     MPRPyramidLevel(const MPRPyramidLevel& other) = default;

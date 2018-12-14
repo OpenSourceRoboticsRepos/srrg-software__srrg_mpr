@@ -6,13 +6,13 @@ namespace srrg_mpr {
 
   void MPRTracker::setImages(const srrg_core::RawDepthImage& raw_depth,
                              const srrg_core::RGBImage& raw_rgb) {
-    MPRAligner::setMovingImages(raw_depth, raw_rgb);
+    _aligner.setMovingImages(raw_depth, raw_rgb);
   }
 
   void MPRTracker::setup() {
     if (!_config_ptr)
       _config_ptr = new Config;
-    MPRAligner::_config_ptr = _config_ptr;
+    _aligner.setup();
   }
 
   MPRTracker::Config& MPRTracker::mutableConfig() {

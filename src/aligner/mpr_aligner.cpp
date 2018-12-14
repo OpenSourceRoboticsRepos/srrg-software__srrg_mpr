@@ -4,57 +4,29 @@ namespace srrg_mpr {
   using srrg_core::getTime;
   using namespace std;
 
-  MPRAligner::~MPRAligner() {
-    if (_config_ptr != nullptr) delete _config_ptr;
+
+  MPRAligner::MPRAligner(AlignerParameters* parameters_) {
+    _parameters = parameters_;
   }
 
-  void MPRAligner::setup() { _config_ptr = new Config; }
+  MPRAligner::~MPRAligner() {}
 
-  MPRAligner::Config& MPRAligner::mutableConfig() {
-    if (_config_ptr == nullptr) {
-      throw std::runtime_error("[MPRAligner::mutableConfig]| config invalid. Call setup() after construction");
-    }
-    _is_ready = false;
-    return *_config_ptr;
-  }
-
-  const MPRAligner::Config& MPRAligner::constConfig() const {
-    if (_config_ptr == nullptr) {
-      throw std::runtime_error("[MPRAligner::constConfig]| config invalid. Call setup() after construction");
-    }
-    return *_config_ptr;
-  }
-
-  void MPRAligner::setFixedImages(const srrg_core::RawDepthImage& raw_depth,
-                                  const srrg_core::RGBImage& raw_rgb) {
-    _depth_fixed_raw = raw_depth;
-    _rgb_fixed_raw = raw_rgb;
-  }
-
-  void MPRAligner::setMovingImages(const srrg_core::RawDepthImage& raw_depth,
-                                   const srrg_core::RGBImage& raw_rgb) {
-    _depth_moving_raw = raw_depth;
-    _rgb_moving_raw = raw_rgb;
-  }
-
-  void MPRAligner::init() {
+  void MPRAligner::init(PyramidGeneratorParameters* pyramid_parameters_,
+                        SolverParameters* solver_parameters_) {
     if (_is_ready) return;
     const int num_levels = numLevels();
     if (!numLevels())
       throw std::runtime_error("[MPRAligner::init]| 0 levels");
 
-    if (constConfig().pyramid.scales.size() != constConfig().levels_iterations.size()) 
+    if (pyramid_parameters_->scales.size() !=
+        parameters_->levels_iterations.size()) 
       throw std::runtime_error("[MPRAligner::init]| error level of the pyramids and size of level iterations mismatch");
     
-    _pyramid_generator.mutableConfig() = mutableConfig().pyramid;
-
-    cerr << "config: " << _pyramid_generator.mutableConfig().rows << " "
-         << _pyramid_generator.mutableConfig().cols << endl;
     _solvers.resize(num_levels);
     _stats.resize(num_levels);
     for (int l = 0; l < num_levels; l++) {
       MPRLevelStats& level_stat = _stats[l];
-      level_stat.iterations.resize(mutableConfig().levels_iterations[l]);
+      level_stat.iterations.resize(_parameters->levels_iterations[l]);
       _solvers[l].mutableConfig() = mutableConfig().solver;
     }
 
@@ -69,9 +41,9 @@ namespace srrg_mpr {
   // constructs a pyramid in the generator, using raw_depth and raw rgb images
   const MPRPyramid& MPRAligner::buildPyramid(const srrg_core::RawDepthImage& raw_depth,
                                              const srrg_core::RGBImage& raw_rgb) {
-    _pyramid_generator.setImages(raw_depth, raw_rgb);
-    _pyramid_generator.compute();
-    return _pyramid_generator.pyramid();
+    _pyramid_generator->setImages(raw_depth, raw_rgb);
+    _pyramid_generator->compute();
+    return _pyramid_generator->pyramid();
   }
 
   // performs the alignment, of moving vs fixed using _T as initial guess

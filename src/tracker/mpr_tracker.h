@@ -12,11 +12,11 @@ namespace srrg_mpr {
 
   typedef std::vector<MPRSolver, Eigen::aligned_allocator<MPRSolver> > MPRSolverVector;
 
-  class MPRTracker : public MPRAligner {
+  class MPRTracker {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
-    struct Config : public MPRAligner::Config {
+    struct Config {
       EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
       float keyframe_max_translation = 0.1;
       float keyframe_max_rotation = 0.1;
@@ -24,7 +24,7 @@ namespace srrg_mpr {
     };
 
     // this has to be called explicitly after construction
-    virtual void setup() override;
+    virtual void setup();
 
     Config& mutableConfig();
 
@@ -40,9 +40,15 @@ namespace srrg_mpr {
       _relative_motion_guess = relative_motion_guess;
     }
 
-    virtual void compute() override;
+    virtual void compute();
 
+    inline const MPRAligner& aligner() const {return _aligner;}
+    inline MPRAligner& aligner() {return _aligner;}
+    
   protected:
+
+    MPRAligner _aligner;
+    
     Eigen::Isometry3f _global_T = Eigen::Isometry3f::Identity();
 
     MPRPyramid _keyframe;

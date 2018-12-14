@@ -9,7 +9,8 @@ using namespace std;
 namespace srrg_mpr {
   using namespace srrg_core;
 
-  MPRSolver::MPRSolver() {
+  MPRSolver::MPRSolver(SolverParameters* parameters_) {
+    _parameters = parameters_;
     _T = Eigen::Isometry3f::Identity();
     _camera_matrix = Eigen::Matrix3f::Identity();
     _H = Matrix6f::Identity();
@@ -36,11 +37,11 @@ namespace srrg_mpr {
     _camera_type = _level_ptr->_camera_type;
     _sensor_offset_inverse = _level_ptr->_sensor_offset.inverse();
     _sensor_offset_rotation_inverse = _sensor_offset_inverse.linear();
-    _workspace.resize(_rows, _cols);
+    _solver_entries.resize(_rows, _cols);
   }
 
   void MPRSolver::computeProjections() {
-    _workspace.fill(WorkspaceEntry());
+    _solver_entries.fill(SolverEntry());
 
     const Cloud3D& cloud = *_cloud;
     Eigen::Isometry3f ST = _sensor_offset_inverse * _T;
@@ -59,7 +60,7 @@ namespace srrg_mpr {
       Eigen::Vector2f image_point = Eigen::Vector2f::Zero();
 
       switch (_camera_type) {
-      case MPRPyramidLevel::Pinhole:
+      case CameraType::Pinhole:
         depth = transformed_point.z();
         if (depth < _min_depth || depth > _max_depth) {
           status._flag = DepthOutOfRange;
@@ -69,7 +70,7 @@ namespace srrg_mpr {
         camera_point = _camera_matrix * transformed_point;
         image_point = camera_point.head<2>() * inverse_depth;
         break;
-      case MPRPyramidLevel::Spherical:
+      case CameraType::Spherical:
         depth = transformed_point.norm();
         if (depth < _min_depth || depth > _max_depth) {
           status._flag = DepthOutOfRange;
@@ -89,7 +90,7 @@ namespace srrg_mpr {
       int irow = cvRound(image_point.y());
       int icol = cvRound(image_point.x());
 
-      if (!_workspace.inside(irow, icol)) {
+      if (!_solver_entries.inside(irow, icol)) {
         status._flag = Outside;
         continue;
       }
@@ -101,7 +102,7 @@ namespace srrg_mpr {
         continue;
       }
 
-      WorkspaceEntry& entry = _workspace(irow, icol);
+      SolverEntry& entry = _solver_entries(irow, icol);
 
       if (entry._depth > depth) {
         if (entry._index > -1) { status._flag = Occluded; }
@@ -128,9 +129,9 @@ namespace srrg_mpr {
       ++_point_states_stats[_point_states[i]._flag];   
   }
 
-  MPRSolver::PointStatusFlag MPRSolver::errorAndJacobian(Vector5f& error,
-                                                         Matrix5_6f& jacobian,
-                                                         const WorkspaceEntry& entry) {
+  PointStatusFlag MPRSolver::errorAndJacobian(Vector5f& error,
+                                              Matrix5_6f& jacobian,
+                                              const SolverEntry& entry) {
     PointStatusFlag status = Good;
     const float z = entry._depth;
     const float iz = 1.0f / z;
@@ -150,7 +151,7 @@ namespace srrg_mpr {
 
     // if the distance between a point and the corresponding one is
     // too big, we drop
-    if (std::pow(error(1), 2) > _config.depth_error_rejection_threshold)
+    if (std::pow(error(1), 2) > _parameters->depth_error_rejection_threshold)
       return DepthError;
 
     // compute the pose jacobian, including sensor offset
@@ -175,7 +176,7 @@ namespace srrg_mpr {
     Eigen::Matrix<float, 2, 3> J_proj = Eigen::Matrix<float, 2, 3>::Zero();
 
     switch (_camera_type) {
-    case MPRPyramidLevel::Pinhole:
+    case CameraType::Pinhole:
       // fill the left  and the right 2x3 blocks of J_proj with J_hom*K
       J_proj(0, 0) = fx * iz;
       J_proj(0, 2) = cx * iz - camera_point.x() * iz2;
@@ -186,7 +187,7 @@ namespace srrg_mpr {
       jacobian.row(1) = _J_icp.row(2);
 
       break;
-    case MPRPyramidLevel::Spherical: {
+    case CameraType::Spherical: {
       const float r = z;
       const float ir = iz;
       const float ir2 = iz2;
@@ -247,9 +248,9 @@ namespace srrg_mpr {
   void MPRSolver::linearize() {
     // refresh the square roots of omegas from config, just in case
 
-    _omega_intensity_sqrt = std::sqrt(_config.omega_intensity);
-    _omega_depth_sqrt = std::sqrt(_config.omega_depth);
-    _omega_normals_sqrt = std::sqrt(_config.omega_normals);
+    _omega_intensity_sqrt = std::sqrt(_parameters->omega_intensity);
+    _omega_depth_sqrt = std::sqrt(_parameters->omega_depth);
+    _omega_normals_sqrt = std::sqrt(_parameters->omega_normals);
 
     _H.setZero();
     _b.setZero();
@@ -261,10 +262,10 @@ namespace srrg_mpr {
     Matrix5_6f J;
     _J_icp.block<3, 3>(0, 0) = _sensor_offset_rotation_inverse;
 
-    for (int r = 0; r < _workspace.rows(); ++r) {
-      const WorkspaceEntry* entry_ptr = _workspace.rowPtr(r);
-      for (int c = 0; c < _workspace.cols(); ++c, ++entry_ptr) {
-        const WorkspaceEntry& entry = *entry_ptr;
+    for (int r = 0; r < _solver_entries.rows(); ++r) {
+      const SolverEntry* entry_ptr = _solver_entries.rowPtr(r);
+      for (int c = 0; c < _solver_entries.cols(); ++c, ++entry_ptr) {
+        const SolverEntry& entry = *entry_ptr;
         const int idx = entry._index;
         if (idx < 0) continue;
 
@@ -277,8 +278,8 @@ namespace srrg_mpr {
         status._chi = chi;
         status._error = e;
         lambda = 1;
-        if (chi > _config.kernel_chi_threshold) {
-          lambda = sqrt(_config.kernel_chi_threshold / chi);
+        if (chi > _parameters->kernel_chi_threshold) {
+          lambda = sqrt(_parameters->kernel_chi_threshold / chi);
         } else {
           _num_inliers++;
         }
@@ -291,7 +292,7 @@ namespace srrg_mpr {
 
     copyLowerTriangleUp(_H);
 
-    if (_config.verbose) {
+    if (_parameters->verbose) {
       std::cerr << "chi2:\t" << _total_chi << "\t num_inliers: " << _num_inliers
                 << "\t_cloud_size: " << _cloud->size() << std::endl;
       cerr << "stats: ";
@@ -310,7 +311,7 @@ namespace srrg_mpr {
     linearize();
     _time_linearize = getTime() - _time_linearize;
 
-    _H += Matrix6f::Identity() * _config.damping;
+    _H += Matrix6f::Identity() * _parameters->damping;
 
     // compute a solution
     Vector6f dx = _H.ldlt().solve(-_b);
@@ -328,7 +329,7 @@ namespace srrg_mpr {
       throw std::runtime_error("[MPRSolver::checkCompute]| You forgot to setup image!");
     if (_max_depth == 0.f || _min_depth == 0.f)
       throw std::runtime_error("[MPRSolver::checkCompute]| You forgot to setup min&max depth!");
-    if (_config.damping == 0.f)
+    if (_parameters->damping == 0.f)
       std::cerr << "[MPRSolver::checkCompute]| using damping = 0.f by default";
   }
 
@@ -358,11 +359,11 @@ namespace srrg_mpr {
     dest.create(_rows, _cols, cv_type);
     dest = 0.f;
     int copied_elements = 0;
-    for (int r = 0; r < _workspace.rows(); ++r) {
-      const WorkspaceEntry* entry_ptr = _workspace.rowPtr(r);
+    for (int r = 0; r < _solver_entries.rows(); ++r) {
+      const SolverEntry* entry_ptr = _solver_entries.rowPtr(r);
       float* dest_ptr = dest.ptr<float>(r);
-      for (int c = 0; c < _workspace.cols(); ++c, ++entry_ptr, dest_ptr += count) {
-        const WorkspaceEntry& entry = *entry_ptr;
+      for (int c = 0; c < _solver_entries.cols(); ++c, ++entry_ptr, dest_ptr += count) {
+        const SolverEntry& entry = *entry_ptr;
         if (entry._index < 0) continue;
         const Vector5f& error = _point_states[entry._index]._error;
         for (int k = 0; k < count; ++k) { dest_ptr[k] = error[offset + k]; }

@@ -5,6 +5,7 @@
 #include <srrg_image_utils/point_image_utils.h>
 // srrg_mpr
 #include <utils/mpr_utils.h>
+#include <types/parameters.h>
 #include "mpr_pyramid.h"
 
 #include <iostream>
@@ -17,33 +18,7 @@ namespace srrg_mpr {
   public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
-    enum FilterPolicy { Ignore, Suppress, Clamp };
-
-    struct Config {
-      EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-      enum FilterPolicy { Ignore, Suppress, Clamp };
-      int rows = 0;
-      int cols = 0;
-      Eigen::Matrix3f camera_matrix = Eigen::Matrix3f::Identity();
-      Eigen::Isometry3f sensor_offset = Eigen::Isometry3f::Identity();
-      float min_depth = 0.3;
-      float max_depth = 10.;
-      int normals_cross_region_range_col = 3;
-      int normals_cross_region_range_row = 3;
-      int normals_scaled_blur_multiplier = 1;
-      float normals_max_endpoint_distance = 0.3;
-      int normals_blur_region_size = 3;
-      float intensity_derivative_threshold = 10;
-      float depth_derivative_threshold = 0.5;
-      float normals_derivative_threshold = 0.1;
-      FilterPolicy intensity_policy = Ignore;
-      FilterPolicy depth_policy = Suppress;
-      FilterPolicy normals_policy = Clamp;
-      MPRPyramidLevel::CameraType camera_type = MPRPyramidLevel::Pinhole;
-      std::vector<std::pair<int, int> > scales;  // scaling for rows and cols
-    };
-
-    MPRPyramidGenerator();
+    MPRPyramidGenerator(PyramidGeneratorParameters* parameters_);
     ~MPRPyramidGenerator() {}
 
     // sets the images. Remember to call compute() afterwards
@@ -53,12 +28,9 @@ namespace srrg_mpr {
     // get the pyramid vector calculated after compute()
     inline MPRPyramid& pyramid() { return _pyramid; }
 
-    inline const Config& constConfig() const { return _config; }
-    inline Config& mutableConfig() {
-      _containers_ready = false;
-      return _config;
-    }
-
+    // get the set of parameters used in this pyramid generator
+    const PyramidGeneratorParameters& constParameters() const {return *_parameters;}
+    
     // calculates the pyramid (stored in _pyramid)
     void compute();
 
@@ -75,8 +47,9 @@ namespace srrg_mpr {
 
     void makeCloud(MPRPyramidLevel& level, const Float3Image& direction_vectors);
 
+    PyramidGeneratorParameters* _parameters;
+    
     bool _containers_ready;
-    Config _config;
     MPRPyramid _pyramid;
 
     srrg_core::RawDepthImage _raw_depth;          // depth image (uint16)
@@ -99,8 +72,8 @@ namespace srrg_mpr {
       int _rows = 0;
       int _cols = 0;
       Float3Image _direction_vectors;
-      FloatImage _intensity;
-      FloatImage _depth;
+      FloatImage  _intensity;
+      FloatImage  _depth;
       Float3Image _scaled_normals;
       Float3Image _normals;
     };
